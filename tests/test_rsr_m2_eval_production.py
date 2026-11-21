@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import sqlite3
 import subprocess
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -21,7 +22,7 @@ import numpy as np
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SCRIPT = _ROOT / "scripts" / "rs_eval" / "stock_rs_eval.py"
-_PYTHON = "/Users/byunjungwon/Dev/my_chart/.venv/bin/python"
+_PYTHON = sys.executable  # 테스트를 돌리는 바로 그 파이썬 (venv 위치에 의존하지 않음)
 
 _N_STOCKS = 210  # 날짜당 200종목 이상 규칙(:74)을 넘기는 수
 _N_WEEKS = 64  # dates[52:-4] = 8개 날짜 → 지속률 표본 4개

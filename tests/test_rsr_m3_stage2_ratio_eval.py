@@ -13,13 +13,14 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from tests.rsr_fixtures import make_weekly_db, price_row
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SCRIPT = _ROOT / "scripts" / "rs_eval" / "stage2_ratio_eval.py"
-_PYTHON = "/Users/byunjungwon/Dev/my_chart/.venv/bin/python"
+_PYTHON = sys.executable  # 테스트를 돌리는 바로 그 파이썬 (venv 위치에 의존하지 않음)
 _REF = "삼성전자"
 
 # 기본 price_row: Close 105 > SMA10 100 > SMA40 97, SMA40_Trend_4M 1.0 → Stage 2 (엄격 분기).
