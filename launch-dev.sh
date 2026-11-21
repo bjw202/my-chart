@@ -15,7 +15,7 @@ lsof -ti:5173 2>/dev/null | xargs kill -9 2>/dev/null || true
 
 # Start backend
 echo "[$(date)] Starting backend..." >> "$LOG"
-.venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 1 >> "$LOG" 2>&1 &
+.venv/bin/python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 1 >> "$LOG" 2>&1 &
 BACKEND_PID=$!
 
 # Wait for backend to be ready (max 30 seconds)
