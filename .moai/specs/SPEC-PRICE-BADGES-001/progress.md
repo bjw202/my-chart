@@ -121,4 +121,9 @@ mx: 신규 엔진 입구 compute_price_badges에 @MX:NOTE(조회 상한 계약).
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-_<pending sync-phase>_
+sync_status: completed
+sync_complete_at: 2026-12-02
+sync_commit_sha: pending-backfill-sync
+docs_updated: CHANGELOG.md([Unreleased] Added 항목), spec.md(frontmatter status: in-progress → completed — 본문 무변경), progress.md §E.4
+run_evidence: §E.2 — AC-PBG-001~016 PASS, 되돌림 RED 10항목, 회귀 비교(새 실패 0), 범위 점검 통과
+sync_scope_note: sync는 이 단일 커밋으로 닫는다(3-phase close). push·PR·main 병합은 카드 지시상 하지 않는다
