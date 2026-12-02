@@ -141,8 +141,8 @@ def test_ac_sex_011_drawdown_only_new_key_and_rounding() -> None:
 
     for stock in resp.all_stocks:
         dump = stock.model_dump()
-        assert set(dump) - {"dd_52w_pct"} == BASE_KEYS, (
-            f"{stock.name}: 예상 밖 키 변화 — {set(dump) ^ (BASE_KEYS | {'dd_52w_pct'})}"
+        assert set(dump) - {"dd_52w_pct", "rs_missing_reason"} == BASE_KEYS, (
+            f"{stock.name}: 예상 밖 키 변화 — {set(dump) ^ (BASE_KEYS | {'dd_52w_pct', 'rs_missing_reason'})}"
         )
 
     by_name = {s.name: s.dd_52w_pct for s in resp.all_stocks}

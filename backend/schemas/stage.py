@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -130,6 +130,10 @@ class StageStock(BaseModel):
     # (Close ÷ MAX52 − 1) × 100, 소수 둘째 자리 반올림. Close·MAX52 결측(52봉 미만)
     # 또는 MAX52 비양수면 None. MAX52는 주봉 종가의 52봉 이동 최댓값이라 값은 0 이하.
     dd_52w_pct: float | None = None
+    # SPEC-NEW-LISTING-GAP-001 REQ-NLG-005 — RS 등급 행이 없는 종목의 결측 사유
+    # 3분류(halted / insufficient_history / excluded). RS 등급이 있으면 None(기본값).
+    # rs_12m 은 0.0 유지(REQ-NLG-006) — 사유는 이 선택 필드로만 전달한다.
+    rs_missing_reason: Literal["halted", "insufficient_history", "excluded"] | None = None
 
 
 # Keep backward-compatible alias

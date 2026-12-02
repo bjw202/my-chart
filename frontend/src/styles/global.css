@@ -3073,3 +3073,8 @@ html, body, #root {
 .sector-explore-compare-name {
   font-weight: 500;
 }
+/* SPEC-RS-READABILITY-001 (카드 t39): 차트 셀 RS 요약 머리글 글자.
+   공유 파일 규칙 — 파일 끝에 추가만 하고 기존 규칙(.chart-cell-rs 포함)은 고치지 않는다.
+   선택자는 .chart-cell-rs-summary 접두만 쓴다. */
+.chart-cell-rs-summary-change { font-size: 15px; font-weight: 600; color: #7be635; white-space: nowrap; margin-left: 4px; }
+.chart-cell-rs-summary-newhigh { font-size: 13px; font-weight: 700; color: #7be635; white-space: nowrap; margin-left: 4px; }

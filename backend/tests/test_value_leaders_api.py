@@ -54,6 +54,8 @@ TV_VALUE_KEYS = (
 TV_FLAG_KEYS = ("tv_concentrated", "tv_single_member", "group_action",
                 "is_tv_leader", "tv_rank_in_group")
 TV_STRIP_KEYS = set(TV_VALUE_KEYS) | set(TV_FLAG_KEYS) | {"tv_thresholds", "tv_windows", "dd_52w_pct"}
+# SPEC-NEW-LISTING-GAP-001 AC-NLG-013 예외 행 — 응답에 새로 더해진 결측 사유 필드.
+TV_STRIP_KEYS |= {"rs_missing_reason"}
 #: 섹터 표 두 표면이 같아야 하는 그룹 지표 필드.
 GROUP_KEYS = ("tv_leader_name", "tv_top1_share", "tv_concentrated",
               "tv_single_member", "tv_breadth_5d", "tv_multiple_5d_60d",
