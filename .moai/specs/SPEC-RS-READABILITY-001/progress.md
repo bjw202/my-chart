@@ -43,7 +43,7 @@ Decision: direct (orchestrator-direct, 하위 에이전트 스폰 0건)
 | 015(1) | PASS | 기존 9종 배치 → `Test Files 14 passed / Tests 154 passed` (수정 0건) |
 | 015(2) | PASS | `pytest tests/test_chart_service.py tests/test_rs_line.py tests/test_api.py tests/test_consumer_dates.py -q` → `78 passed` |
 | 015(3) | PASS | `tsc --noEmit -p tsconfig.app.json`·`-p tsconfig.test.json` → 오류 0건(exit 0) × 2회 측정 |
-| 016(1)(2)(5) | (sync 커밋에서 기록) | 커밋 뒤 `git diff --name-only/stat/numstat main..HEAD`로 대조 — §E.4 위에 추가 |
+| 016(1)(2)(5) | PASS | 커밋(366636b·7feadef) 뒤: (1) `git diff --name-only main...HEAD` 15파일 — §C 허용 행(SPEC 산출물 5 + 코드 10) 전부, 밖 파일 0. (2) 금지 경로(my_chart·settings.json·ChartGrid.tsx·maColors.ts·StockTable.tsx·schemas/__init__.py·stage 계열) `git diff --stat` 출력 비어 있음. (5) `global.css` numstat `5 0`(삭제 0), `-U0` `@@` 머리 1개(`@@ -2958,0 +2959,5 @@` — 옛 줄 수 0, 옛 시작 2958), 첫 추가 줄이 `/* SPEC-RS-READABILITY-001 */`, 추가 선택자 전부 `.chart-cell-rs-summary` 접두. run 단계 CHANGELOG diff 0(366636b 시점) |
 | 016(3) | PASS | `RS stays an overlay on the same chart` — createChart 셀당 1회, RS 시리즈가 같은 차트 객체의 `priceScaleId: 'rs-line'` 시리즈 |
 | 016(4) | 미관측 | ego-browser 화면 확인 — 리더 지시상 병합 뒤 리더가 수행(Gaps 참조) |
 
@@ -76,5 +76,15 @@ Decision: direct (orchestrator-direct, 하위 에이전트 스폰 0건)
 
 - run_status: audit-ready
 - run_complete_at: 2026-12-03
+- run_commit_sha: 366636b (css 묶음 첫 줄 정정 7feadef)
 - 증거 디렉터리: `.moai/state/verify/9d44c9f6-t39/`
-- 변경 파일: acceptance §C 허용 목록 12행 중 run 단계 산출물(CHANGELOG는 sync 단계)
+- 변경 파일: acceptance §C 허용 목록 12행 안(AC-016(1) 대조 통과)
+
+## §E.4 Sync-phase Audit-Ready Signal
+
+- sync_complete_at: 2026-12-03
+- sync_commit_sha: pending-backfill-t39-sync (이 커밋은 자기 SHA를 못 적는다 — 다음 커밋에서 백필)
+- CHANGELOG: `## [Unreleased]` 블록 끝(`## [1.1.0]` 바로 앞)에 `###` 항목 추가만(8 추가·0 삭제), `SPEC-RS-READABILITY` 기존 기록 0건 확인 후 기록
+- 상태 전환: in-progress → implemented → completed (이 sync 커밋 하나에 병합 — 3-phase close)
+- 실행 재검증(sync 시점): 추가 실행 없음 — run 단계 최종 측정값을 인용했다(§E.2, 같은 트리 7feadef 기준)
+- 리더 후속 확인 항목: 병합 뒤 ego-browser 화면 관측(AC-RSRD-016(4)) — RS 겹침·52주선·머리글 글자, RS 숨김 때 표지 사라짐, RS 숨긴 채 기간 전환

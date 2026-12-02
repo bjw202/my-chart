@@ -2,7 +2,7 @@
 id: SPEC-RS-READABILITY-001
 title: "차트 셀 RS Line 판독성 개선 — 겹친 RS 선의 가독성·52주 고점선·AI용 RS 숫자"
 version: "0.2.0"
-status: in-progress
+status: completed
 created: 2026-12-03
 updated: 2026-12-03
 author: jw
