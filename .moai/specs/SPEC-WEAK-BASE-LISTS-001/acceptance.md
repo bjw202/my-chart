@@ -1,6 +1,6 @@
 # SPEC-WEAK-BASE-LISTS-001 인수 기준 (acceptance)
 
-> 요구사항은 `spec.md` §3, 계획은 `plan.md`. 임계값은 D1~D7 권장안 기준이다(결정이 바뀌면 해당 AC를 개정한다). 모든 AC는 "되돌림" 한 줄을 갖는다: run 단계는 그 한 줄을 실제로 되돌려 시험이 **RED가 되는 것을 관측**한 뒤 복구하고 GREEN을 확인해 `progress.md` §E.2에 출력 원문을 남긴다(교훈 #9: 작성이 아니라 되돌림 RED 관측이 판정 기준).
+> 요구사항은 `spec.md` §3, 계획은 `plan.md`. 임계값은 2026-12-03 확정된 D1~D7 기준이다. 웨이브 B: 줄 번호·파일 사실은 병합 main 기준으로 M0에서 다시 확인한다(plan §G.1). 모든 AC는 "되돌림" 한 줄을 갖는다: run 단계는 그 한 줄을 실제로 되돌려 시험이 **RED가 되는 것을 관측**한 뒤 복구하고 GREEN을 확인해 `progress.md` §E.2에 출력 원문을 남긴다(교훈 #9: 작성이 아니라 되돌림 RED 관측이 판정 기준).
 
 ## §1 인수 기준 (15개)
 
@@ -90,6 +90,7 @@
   3. `npm --prefix frontend run test` 전체, 서버 `pytest` 전체가 §2 예외 행의 변경 외에는 변경 없이 통과
   4. 칩을 하나도 켜지 않은 상태의 표·열·푸터가 기준선(M0 캡처)과 같다
   5. `git status --short`와 `git diff --stat main..HEAD`가 §2 허용 목록 밖 파일을 담지 않는다
+  6. M0 기록: 병합 main 재조회 결과(파일·줄·심볼 갱신)와 기준선 재측정이 `progress.md` §E.2에 있고, 읽기 전용 후보 수·날짜별 안정성 측정(plan §G.3) 출력 원문이 있다
 - 되돌림: `StockExplorer`의 칩 기본 상태를 "켜짐"으로 바꾼다 → 항목 4 RED.
 
 ## §2 범위 점검 — 변경 허용 목록
@@ -119,6 +120,8 @@
 | 8 | `…/StockExplorerPbgThresholds.test.tsx`, `StockExplorer1WDefinition.test.tsx`, `StockExplorerThemeTags.test.tsx`, `StockTablePriceBadges.test.tsx` | 응답 모의 객체에 `weak_base_thresholds`가 없을 때 칩 바가 안전하게 숨는지(불변 기대) | 선택 필드 기본값 |
 | 9 | `tests/test_sector_metrics.py`, `tests/test_rsr_m4_rs_med.py` | `SectorAggregate` 필드 목록·`asdict` 키 집합 단언이 있으면 새 필드 3개 추가 | 집계 데이터클래스 확장 |
 | 10 | `tests/test_golden_baseline.py`, `tests/test_ac_sag_045_r1_r4_r5a.py` | 키 집합 **포함** 비교(`key in s`)라 불변 기대. 골든 JSON은 수정하지 않는다 | 읽은 범위에서 포함 비교 |
+| 11a | `backend/tests/test_price_badges_api.py:46` (`PBG_STRIP_KEYS`) | 새 응답 최상위·종목 키 `weak_base`, `weak_base_thresholds`를 집합 **끝에 추가**(기존 원소 줄은 바꾸지 않는다). 기준선 응답 비교에서 새 키가 제거돼야 하므로 필요(M0에서 키 추가 전 RED로 확인) | 공유 STRIP 집합 |
+| 11b | `backend/tests/test_value_leaders_api.py:56` (`TV_STRIP_KEYS`) | `"weak_base"`, `"weak_base_thresholds"`와 섹터 새 필드 `"rs_1m_med"`, `"rs_1m_med_prev"`, `"rs_1m_dir"`, `"rs_1m_reason"`를 합집합 끝에 추가(값 리더 기준선은 `/api/sectors/ranking`도 캡처하므로 섹터 키도 필요). 두 비교는 `PBG_BASELINE_DIR`·`VLD_BASELINE_DIR`가 없으면 건너뛰므로 M0 RED 확인은 그 환경변수를 켠 실행으로 한다 | 공유 STRIP 집합 |
 | 11 | `backend/tests/test_price_badges_api.py:410-440` | 질의 카운트는 호출 모듈 `my_chart.analysis.price_badges`만 센다 → 새 모듈 `weak_base`는 세지 않아 불변 | 모듈 필터 |
 
 `vi.mock('../../../api/stage')` 시험 15개: 새 함수를 `api/stage.ts`에 더하지 않으므로 불변이다(§plan B2). 만약 run 중 새 호출이 필요해지면 그 시점에 파일을 이 표에 더하고 plan을 개정한다.

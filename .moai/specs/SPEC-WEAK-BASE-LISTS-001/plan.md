@@ -1,6 +1,6 @@
 # SPEC-WEAK-BASE-LISTS-001 실행 계획
 
-> 요구사항 원문은 `spec.md` §3, 검증은 `acceptance.md`, 조사 근거는 `research.md`. plan 단계 산출물이며 코드를 바꾸지 않았다. **사용자 결정 D1~D7이 열려 있다(§G).** run 단계는 결정이 확정된 뒤에만 시작한다. 아래 마일스톤·파일 목록은 권장안(D1=A, D2~D7 권장안) 기준이다.
+> 요구사항 원문은 `spec.md` §3, 검증은 `acceptance.md`, 조사 근거는 `research.md`. plan 단계 산출물이며 코드를 바꾸지 않았다. **결정 D1~D7은 2026-12-03 리더가 확정했다(§G).** 이 카드는 웨이브 B로, t39·t40·t41이 main에 병합된 뒤 run한다. 모든 파일·줄 사실은 병합 main 기준으로 M0에서 다시 확인한다(§G.1).
 
 ## §A 맥락
 
@@ -10,7 +10,7 @@
 
 ### A.2 Tier 판단 — M
 
-- 새 파일 3(엔진 1, 목록 칩 1, 시험 다수 제외 시), 수정 파일 약 12, 시험 파일 새로 6개 안팎. REQ 16개·AC 15개로 Tier M 상한(16) 안.
+- 새 소스 2(엔진 `weak_base.py`, 칩 바 `WeakBaseListBar.tsx`), 새 시험 5, 수정 소스 약 14, 기존 시험 수정 예외 행 약 10(acceptance §2.3). REQ 16개·AC 15개로 Tier M 상한(16) 안.
 - 새 하위 시스템 없음(기존 응답 필드 추가 + 칩 하나). Tier L(design.md)은 과하다.
 
 ### A.3 PRESERVE (바꾸지 않는 것)
@@ -20,7 +20,7 @@
 | `my_chart/analysis/price_badges.py` | S2(t36) 엔진. `weekly30.slope_state`를 읽기만 한다 |
 | `my_chart/analysis/stage_classifier.py`, `my_chart/db/weekly.py`, `my_chart/db/daily.py` | 분류·적재 경로. 새 계산은 읽기 전용 질의 |
 | `my_chart/analysis/trading_value_metrics.py` | `leader_floor` 상수를 읽기만 한다 |
-| `frontend/src/presets/filter-presets.ts`, `PresetChips.tsx` (D1=A일 때) | 프리셋 3종 고정 시험(`toHaveLength(3)`) 보존 |
+| `frontend/src/presets/filter-presets.ts`, `PresetChips.tsx`  | 프리셋 3종 고정 시험(`toHaveLength(3)`) 보존 |
 | `frontend/src/api/stage.ts` 함수 시그니처 | 15개 시험이 이 모듈을 모의한다. 새 함수를 더하지 않는다 |
 | 운영 DB, `.claude/settings.json`, 테마 캐시 | 쓰기 금지 |
 
@@ -47,40 +47,40 @@
 | # | 파일 | 새 파일? | 변경 | 겹침 |
 |---|------|----------|------|------|
 | 1 | `my_chart/analysis/weak_base.py` | 새 | 판정·근거 계산 엔진, 임계값 상수, 섹터 RS 1M 집계 | — |
-| 2 | `backend/schemas/stage.py` | | `WeakBaseModel`, `StageStock.weak_base`, 응답 루트 `weak_base_thresholds` | ★ t39 (같은 `StageStock`·`rs_12m/rs_1m` 근처), ★ t41 (RS 결측 필드) |
-| 3 | `backend/services/stage_service.py` | | 응답 조립 뒤 `_apply_weak_base_fields` 배선 (`_apply_price_badge_fields` 패턴) | ★ t39, ★ t41 (`rs = ... or 0.0` 근처 `:397`) |
+| 2 | `backend/schemas/stage.py` | | `WeakBaseModel`, `StageStock.weak_base`, 응답 루트 `weak_base_thresholds` | t39 겹침 없음(§G.1) (같은 `StageStock`·`rs_12m/rs_1m` 근처), ★ t41 (RS 결측 필드) |
+| 3 | `backend/services/stage_service.py` | | 응답 조립 뒤 `_apply_weak_base_fields` 배선 (`_apply_price_badge_fields` 패턴) | t39 겹침 없음(§G.1), ★ t41 (`rs = ... or 0.0` 근처 `:397`) |
 | 4 | `backend/schemas/sector.py` | | `SectorRankItem.rs_1m_med / rs_1m_med_prev / rs_1m_dir` | ★ t40 |
 | 5 | `backend/services/sector_ranking_service.py` | | 위 필드 채움 | ★ t40 |
 | 6 | `my_chart/analysis/sector_metrics.py` | | 섹터 `RS_1M_Rating` 중앙값 집계(직전 격자 포함) | ★ t40 |
 | 7 | `my_chart/analysis/aggregate_types.py` | | `SectorAggregate`에 선택 필드 | ★ t40 |
-| 8 | `frontend/src/types/stage.ts` | | `WeakBase` 타입, `weak_base_thresholds` | ★ t39 |
+| 8 | `frontend/src/types/stage.ts` | | `WeakBase` 타입, `weak_base_thresholds` | t39 겹침 없음(§G.1) |
 | 9 | `frontend/src/types/market.ts` | | `SectorRankItem` 선택 필드 | ★ t40 |
 | 10 | `frontend/src/components/StockExplorer/stockFilter.ts` | | `StockFilterState.weakBaseList` 추가 → `filterCandidates` | ★ t40 (섹터 필터 술어) |
 | 11 | `frontend/src/components/StockExplorer/StockExplorer.tsx` | | 칩 상태·부모 배선 | ★ t40 |
 | 12 | `frontend/src/components/StockExplorer/WeakBaseListBar.tsx` | 새 | 칩 두 개 + 빈 상태 문구 | — |
 | 13 | `frontend/src/components/StockExplorer/StockTable.tsx` | | 목록별 근거 열 | ★ t39 (RS 열) |
-| 14 | `frontend/src/components/StockExplorer/stockTableColumns.ts` | | 새 근거 열 키 상수 하나 추가(접기 비대상; 열 정의는 `StockTable.tsx`). `COLLAPSE_ORDER`·`INVARIANT_COLUMN_KEYS` 배열은 불변 | ★ t39 |
+| 14 | `frontend/src/components/StockExplorer/stockTableColumns.ts` | | 새 근거 열 키 상수 하나 추가(접기 비대상; 열 정의는 `StockTable.tsx`). `COLLAPSE_ORDER`·`INVARIANT_COLUMN_KEYS` 배열은 불변 | t39 겹침 없음(§G.1) |
 | 15 | `frontend/src/components/SectorAnalysis/SectorRankingTable.tsx` | | `rs_1m_med`·방향 열 | ★ t40 |
 | 16 | `CHANGELOG.md` | | sync가 씀 | — |
 
 새 시험 파일: `tests/test_weak_base_engine.py`, `backend/tests/test_weak_base_api.py`, `frontend/src/components/StockExplorer/__tests__/StockExplorerWeakBase.test.tsx`, `frontend/src/components/StockExplorer/__tests__/WeakBaseListBar.test.tsx`, `frontend/src/components/SectorAnalysis/__tests__/SectorRankingRs1m.test.tsx`.
 
-### C.2 run 순서 권고 (리더용)
+### C.2 run 순서 (리더 확정: 웨이브 B)
 
-1. t41(RS 결측 처리)과 t39(RS 응답)를 먼저 병합하면 `stage.py`·`stage_service.py`의 충돌 줄이 가장 적다. 이 카드는 그 main을 받은 뒤 run.
-2. t40(섹터 단위 탐색)과는 `StockExplorer.tsx`·`stockFilter.ts`·`SectorRankingTable.tsx`가 겹친다. 이 카드의 섹터 표시(REQ-WBL-011·015, D7)는 t40 병합 뒤에 하는 것이 안전하다. 마일스톤을 "종목 목록 쪽"(M1~M4)과 "섹터 쪽"(M5)으로 나눠 놓았으므로, t40이 늦으면 M1~M4만 먼저 run하고 M5를 미룰 수 있다.
+1. 웨이브 A(t39+t40+t41)를 먼저 병합한다. t39는 stage 파일을 고치지 않으므로 stage 파일 충돌은 t40·t41과만 가능하다. 이 카드는 그 main을 받은 뒤 run.
+2. t40(섹터 단위 탐색)과는 `StockExplorer.tsx`·`stockFilter.ts`·`SectorRankingTable.tsx`가 겹친다. 섹터 표시(M5)는 t40 병합 뒤다. 웨이브 A가 모두 병합된 뒤 시작하므로 M1~M5를 순서대로 run한다.
 3. 같은 줄을 서로 고치는 충돌은 §C.1의 ★ 파일에서만 난다. 다른 파일은 독립이다.
 
-## §D 마일스톤 (권장안 기준)
+## §D 마일스톤
 
 | M | 내용 | 주요 파일 | 독립 검증 |
 |---|------|-----------|-----------|
-| M0 | 기준선 캡처: 새 필드 도입 전 `/api/stage/overview`·`/api/sectors/ranking` 응답 키 목록과 기존 시험 결과를 `progress.md` §E.2에 기록 | 없음 | 기존 시험 전체 통과(기준) |
+| M0 | **첫 작업**: 병합된 main을 재조회해 plan의 파일·줄·심볼 사실을 갱신(§G.1) → 기준선 재측정(`/api/stage/overview`·`/api/sectors/ranking` 응답 키, 기존 시험 전체, tsc 두 설정)을 `progress.md` §E.2에 기록 → §G.3 읽기 전용 후보 수·안정성 측정 | 없음 | 기존 시험 전체 통과(기준), 사실 갱신 기록 |
 | M1 | 엔진 `weak_base.py`: 상수·순수 계산(13주 전 RS 판정, 박스 폭, 낙폭, RS3M 변화, 두 판정)·날짜 일괄 질의 | 1 | `tests/test_weak_base_engine.py` (합성 주봉 DB) |
 | M2 | 서버 배선: 스키마 + `stage_service` `_apply_weak_base_fields` + 임계값 메타 | 2, 3 | `backend/tests/test_weak_base_api.py` (픽스처 DB, 운영 DB 경로 감시) |
 | M3 | 프론트 데이터 경로: 타입, `filterCandidates` 확장, 칩 + 부모 배선 | 8, 10, 11, 12 | `StockExplorerWeakBase.test.tsx` (부모 렌더) |
 | M4 | 목록별 근거 열 | 13, 14 | 같은 부모 렌더 시험 + `StockTable` 기존 시험 무변경 |
-| M5 | 섹터 RS 1개월: 집계 + 응답 + 순위 표 열 (D7) | 4~7, 9, 15 | `SectorRankingRs1m.test.tsx`, `tests/test_weak_base_engine.py` 섹터 케이스 |
+| M5 | 섹터 RS 1개월: 집계 + 응답 + 순위 표 열 (D7=A, t40 병합 뒤) | 4~7, 9, 15 | `SectorRankingRs1m.test.tsx`, `tests/test_weak_base_engine.py` 섹터 케이스 |
 | M6 | 전체 회귀·타입 검사·되돌림 RED 관측·범위 점검 | — | `progress.md` §E.2 |
 
 각 M 다음에 `git status --short`로 범위 밖 파일이 없는지 본다(범위 점검은 `acceptance.md` §2).
@@ -94,95 +94,44 @@
 
 ## §F 선행 조건
 
-1. D1~D7 사용자 확정(§G).
-2. (권고) t39·t41 병합 main을 받은 뒤 M1 시작. M5는 t40 병합 뒤.
+1. 결정 확정 완료(§G). 
+2. 웨이브 A(t39·t40·t41)가 main에 병합된 뒤 시작한다. M0에서 병합 main을 재조회한다(§G.1).
 3. 이 worktree에는 `.venv`가 없으므로 run 단계는 `/Users/byunjungwon/Dev/my-project-01/my_chart/.venv/bin/…` 절대 경로로 pytest를 돈다(`HOME`·`AI_REPORT_GOOSE_HARNESS_DIR` 격리).
 
-## §G 사용자 결정 질문 [NEEDS CLARIFICATION]
+## §G 확정된 결정 (2026-12-03 리더 확정, 근거 = 작업자 권장안)
 
-> 모두 카드 원문이 "SPEC에서 정할 것"으로 적었거나 보고서가 수치를 비워 둔 항목이다. 추측으로 정하지 않았다. 아래는 선택지와 작업자 권장안이며, 권장안은 `spec.md`·`acceptance.md`의 기본 가정이다.
+사용자 위임으로 리더가 2026-12-03에 확정했다. 미결 표시는 모두 해소됐다. 선택받지 못한 가지(프리셋, 새 탭, 화면 입력 조정, 원시 수익률 RS3M, `RS_6M_Rating`, 종목 탐색기 섹터 토글)는 이 SPEC의 REQ·AC·파일에서 제외한다.
 
-### D1 [NEEDS CLARIFICATION] — 프리셋 / 새 목록 화면 / 새 탭
+| ID | 확정 | 근거 수치 |
+|----|------|-----------|
+| D1 | A: 종목 탐색기 안 목록 칩. 서버는 `/api/stage/overview` 응답에 필드를 더한다 | 프리셋은 `ScreenRequest`→`stock_meta` 세 곳 확장이 필요하고 새 탭은 api 모의 시험 15개 위험 |
+| D2 | A: 목록이 켜지면 기존 열 뒤에 새 열 — 무너진 2개(`RS 13주 전`·`낙폭`), 베이스 4개(`30주선 기울기`·`박스 폭`·`RS3M 변화`·`낙폭`). 현재 RS·5일대금·Stage는 기존 열 재사용 | 기존 열·접기 배열 불변 |
+| D3 | A: 서버 상수 고정 + 응답 메타 `weak_base_thresholds` 노출. 화면은 표시만 | 보고서가 값을 확정 |
+| D4 | 52주 고점 대비 낙폭 −20% 이하 | 박스·평평 130개 중 30개 |
+| D5 | A: `RS_3M_Rating`이 13주 전 대비 +5포인트 이상 | 원시 수익률 ≥+5%는 후보 1개 |
+| D6 | `RS_12M_Rating`. "지금" 값은 `StageStock.rs_12m`이 아니라 `relative_strength` 기준일 행(REQ-WBL-002) | 표 RS 열과 같은 컬럼, 13주 전 ≥85→지금 <60은 43개 |
+| D7 | A: 섹터 순위 표 열 추가(`RS 80+ 비중` 오른쪽). 마일스톤 M5는 t40 병합 뒤 | t40이 같은 표를 다룬다 |
 
-| 선택지 | 내용 | 비용(조사 근거) |
-|--------|------|-----------------|
-| **A (권장)** 종목 탐색기 안 목록 칩 | `/api/stage/overview` 응답에 필드를 더하고 `filterCandidates`에 술어 추가. 기존 Stage·섹터·시장 필터와 겹쳐 쓸 수 있다 | 파일 약 8, 새 API 없음. 프리셋 개수 시험 불변 |
-| B `FilterBar` 프리셋 | `ScreenRequest`·`/screen`·`stock_meta` DDL 세 곳을 넓히고 `PresetId`에 2종 추가 | 13주 전 RS 등은 `stock_meta`에 없어 열을 더해야 하고 DB 재생성 필요. `filter-presets.test.ts:11` `toHaveLength(3)` 등 프리셋 시험 수정 필요 |
-| C 새 탭 | 새 목록 화면 | `TabContext`·`AppContent`·`TabNavigation`·`market.test.ts:9` 탭 4개 단언 등 수정, 새 API 필요(15개 api 모의 시험 영향 위험) |
+## §G.1 병합된 main 기준 재확인 조항 (웨이브 B)
 
-권장 전제조건: 두 목록이 `ScreenRequest`에 없는 값(13주 전 RS 등)을 쓰고, 종목 탐색기가 이미 `/api/stage/overview`를 읽는다(research.md §2).
+[HARD] 이 카드는 웨이브 B다. 웨이브 A(t39·t40·t41)가 main에 병합된 뒤에 run한다. 이 plan의 모든 파일·줄 사실(`stage_service.py`, `schemas/stage.py`, `types/stage.ts`, `StockTable.tsx`, `stockTableColumns.ts`, `StockExplorer.tsx`, `stockFilter.ts`, 섹터 파일 `sector.py`·`sector_ranking_service.py`·`sector_metrics.py`·`aggregate_types.py`·`SectorAnalysis.tsx`·`SectorRankingTable.tsx`의 줄 번호와 심볼)은 eb55199 기준이며, run **M0의 첫 작업**은 병합된 main을 다시 조회해 줄 번호·심볼을 갱신하고 기준선(응답 키, 기존 시험 결과, tsc 두 설정)을 재측정하는 것이다. 사실이 달라졌으면 plan·acceptance를 개정한 뒤에만 M1로 간다. 공유 파일은 "기존 줄을 바꾸지 말고 블록 끝에 추가만" 한다(새 응답 필드는 모델·인터페이스 맨 끝, 새 열 키 상수는 파일 끝, 새 CSS·CHANGELOG 항목은 블록 끝).
 
-### D2 [NEEDS CLARIFICATION] — 두 목록의 열 구성
+### 웨이브 A 카드와의 재사용·충돌 회피 (한 줄씩)
 
-| 선택지 | 내용 |
-|--------|------|
-| **A (권장)** 목록이 켜지면 기존 열 뒤에 새 근거 열을 더한다(무너진: `RS 13주 전`·`낙폭` 2개 / 베이스: `30주선 기울기`·`박스 폭`·`RS3M 변화`·`낙폭` 4개). 현재 RS·5일대금·Stage는 기존 열 재사용. 목록이 꺼지면 기존 열 그대로 | 기존 열·접기 배열을 안 바꾸므로 기존 시험 보존 |
-| B 항상 모든 근거 열을 표에 추가 | 표가 넓어져 좁은 화면 접기 순서·시험 영향 큼 |
-| C 두 목록 열 구성을 같게(공통 6열) | 사용자가 목록별로 다른 근거를 보지 못함 |
+- **t39**: stage 파일(`schemas/stage.py`, `stage_service.py`)과 `ChartGrid.tsx`를 고치지 않는다. 이 plan 앞부분의 "★ t39" 겹침 표시 중 stage 파일 쪽은 틀린 가정이므로 무시한다. 겹침이 남는 곳은 `StockTable.tsx`(RS 열) 정도이며 끝에 추가만 한다.
+- **t40 `dd_52w_pct`**: 이 카드의 `weak_base.drawdown_52w_pct`와 정의(Close/주봉 MAX52 −1)가 같은지 M0에서 비교한다. 같으면 값을 재사용해 계산 중복을 없애고 이름은 `weak_base` 안에서 별칭 없이 유지한다. 다르면 별도 필드로 둔다. 어느 쪽이든 t40 필드 이름·정의를 바꾸지 않는다.
+- **t40 섹터 띠·비교 패널**: 섹터 순위 표의 새 열(`rs_1m_med` 방향)은 `RS 80+ 비중` 오른쪽에만 더하고 띠·비교 패널 컴포넌트·선택 상태는 건드리지 않는다. M5는 t40 병합 뒤라 병합 main에서 열 위치를 재확인한다.
+- **t41 `rs_missing_reason`**: 현재 RS 결측의 이유 코드는 t41이 만든 `rs_missing_reason`을 우선 재사용하고, 병렬 이유 코드를 새로 만들지 않는다(없으면 이 plan의 `rs_missing` 계열 코드로 대체하고 M0에서 정리). `weak_base`의 RS 결측 칸 사유 표시는 t41이 RS·52W고 칸에 쓰는 같은 `title` 메커니즘을 따른다. RS·52W고 칸 자체는 건드리지 않는다.
 
-권장 전제조건: D1=A.
+## §G.2 작업자 기본값 (감사 D12)
 
-### D3 [NEEDS CLARIFICATION] — 정의 수치 조정 가능 여부
-
-| 선택지 | 내용 |
-|--------|------|
-| **A (권장)** 서버 상수 한 곳에 고정, 응답 메타로 내려 화면은 표시만 | 보고서가 "확정"한 값. 후보 수 변동(43→…)은 정의 재검토로 해결 |
-| B 화면에서 사용자가 수치 입력 | 서버가 요청 파라미터를 받아야 하고 캐시 키가 늘어난다. 별도 SPEC 규모 |
-| C 환경 설정 파일로 조정 | UI는 고정이나 설정 한 곳을 더 둔다 |
-
-권장 전제조건: v1은 정의를 시험하는 단계이며, 값이 흔들리면 SPEC 개정으로 고친다.
-
-### D4 [NEEDS CLARIFICATION] — "하락 뒤"의 정의
-
-보고서는 "하락 뒤 30주선 평평"이라고만 적었다.
-
-| 선택지 | 베이스 후보 수(운영 DB 마지막 날짜, 박스·평평 130개 중, RS 조건 전) |
-|--------|----|
-| 52주 고점 대비 −15% 이하 | 45 |
-| **A (권장)** 52주 고점 대비 −20% 이하 | 30 |
-| 52주 고점 대비 −30% 이하 | 23 |
-| "하락 뒤" 조건을 두지 않음 | 130 (이미 평평하고 좁은 종목 전부) |
-
-권장 전제조건: 정의 대상은 "내려앉은 뒤 다지는 종목"이다. −20%는 통상의 조정 깊이 하한이다. 측정은 날짜 하나뿐이다(안정성 미검증).
-
-### D5 [NEEDS CLARIFICATION] — "RS 3개월 +5% 이상"의 뜻
-
-| 선택지 | 의미 | 후보 수(D4=−20% 기준) |
-|--------|------|----|
-| **A (권장)** `RS_3M_Rating`이 13주 전 대비 +5포인트 이상 | RS 순위가 되살아남 | 4 |
-| B 원시 3개월 상대수익률 `RS_3M ≥ +5%` | 가격 수익률 | 1 |
-| C `RS_12M_Rating`이 13주 전 대비 +5포인트 이상 | 같은 열을 쓰는 두 목록의 대칭 | 미측정 |
-
-권장 전제조건: 문구의 맥락("RS가 되살아남")과 무너진 주도주 쪽이 RS "등급"을 쓰는 점과 같은 종류의 값. B로 읽으면 후보가 1개라 목록이 사실상 비어 있다.
-
-### D6 [NEEDS CLARIFICATION] — RS 등급 컬럼
-
-| 선택지 | 내용 |
-|--------|------|
-| **A (권장)** `RS_12M_Rating` | 표의 RS 열(`rs_12m`)과 같은 컬럼. 운영 DB: 13주 전 ≥85 → 지금 <60이 43개. 단 "지금" 값은 `StageStock.rs_12m`(결측→0.0 대체)이 아니라 `relative_strength` 기준일 값을 읽는다(REQ-WBL-002) |
-
-권장 전제조건: 화면에서 사용자가 표의 RS 열과 대조할 수 있어야 한다.
-| B `RS_6M_Rating` | 표에 없는 값 |
-
-### D7 [NEEDS CLARIFICATION] — 섹터 RS 1개월 방향의 자리
-
-| 선택지 | 내용 |
-|--------|------|
-| **A (권장)** 섹터 순위 표 열(중앙값 + 방향 화살표). 필터 없음 | t40이 같은 표를 다룬다 |
-| B 종목 탐색기의 섹터 필터 옆에 "오르는 섹터만" 토글 | `stockFilter.ts`·`StockExplorer.tsx`에서 t40과 충돌 큼 |
-| C 둘 다 | 비용 큼 |
-
-권장 전제조건: t40 병합 뒤 run. 방향 경계(±1.0포인트)도 이 결정에 포함된다.
-
-## §G.2 사용자 결정이 아닌 작업자 기본값 (감사 D12)
-
-- 5일 평균 거래대금은 기존 `avg_tv_5d`를 그대로 쓴다(새 창 길이를 만들지 않는다).
-- 박스 폭 분모는 최저가(`min(Low)`)다("저점 대비 몇 % 위까지"). 최고가 분모로 바꾸면 같은 박스가 더 좁게 나오며, 이 정의 선택이 바뀌면 AC-WBL-004를 개정한다.
+- 5일 평균 거래대금은 기존 `avg_tv_5d`를 그대로 쓴다.
+- 박스 폭 분모는 최저가(`min(Low)`)다. 바꾸면 AC-WBL-004를 개정한다.
 - 낙폭은 주봉 `Close / MAX52`(주봉 기준 52주 고점)다.
 
-## §G.3 분리 선택지 (감사 D15)
+## §G.3 M0 읽기 전용 측정 (run 첫 마일스톤)
 
-섹터 RS 1개월(REQ-WBL-011·015, M5)은 t40과 같은 표를 다루므로, 별도 SPEC(`SPEC-WEAK-BASE-LISTS-002` 후보)으로 쪼개는 것이 충돌을 가장 줄인다. 이 plan은 한 SPEC으로 두되 M5를 독립 마일스톤으로 두었다. 분리 여부는 D7과 함께 결정한다.
+거래대금 50억 조건을 건 최종 후보 수와 날짜별 안정성은 research.md §6의 미확인 항목이다. M0에서 운영 DB를 `mode=ro`로만 열어 최근 4개 격자 날짜 각각에 대해 (a) 무너진 옛 주도주(대금 조건 포함) (b) 베이스 후보 개수를 세어 `progress.md` §E.2에 명령과 출력 원문을 남긴다. 쓰기·개발 서버는 쓰지 않는다. 결과가 0 또는 극단적으로 흔들리면 임계 정의 개정을 리더에 보고한다.
 
 ## §H 확인하지 못한 것
 
