@@ -17,7 +17,7 @@ trap cleanup EXIT INT TERM
 # Backend
 echo "[backend]  starting on http://localhost:8000"
 cd "$ROOT"
-.venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 1 &
+.venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 &
 
 # Frontend
 echo "[frontend] starting on http://localhost:5173"
