@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createChart } from 'lightweight-charts'
 import type { IChartApi, ISeriesApi } from 'lightweight-charts'
 import { fetchChartData } from '../../api/chart'
-import type { ChartResponse } from '../../types/chart'
+import type { ChartResponse, RsSummary } from '../../types/chart'
 import type { StockItem } from '../../types/stock'
 import { useWatchlist } from '../../contexts/WatchlistContext'
 import { usePriceRangeMeasure } from '../../hooks/usePriceRangeMeasure'
@@ -20,6 +20,21 @@ import {
   weekly30Marker,
   weekly30MarkerTitle,
 } from '../../utils/priceBadges'
+// SPEC-RS-READABILITY-001 (REQ-RSRD-009~014): RS 선 색·굵기, 52주 가로선 옵션, 기본 보이는
+// 봉 수, 머리글 RS1M 글자는 rsLineStyle 한 곳의 상수·도우미로 본다. 이 모듈은
+// lightweight-charts 런타임 export를 import 시점에 읽지 않는다(REQ-RSRD-015).
+import {
+  DAILY_VISIBLE_BARS,
+  HIGH_52W_LINE_COLOR,
+  HIGH_52W_LINE_STYLE,
+  HIGH_52W_LINE_TITLE,
+  HIGH_52W_LINE_WIDTH,
+  RS_LINE_COLOR,
+  RS_LINE_WIDTH,
+  RS_NEW_HIGH_MARKER,
+  WEEKLY_VISIBLE_BARS,
+  formatRsChange1m,
+} from './rsLineStyle'
 import { AnalysisModal } from '../AnalysisModal'
 import { useAiReport } from '../../hooks/useAiReport'
 import { useGooseActive } from '../../hooks/useGooseActive'
@@ -57,6 +72,15 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showRsLine, setShowRsLine] = useState(true)
+  // SPEC-RS-READABILITY-001 (REQ-RSRD-013, D24): 차트가 다시 만들어질 때 현재 숨김 상태를
+  // 새 RS 시리즈 옵션에 다시 적용하기 위해 ref로 읽는다.
+  const showRsLineRef = useRef(showRsLine)
+  // SPEC-RS-READABILITY-001 (REQ-RSRD-014, D23): 늦게 도착한 응답은 이 키가 최근 키와
+  // 같을 때만 반영하고 다르면 버린다.
+  const latestRequestKeyRef = useRef('')
+  // SPEC-RS-READABILITY-001 (REQ-RSRD-014): 머리글 RS1M 글자의 원천. 조회를 시작하는
+  // 시점에 비우고, 응답이 최근 키와 일치할 때만 채운다.
+  const [rsSummary, setRsSummary] = useState<RsSummary | null>(null)
   const { isChecked, toggleStock } = useWatchlist()
   const checked = isChecked(stock.code)
   const { state: analysisState, load: loadAnalysis, reset: resetAnalysis } = useAnalysis()
@@ -160,6 +184,11 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
     if (!containerRef.current) return
     setLoading(true)
     setError(null)
+    // SPEC-RS-READABILITY-001 (REQ-RSRD-014): 새 조회를 시작하는 시점에 이전 종목·기간의
+    // 머리글 값을 비우고 이번 조회의 요청 키를 기록한다(늦은 응답은 아래에서 버린다).
+    setRsSummary(null)
+    const requestKey = `${stock.code}|${timeframe}|${reloadTick}`
+    latestRequestKeyRef.current = requestKey
 
     const container = containerRef.current
     const chart = createChart(container, {
@@ -225,8 +254,10 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
 
     // RS Line 시리즈: 별도 가격 스케일(rs-line)에 표시
     const rsLineSeries = chart.addLineSeries({
-      color: 'rgba(108, 92, 231, 0.5)',
-      lineWidth: 2,
+      color: RS_LINE_COLOR,
+      lineWidth: RS_LINE_WIDTH,
+      // REQ-RSRD-013 (D24): 다시 만들어진 RS 시리즈에도 현재 숨김 상태를 적용한다.
+      visible: showRsLineRef.current,
       priceScaleId: 'rs-line',
       priceLineVisible: false,
       lastValueVisible: false,
@@ -242,6 +273,9 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
 
     fetchChartData(stock.code, timeframe)
       .then((data: ChartResponse) => {
+        // REQ-RSRD-014 (D23): 이 응답이 가장 최근 조회의 것이 아니면 전부 버린다 —
+        // 머리글 글자·52주 선·표지·보이는 범위·오류 문구를 모두 이 한 줄이 막는다.
+        if (latestRequestKeyRef.current !== requestKey) return
         // Load all data to support user zoom/scroll to full history
         candleSeries.setData(data.candles)
         volumeSeries.setData(
@@ -266,8 +300,44 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
           rsLineSeries.setData(data.rs_line)
         }
 
-        // Set initial visible range: 200 bars for both daily (~10 months) and weekly (~4 years)
-        const visibleBars = 200
+        // SPEC-RS-READABILITY-001: rs_summary — 머리글 글자·52주 가로선·신고가 표지.
+        // 모의에 setMarkers·createPriceLine이 없는 시험 환경에서도 예외가 없어야 한다(REQ-RSRD-015).
+        const summary = data.rs_summary ?? null
+        if (summary) {
+          setRsSummary(summary)
+        }
+        if (
+          summary &&
+          summary.high_52w_price !== null &&
+          typeof candleSeries.createPriceLine === 'function'
+        ) {
+          // REQ-RSRD-011: 52주 고점 가로선(대시선) — null이면 긋지 않는다.
+          candleSeries.createPriceLine({
+            price: summary.high_52w_price,
+            color: HIGH_52W_LINE_COLOR,
+            lineWidth: HIGH_52W_LINE_WIDTH,
+            lineStyle: HIGH_52W_LINE_STYLE,
+            axisLabelVisible: true,
+            title: HIGH_52W_LINE_TITLE,
+          })
+        }
+        if (
+          summary &&
+          summary.rs_new_high_52w === true &&
+          data.rs_line.length > 0 &&
+          typeof rsLineSeries.setMarkers === 'function'
+        ) {
+          // REQ-RSRD-010: RS 신고가 표지 — RS 시리즈 자체에 붙인다(토글이 건드리지 않는다).
+          rsLineSeries.setMarkers([
+            {
+              time: data.rs_line[data.rs_line.length - 1].time,
+              ...RS_NEW_HIGH_MARKER,
+            },
+          ])
+        }
+
+        // Set initial visible range: 252 bars for daily (~1 year), 200 for weekly (~4 years)
+        const visibleBars = timeframe === 'daily' ? DAILY_VISIBLE_BARS : WEEKLY_VISIBLE_BARS
         if (data.candles.length > visibleBars) {
           const recentCandles = data.candles.slice(-visibleBars)
           const fromTime = recentCandles[0].time
@@ -289,6 +359,8 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
         setLoading(false)
       })
       .catch((err: Error) => {
+        // REQ-RSRD-014 (D23): 이미 대체된 조회의 실패는 새 상태에 반영하지 않는다.
+        if (latestRequestKeyRef.current !== requestKey) return
         setError(err.message)
         setLoading(false)
       })
@@ -317,6 +389,12 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
     if (rsLineSeriesRef.current) {
       rsLineSeriesRef.current.applyOptions({ visible: showRsLine })
     }
+  }, [showRsLine])
+
+  // SPEC-RS-READABILITY-001 (REQ-RSRD-013, D24): 토글 상태를 ref에 옮겨 둔다 —
+  // 종목·기간 전환으로 차트가 다시 만들어질 때 새 RS 시리즈 옵션이 이 값을 읽는다.
+  useEffect(() => {
+    showRsLineRef.current = showRsLine
   }, [showRsLine])
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -379,6 +457,23 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
             className={`chart-cell-rs${rsHighlight ? ' chart-cell-rs--high' : ''}`}
             title={`RS 등급(0-100) — ${RS_TOP_THRESHOLD} 이상 강조`}
           >RS등급 {rsDisplay}</span>
+          {/* SPEC-RS-READABILITY-001 (REQ-RSRD-014): RS Line 1개월 변화 글자 — 응답의
+              rs_summary.rs_line_change_1m_pct에서 온다. null이면 글자를 적지 않는다. */}
+          {rsSummary && rsSummary.rs_line_change_1m_pct !== null && (
+            <span
+              className="chart-cell-rs-summary-change"
+              data-testid="chart-cell-rs-change"
+              title="RS Line 최근 1개월(일봉 21봉·주봉 4봉) 변화율"
+            >{`RS1M ${formatRsChange1m(rsSummary.rs_line_change_1m_pct)}`}</span>
+          )}
+          {/* SPEC-RS-READABILITY-001 (REQ-RSRD-014): RS 52주 신고가 배지. */}
+          {rsSummary?.rs_new_high_52w === true && (
+            <span
+              className="chart-cell-rs-summary-newhigh"
+              data-testid="chart-cell-rs-newhigh"
+              title="RS가 최근 52주(일봉 250점·주봉 52점) 최고치와 같거나 높음"
+            >RS신고가</span>
+          )}
           {stock.stage !== null && (
             <span className={`stage-badge stage-badge--s${stock.stage}`}>S{stock.stage}</span>
           )}

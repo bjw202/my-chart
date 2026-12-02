@@ -6,6 +6,8 @@ import sqlite3
 
 from backend.deps import get_db_conn
 from backend.schemas.chart import CandleBar, ChartResponse, MAOverlays, MAPoint, VolumeBar
+# SPEC-RS-READABILITY-001: 이미 읽은 행에서 RS 요약을 계산한다(추가 쿼리 없음).
+from backend.services.rs_summary import build_rs_summary
 
 
 def get_chart_data(code: str, daily_db_path: str) -> ChartResponse:
@@ -87,6 +89,8 @@ def get_chart_data(code: str, daily_db_path: str) -> ChartResponse:
     sma150_series: list[MAPoint] = []
     sma200_series: list[MAPoint] = []
     rs_line_series: list[MAPoint] = []
+    # RS 원본을 봉 인덱스로 모은다(None 포함) — 요약 계산이 null 행을 점에서 건너뛴다.
+    rs_by_bar: list[float | None] = []
 
     for row in rows:
         if has_sma150 and has_rs_line:
@@ -98,6 +102,7 @@ def get_chart_data(code: str, daily_db_path: str) -> ChartResponse:
             date, o, h, lo, c, vw, e10, e20, s50, s100, s200 = row
             s150 = None
             rs = None
+        rs_by_bar.append(rs)
         candles.append(CandleBar(time=date, open=o, high=h, low=lo, close=c))
         # VolumeWon is already in 억원 (HLC * Volume / 1_0000_0000)
         trading_value = round(vw, 1) if vw else 0.0
@@ -131,6 +136,7 @@ def get_chart_data(code: str, daily_db_path: str) -> ChartResponse:
             sma200=sma200_series,
         ),
         rs_line=rs_line_series,
+        rs_summary=build_rs_summary(rs_by_bar, [c.high for c in candles], "daily"),
     )
 
 
@@ -196,6 +202,7 @@ def get_weekly_chart_data(code: str, daily_db_path: str, weekly_db_path: str) ->
     sma30_series: list[MAPoint] = []
     sma40_series: list[MAPoint] = []
     rs_line_w_series: list[MAPoint] = []
+    rs_by_bar_w: list[float | None] = []
 
     for row in rows:
         if has_rs_line_w:
@@ -203,6 +210,7 @@ def get_weekly_chart_data(code: str, daily_db_path: str, weekly_db_path: str) ->
         else:
             date, o, h, lo, c, vol, _, s10, s20, s30, s40 = row
             rs_w = None
+        rs_by_bar_w.append(rs_w)
         candles.append(CandleBar(time=date, open=o, high=h, low=lo, close=c))
         # Weekly volume is raw share count (not VolumeWon)
         volume.append(VolumeBar(time=date, value=float(vol) if vol else 0.0))
@@ -229,4 +237,5 @@ def get_weekly_chart_data(code: str, daily_db_path: str, weekly_db_path: str) ->
             sma40=sma40_series,
         ),
         rs_line=rs_line_w_series,
+        rs_summary=build_rs_summary(rs_by_bar_w, [c.high for c in candles], "weekly"),
     )
