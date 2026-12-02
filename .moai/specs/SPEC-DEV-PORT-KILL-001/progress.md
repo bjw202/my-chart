@@ -61,7 +61,7 @@ ac_result: 6/6 PASS
 ```yaml
 sync_status: audit-ready
 sync_commit_sha: c1103ff
-changelog: CHANGELOG.md [Unreleased] 항목 1건 추가
+changelog: 없음 (REQ-004가 문서 파일 수정을 금지하고 AC-006이 CHANGELOG.md를 허용 집합 밖으로 판정해 항목을 되돌렸다)
 spec_status: completed
 pr: none (push·PR·main 병합은 하지 않음, 카드 t32 지시)
 ```
