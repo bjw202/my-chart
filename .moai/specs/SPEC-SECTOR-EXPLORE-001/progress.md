@@ -97,5 +97,5 @@ sync_status: complete
 sync_complete_at: 2026-12-03
 sync_artifacts: CHANGELOG.md [Unreleased] 항목 1개(Added, 섹터 단위 탐색), SPEC frontmatter in-progress → completed(이 커밋이 전환 운반)
 mx_tag_changes: 새 코드에 @MX:NOTE 1건 없음 — 새 함수에 SPEC 주석으로 근거를 남겼고 MX 게이트 대상(복잡도·위험 구조) 신설 없음
-sync_commit_sha: pending-backfill-8865316-predecessor
+sync_commit_sha: 315fb19 (물리적 자기참조 제약으로 뒤따르는 문서 커밋에서 백필 — D3 예외)
 unverified: 라이브 화면 확인(병합 뒤 리더), 운영 DB 기준 t42 정의 비교(t42의 M0 몫)
