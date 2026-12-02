@@ -15,11 +15,16 @@ export function overheatBadgeLabel(level: string | null | undefined): string | n
 
 // AC-PBG-011 — 배지 경계 문구는 메타를 따른다. thresholds 는 응답의
 // pbg_thresholds 이며 호출부가 반드시 넘긴다(모듈에 임계값 상수를 두지 않는다).
-export function overheatBadgeTitle(thresholds: Record<string, number> | null | undefined): string {
+// level 을 넘기면 끝 문구가 단계에 맞는다(연장=1개 도달, 과열=2개 이상 도달 — D8).
+export function overheatBadgeTitle(
+  thresholds: Record<string, number> | null | undefined,
+  level?: string | null,
+): string {
   const f = thresholds?.from_sma50_pct
   const d = thresholds?.dev_from_sma10_pct
   const c = thresholds?.chg_3m_pct
-  return `과열 성분 — 일봉 50일선 대비 ${f ?? '?'}%·주봉 10주선 이격 ${d ?? '?'}%·3개월 ${c ?? '?'}% 이상 2개 도달`
+  const reach = level === 'extended' ? '1개 도달' : '2개 이상 도달'
+  return `과열 성분 — 일봉 50일선 대비 ${f ?? '?'}%·주봉 10주선 이격 ${d ?? '?'}%·3개월 ${c ?? '?'}% 이상 중 ${reach}`
 }
 
 // 결측 이유 코드의 화면 문구(REQ-PBG-007 — "—"와 이유 툴팁).

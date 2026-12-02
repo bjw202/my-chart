@@ -300,7 +300,7 @@ export function StockTable({
                         <span
                           className={`pbg-badge pbg-badge--${levelValue}`}
                           data-testid="pbg-overheat-badge"
-                          title={overheatBadgeTitle(pbgThresholds)}
+                          title={overheatBadgeTitle(pbgThresholds, levelValue)}
                         >
                           {label}
                         </span>

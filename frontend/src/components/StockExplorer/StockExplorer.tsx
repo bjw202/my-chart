@@ -284,6 +284,7 @@ export function StockExplorer(): ReactElement {
           onSelectAll={handleSelectAll}
           selectedStocks={selectedStocks}
           collapseLevel={collapseLevel}
+          pbgThresholds={data.pbg_thresholds ?? null}
         />
       </div>
     </div>

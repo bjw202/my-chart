@@ -363,7 +363,7 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
                   <span
                     className={`pbg-badge pbg-badge--${badge.level}`}
                     data-testid="chart-pbg-badge"
-                    title={overheatBadgeTitle(pbgThresholds)}
+                    title={overheatBadgeTitle(pbgThresholds, badge.level)}
                   >
                     {label}
                   </span>
