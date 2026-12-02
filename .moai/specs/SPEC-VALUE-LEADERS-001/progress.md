@@ -181,6 +181,16 @@ FAILED tests/test_sector_transition_tv_baseline.py::test_exception_is_logged_and
 - 응답 값은 **무반올림 원시 값**으로 채운다 — AC-VLD-012a의 "P 구성원 비중 합 100%(허용 오차 1e-9)"가 4자리 반올림(99.9998)으로 깨지는 것을 실측으로 확인했기 때문이다. AC 표의 4자리 비교는 허용 오차 1e-4로 통과한다.
 - R1(응답 지연) 참고: 일봉 조회는 날짜 범위 1회 + 달력 1회로 묶였고 스냅숏은 요청당 1회 계산한다. 변경 전후 응답 시간 비교는 측정하지 않았다(§E.3 미검증에 기록).
 
+### M6 — 화면 표시·하한 필터·프리셋 동등성 (REQ-VLD-016 프론트, REQ-VLD-013 UI, 2026-12-02 GLM 작업자 세션)
+
+- 타입 확장: `market.ts`는 `SectorRankItem` 블록 안에서만 확장(블록 제한 — 아래 점검), `stage.ts` StageStock 6필드, `filter.ts` `avg_tv_5d_min?: number | null`(optional — 기존 리터럴 호환, `minervini_trend_template` 관용; 필수로 두면 허용 목록 밖 `ChartGrid.test.tsx` 리터럴 2건이 깨지는 것을 typecheck로 실측), `presets/utils.ts` isEqualScreenRequest에 필드 비교 추가.
+- 표시: 섹터 표에 "그룹액션"(✓/✗/—, 툴팁에 동반 상승 %·배수 ×)·"쏠림"(대장 이름+1위 비중 %, ⚠, 단일 표지)·"대금비중Δ"(%p, 툴팁 "5거래일 변화", "주간" 미사용) 3열, 종목 표에 "5일대금(억)"·"거래대금비중"(★)·"상승/하락 대금비" 3열, FilterBar에 LiquidityFilter(기본 꺼짐, 켜면 50) 신설 배치. 정렬 가능 기존 열 경로는 건드리지 않게 새 열은 COLUMNS 밖 정적 헤더로 붙였다. 결측 이유 툴팁 문장은 표별 상수 맵에서 온다.
+- AC-VLD-016 (3) 비고: 값 결측 칸 글리프는 AC 문안의 "—"(em-dash)가 아니라 MetricCell의 기존 결측 글리프 "–"(en-dash, AC-SUX-052 5상태 관용)를 유지했다 — 표 내 5상태 채널 일관성이 한 글자 문안보다 우선한다고 판단. 그룹액션 칸 자체는 "—"을 그대로 렌더한다.
+- **D-8 열 접기 연쇄(허용 목록 밖 테스트 4개 갱신, docs 커밋으로 §5에 등재)**: "새 열부터 접는다"(D-8 확정 결정)를 위해 COLLAPSE_ORDER 앞쪽에 3열을 붙이자 옛 순서·결측 개수를 고정하던 `stockTableColumns.test.ts`·`StockTable.m4.test.tsx`·`SectorRankingTable.m4.test.tsx`·`er2-screens.test.tsx`가 실패했다. 사용자 확정 결정이 우선이므로 4개 테스트를 새 동작으로 갱신하고 사유를 주석으로 남겼다(tests/test_consumer_dates.py 선례와 같은 절차).
+- GREEN: `npm --prefix frontend run test -- SectorRankingTableTv StockTableTv LiquidityFilter filter-presets stockTableColumns` → `37 passed`; 전체 `npm --prefix frontend run test` → `905 passed, 1 failed`(유일 실패 `e2e/preset-flow.spec.ts` — vitest가 Playwright 스펙을 수집하는 기존 문제로, 제 diff가 닿지 않는 파일이고 @playwright/test 임포트 단계 오류다) (`m6-frontend-full3.txt`).
+- 타입: `npm --prefix frontend run typecheck` → 종료 코드 0 (`m6-typecheck3.txt`).
+- 린트: `npm --prefix frontend run lint` → 45 errors + 2 warnings, 전부 미접촉 파일의 기존 항목(내가 고친 파일 목록 grep 0건) — 증가 0 (`m6-lint2.txt`). 프론트 lint·test 기준선은 사전 단계에 기록돼 있지 않았으므로 파일 귀속으로 판정했다.
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 _<pending run-phase>_

@@ -117,3 +117,19 @@ describe('isEqualScreenRequest', () => {
     expect(isEqualScreenRequest(a, b)).toBe(true)
   })
 })
+
+// SPEC-VALUE-LEADERS-001 AC-VLD-011d — 하한 필드 동등성.
+describe('AC-VLD-011d — isEqualScreenRequest avg_tv_5d_min', () => {
+  it('다른 필드가 같고 avg_tv_5d_min만 null과 50으로 다른 두 요청에는 false를 돌려준다', () => {
+    const a = { ...DEFAULT_SCREEN_REQUEST, avg_tv_5d_min: null }
+    const b = { ...DEFAULT_SCREEN_REQUEST, avg_tv_5d_min: 50 }
+    expect(isEqualScreenRequest(a, b)).toBe(false)
+    expect(isEqualScreenRequest(b, a)).toBe(false)
+  })
+
+  it('두 요청의 avg_tv_5d_min이 모두 null이면 true를 돌려준다', () => {
+    const a = { ...DEFAULT_SCREEN_REQUEST, avg_tv_5d_min: null }
+    const b = { ...DEFAULT_SCREEN_REQUEST, avg_tv_5d_min: null }
+    expect(isEqualScreenRequest(a, b)).toBe(true)
+  })
+})

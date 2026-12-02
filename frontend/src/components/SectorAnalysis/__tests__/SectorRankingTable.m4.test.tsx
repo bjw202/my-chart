@@ -93,7 +93,10 @@ describe('AC-SUX-025 — rank_change 4상태 + baseline_date 헤더', () => {
     render(<SectorRankingTable {...baseProps} sectors={sectors} />)
     expect(screen.getByText('▲3')).toBeInTheDocument()
     expect(screen.getByText('▼2')).toBeInTheDocument()
-    expect(screen.getByText('–')).toBeInTheDocument()
+    // SPEC-VALUE-LEADERS-001: 대금비중Δ 열의 결측 셀도 '–' 를 렌더하므로 rank_change
+    // 유지('–') 는 rank-change--flat 클래스로 찾는다(전역 getByText 는 2건이 잡힌다).
+    const flatRow = screen.getByText('Flat').closest('tr') as HTMLElement
+    expect(flatRow.querySelector('.rank-change--flat')?.textContent).toBe('–')
     expect(screen.getByText('신규')).toBeInTheDocument()
   })
 

@@ -82,9 +82,10 @@ describe('AC-SUX-053 — 순위표: null 픽스처에서 NaN / 0.0% / 50.0 대�
     const cells = screen.getAllByTestId('metric-cell')
     const missing = cells.filter(c => c.getAttribute('data-state') === 'missing')
     const ok = cells.filter(c => c.getAttribute('data-state') === 'ok')
-    // excess w1/m3 + rs_avg + rs_med + rs_top + nh + stage2 + composite = 8 결측
-    // (SPEC-RS-REBALANCE-001 REQ-RSR-017 RS Med 열 추가로 7 → 8)
-    expect(missing.length).toBe(8)
+    // excess w1/m3 + rs_avg + rs_med + rs_top + nh + stage2 + composite + 대금비중Δ = 9 결측
+    // (SPEC-RS-REBALANCE-001 REQ-RSR-017 RS Med 열 추가로 7 → 8,
+    //  SPEC-VALUE-LEADERS-001 D-8 대금비중Δ 열 추가로 8 → 9)
+    expect(missing.length).toBe(9)
     expect(missing.every(c => c.textContent === '–')).toBe(true)
     // excess m1 = 0 → 실제 0 이므로 0.0% 로 렌더 (결측이 아님)
     expect(ok.map(c => c.textContent)).toEqual(['0.0%'])
@@ -104,11 +105,12 @@ describe('AC-SUX-053 — 종목 표: null 픽스처에서 NaN / 대체값 없음
     expect(document.body.textContent ?? '').not.toContain('NaN')
   })
 
-  it('rs_12m·chg_1m·chg_1w·chg_3m·volume_ratio·섹터비중 결측이 전부 "–" 다', () => {
+  it('rs_12m·chg_1m·chg_1w·chg_3m·volume_ratio·섹터비중·거래대금 3열 결측이 전부 "–" 다', () => {
     render(<StockTable {...stockProps} candidates={[nullStock({})]} />)
     const missing = screen.getAllByTestId('metric-cell')
       .filter(c => c.getAttribute('data-state') === 'missing')
-    expect(missing.length).toBe(6)
+    // SPEC-VALUE-LEADERS-001 D-8: 5일대금·거래대금비중·상승/하락 대금비 3열 추가로 6 → 9
+    expect(missing.length).toBe(9)
     expect(new Set(missing.map(c => c.textContent))).toEqual(new Set(['–']))
   })
 

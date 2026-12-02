@@ -47,6 +47,14 @@ export interface Stage2Candidate {
   near_52w_high?: boolean | null
   // SPEC-RS-REBALANCE-001 REQ-RSR-012/015: 주간 RS_1M_Rating — 열기 배지의 값 출처. 결측 가능.
   rs_1m?: number | null
+  // SPEC-VALUE-LEADERS-001 (design.md §3): 종목 거래대금 지표. 값 필드는 {value, reason}
+  // 결측 3상태(결측 칸 "—" + 툴팁 이유), is_tv_leader는 U(m) 밖이면 null.
+  avg_tv_5d?: { value: number | null; reason: string | null }
+  avg_tv_60d?: { value: number | null; reason: string | null }
+  tv_share_in_group?: { value: number | null; reason: string | null }
+  tv_rank_in_group?: number | null
+  is_tv_leader?: boolean | null
+  ud_tv_ratio?: { value: number | null; reason: string | null }
 }
 
 export interface StageOverviewResponse {

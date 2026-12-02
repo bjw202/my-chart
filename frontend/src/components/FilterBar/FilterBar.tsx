@@ -13,6 +13,7 @@ import { MarketCapFilter } from './MarketCapFilter'
 import { PatternBuilder } from './PatternBuilder'
 import { RSFilter } from './RSFilter'
 import { ReturnFilter } from './ReturnFilter'
+import { LiquidityFilter } from './LiquidityFilter'
 
 // 초기 URL에서 프리셋 id를 미리 읽어 초기 상태를 설정한다.
 // URL 동기화 effect가 실행되기 전에 초기 상태를 올바르게 설정하기 위함 (타이밍 문제 방어).
@@ -142,6 +143,12 @@ export function FilterBar({ onReset }: FilterBarProps = {}): React.ReactElement 
         <RSFilter
           value={local.rs_min}
           onChange={(v) => update('rs_min', v)}
+        />
+
+        {/* SPEC-VALUE-LEADERS-001 (D-8): 차트 그리드 탭 필터 막대 — 유동성 하한 입력 */}
+        <LiquidityFilter
+          value={local.avg_tv_5d_min ?? null}
+          onChange={(v) => update('avg_tv_5d_min', v)}
         />
 
         <div className="filter-actions">

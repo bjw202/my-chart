@@ -3,8 +3,15 @@ import { describe, it, expect } from 'vitest'
 import { COLLAPSE_ORDER, INVARIANT_COLUMN_KEYS, hiddenColumnKeys } from '../stockTableColumns'
 
 describe('AC-SUX-061 / REQ-SUX-058 — 열 접기 순서 (단일 상수)', () => {
-  it('접기 순서가 섹터비중 → Vol배 → 52W고 다', () => {
-    expect([...COLLAPSE_ORDER]).toEqual(['weight_in_sector', 'volume_ratio', 'near_52w_high'])
+  it('접기 순서가 새 3열(5일대금→거래대금비중→상승/하락 대금비) → 섹터비중 → Vol배 → 52W고 다 (SPEC-VALUE-LEADERS-001 D-8: 새 열부터 접는다)', () => {
+    expect([...COLLAPSE_ORDER]).toEqual([
+      'avg_tv_5d',
+      'tv_share_in_group',
+      'ud_tv_ratio',
+      'weight_in_sector',
+      'volume_ratio',
+      'near_52w_high',
+    ])
   })
 
   it('불변 열에 기간 3열·Stage·RS·Name 이 포함된다 (Lesson #3)', () => {
@@ -27,12 +34,12 @@ describe('AC-SUX-061 / REQ-SUX-058 — 열 접기 순서 (단일 상수)', () =>
     }
   })
 
-  it('collapseLevel 0 → 숨김 없음 / 1 → 섹터비중 / 2 → +Vol배 / 3 → +52W고', () => {
+  it('collapseLevel 0 → 숨김 없음 / 1 → 5일대금 / 2 → +거래대금비중 / 3 → +상승하락 대금비 (D-8)', () => {
     expect(hiddenColumnKeys(0).size).toBe(0)
-    expect(hiddenColumnKeys(1).has('weight_in_sector')).toBe(true)
-    expect(hiddenColumnKeys(2).has('volume_ratio')).toBe(true)
-    expect(hiddenColumnKeys(2).has('weight_in_sector')).toBe(true)
-    expect(hiddenColumnKeys(3).has('near_52w_high')).toBe(true)
+    expect(hiddenColumnKeys(1).has('avg_tv_5d')).toBe(true)
+    expect(hiddenColumnKeys(2).has('tv_share_in_group')).toBe(true)
+    expect(hiddenColumnKeys(2).has('avg_tv_5d')).toBe(true)
+    expect(hiddenColumnKeys(3).has('ud_tv_ratio')).toBe(true)
     expect(hiddenColumnKeys(3).size).toBe(3)
   })
 })

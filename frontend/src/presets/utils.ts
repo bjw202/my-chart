@@ -118,7 +118,8 @@ export function isEqualScreenRequest(a: ScreenRequest, b: ScreenRequest): boolea
     a.chg_3m_min !== b.chg_3m_min ||
     a.pattern_logic !== b.pattern_logic ||
     a.rs_min !== b.rs_min ||
-    a.minervini_trend_template !== b.minervini_trend_template
+    a.minervini_trend_template !== b.minervini_trend_template ||
+    a.avg_tv_5d_min !== b.avg_tv_5d_min
   ) {
     return false
   }
