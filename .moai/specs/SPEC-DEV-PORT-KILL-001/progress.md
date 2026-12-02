@@ -60,7 +60,7 @@ ac_result: 6/6 PASS
 
 ```yaml
 sync_status: audit-ready
-sync_commit_sha: pending-backfill-self-referential
+sync_commit_sha: c1103ff
 changelog: CHANGELOG.md [Unreleased] 항목 1건 추가
 spec_status: completed
 pr: none (push·PR·main 병합은 하지 않음, 카드 t32 지시)
