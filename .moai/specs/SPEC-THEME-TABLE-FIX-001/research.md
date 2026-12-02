@@ -42,13 +42,13 @@
 - `backend/services/naver_theme_v2/parser.py:34-35` — `parse_theme_list`가 `"change_pct_3d": 0.0`을 채운다(주석: "모바일 API 미제공 → 0.0 기본값").
 - `backend/services/naver_theme_v2/parser.py:12-37` — `topItems`는 읽지 않는다. `top_stocks_preview` 키는 V2 어디서도 만들지 않는다(V1 `backend/services/naver_theme/parser.py:75`만 HTML 셀에서 만든다).
 - `backend/services/naver_theme/analyzer.py:21-23` — `momentum_score = change_pct*0.6 + change_pct_3d*0.4`(가중치는 `backend/services/naver_theme/config.py:15-16`). 3일 값이 항상 0.0이므로 **모멘텀점수는 1일 등락률의 0.6배일 뿐이고, 3일 정보가 전혀 들어 있지 않다.** t14의 영향 범위는 열 하나가 아니라 모멘텀점수 열까지다.
-- `backend/services/naver_theme_v2/service.py:73` — `build_strong_themes`는 상세 호출 전에 `themes_df`로 상위 N(기본 20)을 정한다. 상세 호출(`fetch_theme_detail`)은 상위 N 테마에만 한다.
+- `backend/services/naver_theme_v2/service.py:75` — `build_strong_themes`는 상세 호출 전에 `themes_df`로 상위 N(기본 20)을 정한다. 상세 호출(`fetch_theme_detail`)은 상위 N 테마에만 한다.
 - `backend/services/naver_theme_v2/service.py:191` — 빈 결과의 `change_pct_3d` 열 정의.
 - `backend/routers/themes.py:10-12` — `_records`는 `df.to_dict(orient="records")`다. `NaN`이 들어가면 JSON 직렬화 문제가 생길 수 있으므로 결측을 `None`으로 내보내는 방법을 설계에서 정해야 한다(**이 경로는 직접 실행해 보지 않았다**).
 - `frontend/src/api/themes.ts:9-14` — `change_pct_3d: number`(필수), `top_stocks_preview?: string`(선택).
 - `frontend/src/components/ThemeAnalysis/ThemeRankingTable.tsx:19-22,78-96` — 열 정의, 3일 셀은 `getChangePctColor(theme.change_pct_3d)` 배경 + `MetricCell`. 대표종목 셀은 `theme.top_stocks_preview ?? MISSING_TEXT`. `MetricCell`은 결측을 "–"(en dash)로 그린다(SPEC-THEME-DISPLAY-UNIFY-001, AC-TDU-001·006).
 - `frontend/src/components/ThemeAnalysis/ThemeAnalysis.tsx:68` — 열 정렬 `case 'change_pct_3d'`.
-- `ThemeAnalysis.tsx:5,20,24,34,46` — localStorage 캐시 `theme-analysis-cache-{mode}`, `cache_version` 일치 시에만 사용(REQ-NT3-015). 수동 갱신(🔄) 모델(REQ-NT3-016)이다. **이 설계는 바꾸지 않는다.** 다만 응답 형태가 바뀌면 옛 캐시가 새 화면에 섞일 수 있으므로 SPEC이 이 점을 다룬다 → plan.md의 [NEEDS CLARIFICATION].
+- `ThemeAnalysis.tsx:5,20,24,34,46` — localStorage 캐시 `theme-analysis-cache-{mode}`, `cache_version` 일치 시에만 사용(REQ-NT3-015). 수동 갱신(🔄) 모델(REQ-NT3-016)이다. **이 설계는 바꾸지 않는다.** 다만 응답 형태가 바뀌면 옛 캐시가 새 화면에 섞일 수 있으므로 SPEC이 이 점을 다룬다 → plan.md의 결정 질문 Q5.
 
 ## 3. 증거 — 10월 관찰이 지금도 같은가
 
