@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (테마 순위표 두 칸 바로잡기 — 3일등락률 가짜 0.00%, 대표종목 빈 칸 — SPEC-THEME-TABLE-FIX-001, 카드 t14·t15, 2026-12-02)
+
+- **테마 순위표의 3일등락률 칸이 스무 행 전부 +0.00%로 보이던 가짜 값을 없앴다** — 네이버 모바일 API가 3일 등락률을 주지 않는데 V2 파서가 그 자리에 0.0을 채워 '변동 없음'처럼 보였다. 이제 값이 없으면 결측(null)으로 보내고 화면은 `–`로 그린다(3일 칸 배경 없음). 모멘텀점수도 1일 등락률의 0.6배라는 가짜값 대신 결측이 된다(3일 정보가 전혀 들어 있지 않은 식이었으므로, 사용자 결정 Q2=a). 같은 이유로 정렬에서 결측은 오름·내림차순 모두 맨 뒤로 보낸다 — 전에는 null이 뺄셈에서 0으로 둔갑해 양수와 음수 사이에 끼어들었다
+  - **백엔드** (`backend/services/naver_theme_v2/parser.py`, `backend/routers/themes.py`, 커밋 `6c4ade7`): 파서가 `change_pct_3d: None`을 내고, 목록 응답에 이미 있던 `topItems`(테마별 종목 3개)의 이름을 `", "`로 이어 `top_stocks_preview`를 만든다(빈 목록·키 없음·null은 None — 빈 문자열 금지). 대표종목 칸은 이제 네이버가 준 이름으로 채워진다. 라우터 `_records`는 모든 열(숫자·문자열)의 NaN을 None으로 정규화한다 — pandas 3는 문자열 열의 None도 NaN으로 만들어 응답 직렬화(`ValueError: Out of range float values are not JSON compliant`)를 깰 수 있어서다. 변환은 V1 라우트와 공유되지만 NaN 없는 입력의 응답은 정수·문자열·실수 모두 변경 전과 같음을 시험으로 고정했다
+  - **화면** (`frontend/src/api/themes.ts`, `ThemeAnalysis.tsx`, `ThemeRankingTable.tsx`): 응답 타입 3 필드(`change_pct_3d`·`momentum_score`·`top_stocks_preview`) nullable, 색 함수가 null을 받아 `transparent`를 돌려주고, 정렬은 결측을 항상 뒤로. `CACHE_VERSION`을 `'v1'`→`'v2'`로 올려 옛 캐시(가짜 0.00%가 저장된)는 첫 열람 때 불일치 미스로 한 번 다시 받아진다. 수동 갱신 설계(REQ-NT3-015/016)는 그대로다
+  - **검증**: 대조 RED를 구현 전에 관측(백엔드 7건 — 가짜 0·KeyError·NaN 직렬화 단언 실패, 프론트 4건 — 정렬 끼어듦·캐시 히트/미스 반전) 후 GREEN. 백엔드 SPEC 3파일 39 통과, 프론트 ThemeAnalysis 47 통과, 전체 회귀 tests 1197→1205 통과(+8 신규, 실패 0), backend/tests 실패·오류 집합 기준선과 동일(기존 결함만), typecheck 0·lint 47건(기준선 델타 0), 라이브 프로브(GET 2회) PROBE PASS — 오늘도 3일 필드가 없고 topItems는 테마마다 3개
+- **알려진 한계**: 3일 열·모멘텀 열이 모두 `–`로만 채워진다(사용자 결정 Q1=A·Q2=a — 열 유지, 일봉 DB 계산 안 함). 라이브 화면 확인(20행 결측 표시·대표종목 채움·옛 캐시 재수신)은 병합 뒤 리더·사용자가 dev 서버를 재시작해 확인한다. 대표종목 칸의 폭·줄바꿈도 그때 본다. `e2e/preset-flow.spec.ts`의 vitest 수집 실패는 기존 문제 그대로다
+
 ### Added (거래대금 대장·그룹 판단 — 5일·60일 지표, 그룹 액션, 쏠림, 유동성 하한, 전환 알림 결함 수정 — SPEC-VALUE-LEADERS-001, 카드 t34, 2026-12-02)
 
 - **종목·그룹 거래대금 지표가 섹터 표·종목 표·스크린 API와 화면에 들어왔다** — 5일·60일 평균 거래대금, 5일 등락률, 상승/하락일 거래대금 비(50거래일), 그룹 내 비중·순위·대장, 쏠림(1위 비중, 80% 이상 경고), 동반 상승(50%), 그룹 배수(현재 5일 대 최근 60일, 1.3배 이상 액션), 섹터 비중 5거래일 변화(%p). 원천은 일봉 `VolumeWon`(억원) 단 하나고, 요청마다 날짜 범위 조회 1회로 계산한다

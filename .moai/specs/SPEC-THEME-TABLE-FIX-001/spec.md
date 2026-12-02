@@ -2,7 +2,7 @@
 id: SPEC-THEME-TABLE-FIX-001
 title: "테마 순위표 두 칸 바로잡기 — 3일등락률의 가짜 0.00%를 없애고, 대표종목 빈 칸을 topItems로 채운다"
 version: "0.2.0"
-status: in-progress
+status: completed
 created: 2026-12-02
 updated: 2026-12-02
 author: jw
