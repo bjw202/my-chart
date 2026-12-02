@@ -55,6 +55,50 @@ export interface Stage2Candidate {
   tv_rank_in_group?: number | null
   is_tv_leader?: boolean | null
   ud_tv_ratio?: { value: number | null; reason: string | null }
+  // SPEC-PRICE-BADGES-001 — 가격 구조 배지. 전부 optional(REQ-PBG-016).
+  stage_basis?: StageBasis
+  weekly30?: Weekly30
+  overheat?: Overheat
+}
+
+// SPEC-PRICE-BADGES-001 — 가격 구조 배지 결측 3상태({value, reason}).
+export interface PriceBadgeMetric {
+  value: number | null
+  reason: string | null
+}
+
+export interface PriceBadgeStrMetric {
+  value: string | null
+  reason: string | null
+}
+
+// REQ-PBG-001 — 판정 근거(stage basis). sma10/sma40 은 주봉 10주·40주선이다
+// (기존 sma50/sma200 필드와 같은 값, 실제 창을 이름에 넣은 것).
+export interface StageBasis {
+  close: PriceBadgeMetric
+  sma10: PriceBadgeMetric
+  sma40: PriceBadgeMetric
+  sma40_slope_pct: PriceBadgeMetric
+  dist_from_sma10_pct: PriceBadgeMetric
+  dist_from_sma40_pct: PriceBadgeMetric
+}
+
+// REQ-PBG-003·004 — 30주 성분: 위·같음·아래 3상태와 4주 기울기 3상태.
+export interface Weekly30 {
+  sma30: PriceBadgeMetric
+  position: PriceBadgeStrMetric
+  dist_from_sma30_pct: PriceBadgeMetric
+  sma30_slope_4w_pct: PriceBadgeMetric
+  slope_state: PriceBadgeStrMetric
+}
+
+// REQ-PBG-008~011 — 과열 성분 3개와 단계(연장=정확히 1개 도달, 과열=2개 이상).
+export interface Overheat {
+  from_sma50_pct: PriceBadgeMetric
+  dev_from_sma10_pct: PriceBadgeMetric
+  chg_3m_pct: PriceBadgeMetric
+  level: PriceBadgeStrMetric
+  evaluated: number | null
 }
 
 export interface StageOverviewResponse {
@@ -66,4 +110,9 @@ export interface StageOverviewResponse {
   as_of_date?: string | null
   as_of_is_partial_week?: boolean | null
   grid_version?: string | null
+  // SPEC-VALUE-LEADERS-001 — 거래대금 임계값 메타.
+  tv_thresholds?: Record<string, number> | null
+  tv_windows?: Record<string, unknown> | null
+  // SPEC-PRICE-BADGES-001 REQ-PBG-012 — 과열 임계값 메타. 배지 경계는 이 값으로만.
+  pbg_thresholds?: Record<string, number> | null
 }

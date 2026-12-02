@@ -2,7 +2,7 @@
 id: SPEC-PRICE-BADGES-001
 title: "가격 구조 배지 — 주봉 Stage 판정 근거 노출·30주 성분 병기·과열(연장) 배지"
 version: "0.2.0"
-status: draft
+status: in-progress
 created: 2026-12-02
 updated: 2026-12-02
 author: jw

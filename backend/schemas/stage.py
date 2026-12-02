@@ -6,7 +6,11 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from backend.schemas.envelope import EnvelopeMixin, MetricValueModel
+from backend.schemas.envelope import (
+    EnvelopeMixin,
+    MetricValueModel,
+    MetricValueStrModel,
+)
 
 
 class StageDistribution(BaseModel):
@@ -33,6 +37,41 @@ class SectorStageBreakdown(BaseModel):
     # 한다: stage1+stage2+stage3+stage4+unclassified_count == total.
     unclassified_count: int = 0
     total: int = 0
+
+
+class StageBasisModel(BaseModel):
+    """판정 근거(SPEC-PRICE-BADGES-001 REQ-PBG-001) — 분류기가 읽은 같은 행의 값.
+
+    ``sma10``/``sma40`` 은 주봉 10주·40주선이다(기존 ``sma50``/``sma200`` 필드와
+    같은 값, 실제 창을 이름에 넣은 것 — plan B4). 기울기는 저장 열 × 100(%).
+    """
+
+    close: MetricValueModel = Field(default_factory=MetricValueModel)
+    sma10: MetricValueModel = Field(default_factory=MetricValueModel)
+    sma40: MetricValueModel = Field(default_factory=MetricValueModel)
+    sma40_slope_pct: MetricValueModel = Field(default_factory=MetricValueModel)
+    dist_from_sma10_pct: MetricValueModel = Field(default_factory=MetricValueModel)
+    dist_from_sma40_pct: MetricValueModel = Field(default_factory=MetricValueModel)
+
+
+class Weekly30Model(BaseModel):
+    """30주 성분(REQ-PBG-003·004) — 위·같음·아래 3상태와 4주 기울기 3상태(D5·D6)."""
+
+    sma30: MetricValueModel = Field(default_factory=MetricValueModel)
+    position: MetricValueStrModel = Field(default_factory=MetricValueStrModel)
+    dist_from_sma30_pct: MetricValueModel = Field(default_factory=MetricValueModel)
+    sma30_slope_4w_pct: MetricValueModel = Field(default_factory=MetricValueModel)
+    slope_state: MetricValueStrModel = Field(default_factory=MetricValueStrModel)
+
+
+class OverheatModel(BaseModel):
+    """과열 성분 3개와 단계(REQ-PBG-008~011) — 연장(정확히 1개 도달)·과열(2개 이상)."""
+
+    from_sma50_pct: MetricValueModel = Field(default_factory=MetricValueModel)
+    dev_from_sma10_pct: MetricValueModel = Field(default_factory=MetricValueModel)
+    chg_3m_pct: MetricValueModel = Field(default_factory=MetricValueModel)
+    level: MetricValueStrModel = Field(default_factory=MetricValueStrModel)
+    evaluated: int | None = None
 
 
 class StageStock(BaseModel):
@@ -68,6 +107,11 @@ class StageStock(BaseModel):
     tv_rank_in_group: int | None = None
     is_tv_leader: bool | None = None
     ud_tv_ratio: MetricValueModel = Field(default_factory=MetricValueModel)
+    # SPEC-PRICE-BADGES-001 — 가격 구조 배지(D1·D3·D8). 전부 optional이고 기본값이
+    # 있어 기존 클라이언트·기존 테스트가 그대로 동작한다(REQ-PBG-016).
+    stage_basis: StageBasisModel | None = None
+    weekly30: Weekly30Model | None = None
+    overheat: OverheatModel | None = None
 
 
 # Keep backward-compatible alias
@@ -85,3 +129,6 @@ class StageOverviewResponse(EnvelopeMixin):
     # 응답 모델에 직접 둔다(기존 봉투 키 집합 검사 불변).
     tv_thresholds: dict[str, float] | None = None
     tv_windows: dict[str, Any] | None = None
+    # SPEC-PRICE-BADGES-001 — 과열 임계값 메타(REQ-PBG-012). 프론트는 배지 경계를
+    # 이 값으로만 안다(프론트 자체 리터럴 금지).
+    pbg_thresholds: dict[str, float] | None = None
