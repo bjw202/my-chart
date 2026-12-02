@@ -12,6 +12,7 @@ import logging
 import math
 import sqlite3
 
+from my_chart.analysis.period_returns import compute_trading_days_5
 from my_chart.analysis.weekly_grid import _get_latest_valid_date
 from my_chart.config import REFERENCE_STOCK
 from my_chart.registry import get_sector_registry
@@ -48,7 +49,8 @@ CREATE TABLE IF NOT EXISTS stock_meta (
     low52w REAL,
     sma200_20d_ago REAL,
     sma5 REAL,
-    rs_1m REAL
+    rs_1m REAL,
+    chg_1w_t5 REAL
 )
 """
 
@@ -63,6 +65,11 @@ _MINERVINI_META_COLS = ("sma150", "low52w", "sma200_20d_ago", "sma5")
 # 레거시 테이블 끝에 붙인다. 순서가 곧 물리 컬럼 순서이므로 반드시 _MINERVINI_META_COLS 뒤에 둔다
 # (위치 삽입 튜플의 28번째 값과 짝을 이룬다).
 _RS_META_COLS = ("rs_1m",)
+
+# SPEC-DATA-FRESHNESS-001 (D3b=(i)): chg_1w_t5 — 종목 단위 1W의 trading_days_5 값
+# (일봉 t−5 세션, D1=A). 스크린 필터 chg_1w_min 이 이 열로 거른다. 기존 chg_1w 는
+# 주봉 정규 대표 바 값으로 남지만 어떤 화면·필터도 읽지 않는다(REQ-DFR-013).
+_T5_META_COLS = ("chg_1w_t5",)
 
 _INDEX_DDLS = [
     "CREATE INDEX IF NOT EXISTS idx_meta_sector ON stock_meta(sector_major)",
@@ -106,7 +113,9 @@ def rebuild_stock_meta(daily_db_path: str, weekly_db_path: str) -> None:
     """
     conn = get_db_conn(daily_db_path)
     try:
-        _rebuild(conn, weekly_db_path)
+        # REQ-DFR-010 (D1=A) — chg_1w_t5 는 period_returns 한 곳에서 계산한다.
+        _t5 = compute_trading_days_5(daily_db_path)
+        _rebuild(conn, weekly_db_path, daily_db_path=daily_db_path, t5_returns=_t5.returns)
     finally:
         try:
             conn.execute("DETACH DATABASE weekly")
@@ -124,7 +133,7 @@ def _ensure_meta_minervini_columns(conn: sqlite3.Connection) -> None:
     Primary path(새 DB): CREATE TABLE에 이미 포함되므로 ALTER가 실행되지 않는다.
     """
     existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(stock_meta)").fetchall()}
-    for col in _MINERVINI_META_COLS + _RS_META_COLS:
+    for col in _MINERVINI_META_COLS + _RS_META_COLS + _T5_META_COLS:
         if col not in existing_cols:
             try:
                 conn.execute(f"ALTER TABLE stock_meta ADD COLUMN {col} REAL")
@@ -132,7 +141,12 @@ def _ensure_meta_minervini_columns(conn: sqlite3.Connection) -> None:
                 pass  # 동시 실행 등으로 이미 추가된 경우
 
 
-def _rebuild(conn: sqlite3.Connection, weekly_db_path: str) -> None:
+def _rebuild(
+    conn: sqlite3.Connection,
+    weekly_db_path: str,
+    daily_db_path: str | None = None,
+    t5_returns: dict[str, float] | None = None,
+) -> None:
     # Ensure stock_meta table exists
     conn.execute(_STOCK_META_DDL)
     for ddl in _INDEX_DDLS:
@@ -348,12 +362,15 @@ def _rebuild(conn: sqlite3.Connection, weekly_db_path: str) -> None:
             sma200_20d_ago,   # sma200_20d_ago (REQ-MIN-003)
             sma5,             # sma5 (SPEC-SMA5-FILTER-001 REQ-SMA5-003)
             rs_1m_by_name.get(name),  # rs_1m (SPEC-RS-REBALANCE-001 REQ-RSR-011) — 28번째, 맨 끝 append
+            # chg_1w_t5 (SPEC-DATA-FRESHNESS-001 D3b=(i)) — 29번째, 맨 끝 append.
+            # trading_days_5 값(일봉 t−5 세션). t−5 행이 없는 종목은 NULL(결측)이다.
+            (t5_returns or {}).get(name),
         ))
 
     conn.execute("DELETE FROM stock_meta")
     conn.executemany(
         """INSERT OR REPLACE INTO stock_meta
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         rows_to_insert,
     )
     conn.commit()

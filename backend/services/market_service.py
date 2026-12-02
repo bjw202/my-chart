@@ -14,6 +14,11 @@ from my_chart.analysis.market_breadth import (
     detect_choppy,
     determine_cycle,
 )
+from my_chart.analysis.period_returns import (
+    DEFINITION_ID as W1_DEFINITION_ID,
+    LABEL as W1_LABEL,
+    compute_index_1w_t5,
+)
 from my_chart.analysis.market_regime import analyze_index, read_index_bars
 from my_chart.analysis.weekly_grid import _get_latest_valid_date
 from backend.schemas.market import (
@@ -147,6 +152,28 @@ def get_market_overview(
     # Load index data
     kospi_index = _load_index_data(weekly_db_path, "KOSPI", date)
 
+    # REQ-DFR-011 (D1=A) — 지수 등락률(1W)은 일봉 t−5 세션 정의로 싣는다.
+    # index_prices 일봉 행이 없으면 결측(None — 화면은 "—"와 이유 툴팁으로 보인다)
+    # 이고 0으로 채우지 않는다. 일봉 DB가 아예 없어도 결측이다 — 주봉 CHG_1W 를
+    # 1W 라벨로 되돌려 보이는 것은 REQ-DFR-013(이전 정의 비표시)·REQ-DFR-010(정의 통일)
+    # 위반이므로 daily 유무와 무관하게 결측이 기본이다.
+    _kospi_t5 = compute_index_1w_t5(daily_db_path, "KOSPI") if daily_db_path else None
+    kospi_index.chg_1w = round(_kospi_t5 * 100, 2) if _kospi_t5 is not None else None
+    # 창 날짜 — 종목과 같은 시장 거래일 달력의 t−5 창(index_prices 부재와 무관).
+    _w1_window: tuple[str, str] | None = None
+    if daily_db_path:
+        try:
+            from my_chart.analysis.period_returns import market_trading_calendar
+            _conn = sqlite3.connect(f"file:{daily_db_path}?mode=ro", uri=True, check_same_thread=False)
+            try:
+                _cal = market_trading_calendar(_conn)
+            finally:
+                _conn.close()
+            if len(_cal) > 5:
+                _w1_window = (_cal[-1 - 5], _cal[-1])
+        except sqlite3.Error:
+            _w1_window = None
+
     # Compute breadth for KOSPI
     kospi_breadth = compute_breadth(weekly_db_path, "KOSPI", date)
     kospi_breadth.breadth_score = compute_breadth_composite(kospi_breadth)
@@ -221,4 +248,11 @@ def get_market_overview(
         breadth_history=[_breadth_to_history_item(h) for h in history],
         sector_alerts=sector_alerts,
         regime=_build_regime(daily_db_path),
+        # REQ-DFR-009/011 — 지수 카드 등락률의 정의·구간. 구간은 일봉 시장 거래일
+        # 달력의 t−5 창이며 index_prices 가 없어도 달력은 stock_prices 로 구한다.
+        w1_definition_id=W1_DEFINITION_ID,
+        w1_label=W1_LABEL,
+        w1_window_start=_w1_window[0] if _w1_window else None,
+        w1_window_end=_w1_window[1] if _w1_window else None,
     )
+    return response

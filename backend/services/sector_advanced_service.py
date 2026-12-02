@@ -14,7 +14,14 @@ from my_chart.analysis.sector_advanced import (
     compute_treemap_data,
 )
 from my_chart.analysis.aggregate_types import WEIGHT_CAP
-from my_chart.analysis.weekly_grid import _get_latest_valid_date
+from my_chart.analysis.period_returns import DEFINITION_ID as STOCK_W1_DEFINITION_ID
+from my_chart.analysis.period_returns import LABEL as STOCK_W1_LABEL
+from my_chart.analysis.period_returns import compute_trading_days_5
+from my_chart.analysis.weekly_grid import _get_latest_valid_date, anchor, compute_weekly_grid
+from backend.services.sector_ranking_service import (
+    SECTOR_W1_DEFINITION_ID,
+    SECTOR_W1_LABEL,
+)
 from backend.schemas.envelope import envelope_fields
 from backend.schemas.sector_advanced import (
     RRGResponse,
@@ -118,6 +125,8 @@ def get_sector_bubble(
     # 호출 형태). data[]/benchmark/return_window_days 는 여기서 원천 공유되며,
     # 빈 date 에서는 result=None 이므로 기본값(benchmark=None · data=[] ·
     # return_window_days 3키 전부 None)으로 폴백한다.
+    # REQ-DFR-012 (D2=label) — 섹터 1W 구간(anchor(t,7) 앵커 날짜 → 기준일).
+    _w1_anchor = anchor(compute_weekly_grid(weekly_db_path, date), date, 7) if date else None
     return SectorBubbleResponse(
         date=date,
         period=period,
@@ -135,6 +144,10 @@ def get_sector_bubble(
             warnings=result.warnings if result else None,
             baseline_date=result.baseline_date if result else None,
         ),
+        w1_definition_id=SECTOR_W1_DEFINITION_ID,
+        w1_label=SECTOR_W1_LABEL,
+        w1_window_start=_w1_anchor.date if _w1_anchor is not None else None,
+        w1_window_end=date or None,
     )
 
 
@@ -210,6 +223,9 @@ def get_stock_bubble(
                     sector_aggregate = round(m.value, 4)
                 break
 
+    # REQ-DFR-009/010 (D1=A) — 종목 버블 1W(trading_days_5)의 정의·구간. 구간은
+    # 일봉 시장 거일 달력의 t−5 창이며 일봉 DB가 없으면 결측이다.
+    _t5 = compute_trading_days_5(daily_db_path) if daily_db_path else None
     return StockBubbleResponse(
         date=date,
         sector_name=sector_name,
@@ -218,6 +234,10 @@ def get_stock_bubble(
         sector_aggregate=sector_aggregate,
         market_filter=(market or "all").lower(),
         as_of_date=date or None,
+        w1_definition_id=STOCK_W1_DEFINITION_ID,
+        w1_label=STOCK_W1_LABEL,
+        w1_window_start=_t5.window_start if _t5 is not None else None,
+        w1_window_end=_t5.window_end if _t5 is not None else None,
     )
 
 
@@ -386,11 +406,19 @@ def get_sector_history(
             _date.fromisoformat(dates[-1]) - _date.fromisoformat(dates[0])
         ).days
 
+    # REQ-DFR-012 (D2=label) — Bump 툴팁의 기간 1W(rank_basis_excess_return)가
+    # 섹터 단위 anchor(t,7) 정의이므로 응답 루트에 정의·구간을 실는다.
+    _w1_anchor = anchor(compute_weekly_grid(weekly_db_path, as_of_date), as_of_date, 7) if as_of_date else None
     return SectorHistoryResponse(
         weeks=weeks, sectors=sector_items, dates=dates, span_days=span_days,
         rankings=rankings, market_filter=(market or "all").lower(),
         as_of_date=as_of_date, period=period,
-        provisional_date=provisional[0] if provisional is not None else None)
+        provisional_date=provisional[0] if provisional is not None else None,
+        w1_definition_id=SECTOR_W1_DEFINITION_ID,
+        w1_label=SECTOR_W1_LABEL,
+        w1_window_start=_w1_anchor.date if _w1_anchor is not None else None,
+        w1_window_end=as_of_date,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -409,6 +437,13 @@ def get_treemap_data(weekly_db_path: str, period: str = "1w") -> TreemapResponse
     """
     date = _get_latest_valid_date(weekly_db_path) or ""
     root = compute_treemap_data(weekly_db_path, period=period)
+
+    # REQ-DFR-009/010 (D1=A) — 트리맵 1w 색상 값의 정의·구간. 일봉 경로는
+    # sector_advanced 모듈 속성(DEFAULT_DB_DAILY)을 **호출 시점**에 읽는다 —
+    # 테스트·캡처 스크립트가 patch하는 대상이 이 모듈 속성이므로 import 시 값에
+    # 묶으면 운영 경로가 열린다(2026-12-02 캡처 스모크에서 관측한 함정).
+    import my_chart.analysis.sector_advanced as _sector_advanced
+    _t5 = compute_trading_days_5(f"{_sector_advanced.DEFAULT_DB_DAILY}.db")
 
     sector_nodes: list[TreemapSectorNode] = []
     for sector_child in root.children:
@@ -434,4 +469,8 @@ def get_treemap_data(weekly_db_path: str, period: str = "1w") -> TreemapResponse
         period=period,
         total_market_cap=root.market_cap,
         sectors=sector_nodes,
+        w1_definition_id=STOCK_W1_DEFINITION_ID,
+        w1_label=STOCK_W1_LABEL,
+        w1_window_start=_t5.window_start,
+        w1_window_end=_t5.window_end,
     )

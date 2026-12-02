@@ -13,6 +13,20 @@ from backend.schemas.envelope import (
 )
 
 
+class W1DefinitionMixin(BaseModel):
+    """SPEC-DATA-FRESHNESS-001 REQ-DFR-009 — 1W 정의 식별자·라벨·구간(추가 필드).
+
+    1W 값을 담는 응답 **루트**에 실린다. ``None`` 은 정의 미적용(계산 불가) 응답이다.
+    종목 단위는 ``trading_days_5``(일봉 t−5 세션, D1=A), 섹터 단위는 ``anchor_7d``
+    (anchor(t,7), D2=label)다. 두 정의는 라벨로 구분된다.
+    """
+
+    w1_definition_id: str | None = None
+    w1_label: str | None = None
+    w1_window_start: str | None = None
+    w1_window_end: str | None = None
+
+
 class StageDistribution(BaseModel):
     """Stage distribution counts."""
 
@@ -118,7 +132,7 @@ class StageStock(BaseModel):
 Stage2Candidate = StageStock
 
 
-class StageOverviewResponse(EnvelopeMixin):
+class StageOverviewResponse(EnvelopeMixin, W1DefinitionMixin):
     """Response for GET /api/stage/overview."""
 
     distribution: StageDistribution

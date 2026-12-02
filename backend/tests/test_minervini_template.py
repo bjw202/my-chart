@@ -105,7 +105,8 @@ def _create_full_meta_db(tmp_path: Path) -> str:
             last_updated TEXT,
             sma150 REAL,
             low52w REAL,
-            sma200_20d_ago REAL
+            sma200_20d_ago REAL,
+            chg_1w_t5 REAL
         );
     """)
 
@@ -147,6 +148,9 @@ def _create_full_meta_db(tmp_path: Path) -> str:
         # close=100: T1(100>80,100>70), T2(80>70), T3(70>60), T4(90>80,90>70),
         #            T5(100>90), T6(100>=62.5), T7(100>=82.5,100<=110), T8(75>=70)
         "close": 100.0,
+        # SPEC-DATA-FRESHNESS-001 (D3b=(i)) — 스크린 필터가 읽는 새 열. chg_1w(0.02)와
+        # 같은 값으로 채워 chg_1w_min 필터의 기존 결과를 유지한다(단언 변경 없음).
+        "chg_1w_t5": 0.02,
     }
 
     def make_row(code: str, name: str, overrides: dict) -> tuple:
@@ -159,6 +163,9 @@ def _create_full_meta_db(tmp_path: Path) -> str:
             d["high52w"], d["chg_1w"], d["chg_1m"], d["chg_3m"], d["rs_12m"],
             d["sma10_w"], d["sma20_w"], d["sma40_w"], d["last_updated"],
             d["sma150"], d["low52w"], d["sma200_20d_ago"],
+            # SPEC-DATA-FRESHNESS-001 (D3b=(i)) — 스크린 필터가 읽는 새 열.
+            # chg_1w 와 같은 값으로 채워 기존 필터 결과를 유지한다(단언 변경 없음).
+            d["chg_1w_t5"],
         )
 
     rows = [
@@ -188,7 +195,7 @@ def _create_full_meta_db(tmp_path: Path) -> str:
     ]
 
     conn.executemany(
-        """INSERT INTO stock_meta VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        """INSERT INTO stock_meta VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         rows,
     )
     conn.commit()

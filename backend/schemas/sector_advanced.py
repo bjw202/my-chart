@@ -10,6 +10,7 @@ from typing import Optional
 from pydantic import BaseModel
 
 from backend.schemas.envelope import EnvelopeMixin
+from backend.schemas.stage import W1DefinitionMixin
 
 
 # ---------------------------------------------------------------------------
@@ -28,7 +29,8 @@ class SectorBubbleItem(BaseModel):
     period_return: float | None    # 기간 수익률 (%)
 
 
-class SectorBubbleResponse(EnvelopeMixin):
+class SectorBubbleResponse(EnvelopeMixin, W1DefinitionMixin):
+    """섹터 버블 응답 — 섹터 단위 1W(anchor_7d, D2=label)의 정의·구간을 실는다."""
     """GET /api/sectors/bubble 응답."""
 
     date: str
@@ -49,7 +51,9 @@ class StockBubbleItem(BaseModel):
     """종목 버블 차트 단일 항목."""
 
     name: str
-    price_change: float      # 기간 가격 변화율 (%)
+    # SPEC-DATA-FRESHNESS-001 (D1=A) — 기간 1w 때는 trading_days_5 값이고 t−5 행이
+    # 없는 종목은 결측(None)이다(0 접기 금지, REQ-DFR-011).
+    price_change: float | None  # 기간 가격 변화율 (%)
     rs_12m: float            # 12개월 RS
     trading_value: float     # 거래대금
     stage: int | None        # 스테이지 (1~4)
@@ -67,7 +71,8 @@ class StockBubbleItem(BaseModel):
     rs_1m: float | None = None
 
 
-class StockBubbleResponse(EnvelopeMixin):
+class StockBubbleResponse(EnvelopeMixin, W1DefinitionMixin):
+    """종목 버블 응답 — 종목 단위 1W(trading_days_5, D1=A)의 정의·구간을 실는다."""
     """GET /api/sectors/{sector_name}/bubble 응답."""
 
     date: str
@@ -142,7 +147,8 @@ class SectorHistoryItem(BaseModel):
     history: list[SectorHistoryWeek]
 
 
-class SectorHistoryResponse(EnvelopeMixin):
+class SectorHistoryResponse(EnvelopeMixin, W1DefinitionMixin):
+    """Bump 히스토리 응답 — 섹터 단위 1W(anchor_7d, D2=label)의 정의·구간을 실는다."""
     """GET /api/sectors/history 응답."""
 
     weeks: int
@@ -169,7 +175,9 @@ class TreemapStockNode(BaseModel):
 
     name: str
     market_cap: float
-    price_change: float
+    # SPEC-DATA-FRESHNESS-001 (D1=A) — 기간 1w 때 trading_days_5 값. t−5 행이 없는
+    # 종목은 결측(None)이다(0 접기 금지, REQ-DFR-011).
+    price_change: float | None
     rs_12m: float
     stage: int | None
 
@@ -179,12 +187,16 @@ class TreemapSectorNode(BaseModel):
 
     name: str
     market_cap: float
-    price_change: float
+    # 종목 결측 제외 가중평균 — 전 종목 결측이면 None이다(REQ-DFR-011).
+    price_change: float | None
     stocks: list[TreemapStockNode]
 
 
-class TreemapResponse(BaseModel):
-    """GET /api/market/treemap 응답."""
+class TreemapResponse(W1DefinitionMixin):
+    """GET /api/market/treemap 응답.
+
+    종목 단위 1W(trading_days_5, D1=A)의 정의·구간을 루트에 실는다(REQ-DFR-009).
+    """
 
     date: str
     period: str

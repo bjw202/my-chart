@@ -11,6 +11,7 @@ from backend.schemas.envelope import (
     MetricValueModel,
     MetricValueStrModel,
 )
+from backend.schemas.stage import W1DefinitionMixin
 
 
 class SectorReturns(BaseModel):
@@ -58,8 +59,12 @@ class SectorRankItem(BaseModel):
     tv_share_change_1w: MetricValueModel = Field(default_factory=MetricValueModel)
 
 
-class SectorRankingResponse(EnvelopeMixin):
-    """Response for GET /api/sectors/ranking."""
+class SectorRankingResponse(EnvelopeMixin, W1DefinitionMixin):
+    """Response for GET /api/sectors/ranking.
+
+    SPEC-DATA-FRESHNESS-001 (D2=label) — 섹터 단위 1W(anchor_7d)의 정의·구간을
+    루트에 실는다. 미니 히트맵·섹터 순위·섹터 상세 패널이 이 응답을 공유한다.
+    """
 
     date: str
     sectors: list[SectorRankItem]

@@ -7,7 +7,11 @@ import logging
 
 from my_chart.analysis.aggregate_types import WEIGHT_CAP, MetricValue, SectorAggregate
 from my_chart.analysis.sector_metrics import build_shared_inputs, compute_sector_aggregates
-from my_chart.analysis.weekly_grid import _get_latest_valid_date, compute_weekly_grid
+from my_chart.analysis.weekly_grid import (
+    _get_latest_valid_date,
+    anchor,
+    compute_weekly_grid,
+)
 from backend.schemas.envelope import envelope_fields
 from backend.schemas.sector import (
     SectorExcessReturns,
@@ -17,6 +21,12 @@ from backend.schemas.sector import (
 )
 
 logger = logging.getLogger(__name__)
+
+# SPEC-DATA-FRESHNESS-001 (D2=label) — 섹터 단위 1W의 식별자·라벨. 종목 단위
+# (trading_days_5)와 다른 라벨로 구분한다(REQ-DFR-012). 값·규칙(anchor(t,7))은
+# sector_metrics 의 기존 것을 그대로 쓴다.
+SECTOR_W1_DEFINITION_ID = "anchor_7d"
+SECTOR_W1_LABEL = "섹터 1W(7일 기준)"
 
 
 def _get_latest_date(db_path: str, as_of: str | None = None) -> str | None:
@@ -164,6 +174,11 @@ def get_sector_ranking(
     grid = compute_weekly_grid(weekly_db_path, as_of)
     partial = grid.latest.is_partial_week if grid.latest is not None else None
 
+    # REQ-DFR-012 (D2=label) — 섹터 1W 구간. 시작일은 sector_metrics 와 같은
+    # anchor(t,7) 규칙의 앵커 날짜(공개 anchor() 로 같은 격자에서 재계산 — 테스트도
+    # 같은 방식으로 독립 비교한다), 종료일은 기준일이다. 값 자체는 바꾸지 않는다.
+    _w1_anchor = anchor(grid, date, 7)
+
     response = SectorRankingResponse(
         date=date,
         sectors=sector_items,
@@ -179,6 +194,10 @@ def get_sector_ranking(
             warnings=agg.warnings,
             baseline_date=agg.baseline_date,
         ),
+        w1_definition_id=SECTOR_W1_DEFINITION_ID,
+        w1_label=SECTOR_W1_LABEL,
+        w1_window_start=_w1_anchor.date if _w1_anchor is not None else None,
+        w1_window_end=date,
     )
     _apply_tv_fields(
         response, weekly_db_path=weekly_db_path, daily_db_path=daily_db_path,

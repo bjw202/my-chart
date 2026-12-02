@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
+from backend.schemas.stage import W1DefinitionMixin
+
 
 class IndexData(BaseModel):
     """KOSPI or KOSDAQ index data."""
@@ -108,8 +110,12 @@ class RegimeData(BaseModel):
     kosdaq: RegimeIndexData | None = None
 
 
-class MarketOverviewResponse(BaseModel):
-    """Response for GET /api/market/overview."""
+class MarketOverviewResponse(W1DefinitionMixin):
+    """Response for GET /api/market/overview.
+
+    SPEC-DATA-FRESHNESS-001 — 지수 등락률(chg_1w)은 trading_days_5 정의(D1=A)이고
+    ``index_prices`` 일봉 행이 없으면 결측(REQ-DFR-011)이다.
+    """
 
     kospi: IndexData
     kosdaq: IndexData | None = None

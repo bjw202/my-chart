@@ -7,6 +7,12 @@ import sqlite3
 
 from my_chart.analysis import price_badges as pb
 from my_chart.analysis.aggregate_types import WEIGHT_CAP
+from my_chart.analysis.period_returns import (
+    DEFINITION_ID as W1_DEFINITION_ID,
+    LABEL as W1_LABEL,
+    TradingDays5Result,
+    compute_trading_days_5,
+)
 from my_chart.analysis.sector_metrics import compute_trading_value_by_period
 from my_chart.analysis.stage_classifier import (
     _load_stocks_for_classification,
@@ -276,6 +282,12 @@ def get_stage_overview(
         ]
 
     extended = _load_extended_weekly_fields(weekly_db_path, date, daily_db_path)
+    # REQ-DFR-010 (D1=A) — 종목 표 1W는 trading_days_5 정의로 싣는다. 필드 이름은
+    # 유지하고 값만 바뀐다. 주봉 저장 CHG_1W 는 남지만 어느 화면·필터도 읽지 않는다
+    # (REQ-DFR-013, D3b=(i)). 일봉 DB가 없으면 결측이고 0으로 채우지 않는다.
+    t5 = compute_trading_days_5(daily_db_path) if daily_db_path else TradingDays5Result()
+    for _ext_name, _ext in extended.items():
+        _ext["chg_1w"] = t5.returns.get(_ext_name)
     weight_map: dict[str, float] = {}
     if daily_db_path:
         names = {s["Name"] for s in raw_stocks}
@@ -418,6 +430,12 @@ def get_stage_overview(
         all_stocks=all_stocks_list,
         market_filter=market_key or "all",
         as_of_date=date,
+        # REQ-DFR-009 — 응답 루트의 1W 정의·구간(추가 필드). 구간은 시장 거래일
+        # 달력 기준 실제 종료일로, 주봉 as_of_date 와 다를 수 있다(REQ-DFR-011).
+        w1_definition_id=W1_DEFINITION_ID,
+        w1_label=W1_LABEL,
+        w1_window_start=t5.window_start,
+        w1_window_end=t5.window_end,
     )
     _apply_tv_fields(
         response, weekly_db_path=weekly_db_path, daily_db_path=daily_db_path,

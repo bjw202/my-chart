@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from my_chart.analysis.aggregate_types import WEIGHT_CAP
+from my_chart.analysis.period_returns import compute_trading_days_5
 from my_chart.analysis.stage_classifier import classify_stage, _compute_slope
 from my_chart.analysis.weekly_grid import compute_weekly_grid
 from my_chart.analysis.weighting import capped_weights_detail
@@ -81,7 +82,9 @@ class StockBubble:
     """종목 버블 차트용 데이터."""
 
     name: str
-    price_change: float      # 기간 가격 변화율 (%)
+    # SPEC-DATA-FRESHNESS-001 (D1=A) — 기간 1w 때는 trading_days_5 값. t−5 행이
+    # 없는 종목은 결측(None)이고 0으로 접지 않는다(REQ-DFR-011).
+    price_change: float | None  # 기간 가격 변화율 (%)
     rs_12m: float            # 12개월 RS
     trading_value: float     # 거래대금
     stage: int | None        # 스테이지 (1~4)
@@ -110,7 +113,9 @@ class TreemapNode:
 
     name: str
     market_cap: float        # 시가총액 (크기)
-    price_change: float      # 가격 변화율 (색상)
+    # SPEC-DATA-FRESHNESS-001 (D1=A) — 기간 1w 의 색상 값은 trading_days_5 정의다.
+    # t−5 세션 행이 없는 종목은 결측(None)이고 0으로 접지 않는다(REQ-DFR-011).
+    price_change: float | None  # 가격 변화율 (색상)
     rs_12m: float = 0.0      # 12개월 RS
     stage: int | None = None # 스테이지
     children: list[TreemapNode] = field(default_factory=list)
@@ -694,6 +699,11 @@ def compute_stock_bubble(
         rs_data, rs_1m_data = _get_rs_on_date(conn, latest_date)
         raw_extended = _load_raw_chg_max52(conn, latest_date)
 
+        # SPEC-DATA-FRESHNESS-001 (D1=A) — 종목 버블의 1W(chg_1w 필드와 기간 1w 의
+        # price_change)는 일봉 t−5 세션 정의다. 계산은 period_returns 한 곳(REQ-DFR-010).
+        # t−5 행이 없는 종목은 결측(None)이고 0으로 접지 않는다(REQ-DFR-011).
+        t5 = compute_trading_days_5(f"{DEFAULT_DB_DAILY}.db")
+
         # 해당 섹터 종목 필터링 (+ M6-gap G20 — market 필터)
         sector_stocks = [
             name for name, meta in stock_meta.items()
@@ -730,12 +740,18 @@ def compute_stock_bubble(
         sma10 = price_row["SMA10"]
         raw_volume_sma10 = price_row.get("VolumeSMA10")
         rs = rs_data.get(name, 0.0)
-        price_change = _get_chg_by_period(price_row, period)
+        if period == "1w":
+            _t5_v = t5.returns.get(name)
+            price_change = round(_t5_v * 100, 4) if _t5_v is not None else None
+        else:
+            price_change = round(_get_chg_by_period(price_row, period), 4)
         trading_value = close * volume
         cap = meta["market_cap"]
 
         ext = raw_extended.get(name, {})
-        chg_1w = float(ext["chg_1w"]) * 100 if ext.get("chg_1w") is not None else None
+        # chg_1w 필드는 이름을 유지하고 trading_days_5 값을 싣는다(REQ-DFR-010).
+        _t5_f = t5.returns.get(name)
+        chg_1w = round(_t5_f * 100, 4) if _t5_f is not None else None
         chg_3m = float(ext["chg_3m"]) * 100 if ext.get("chg_3m") is not None else None
         ext_close = ext.get("close")
         ext_max52 = ext.get("max52")
@@ -768,7 +784,7 @@ def compute_stock_bubble(
 
         results.append(StockBubble(
             name=name,
-            price_change=round(price_change, 4),
+            price_change=price_change,
             rs_12m=round(rs, 2),
             trading_value=round(trading_value, 0),
             stage=stage_result.stage,
@@ -823,6 +839,17 @@ def compute_treemap_data(
     finally:
         conn.close()
 
+    # SPEC-DATA-FRESHNESS-001 (D1=A) — 기간 1w 의 종목 색상 값은 일봉 t−5 세션
+    # 정의다. 계산은 period_returns 한 곳(REQ-DFR-010)에서 하고, 일봉 DB 부재 시
+    # 전 종목 결측이다(0 대체 금지, REQ-DFR-011). 1m/3m 은 기존 주봉 경로를 그대로 쓴다.
+    t5 = compute_trading_days_5(f"{DEFAULT_DB_DAILY}.db") if period == "1w" else None
+
+    def _stock_price_change(name: str, price_row: dict[str, Any]) -> float | None:
+        if t5 is not None:
+            v = t5.returns.get(name)
+            return round(v * 100, 4) if v is not None else None
+        return round(_get_chg_by_period(price_row, period), 4)
+
     sector_nodes: list[TreemapNode] = []
 
     for sector_name, stock_names in sector_map.items():
@@ -837,7 +864,7 @@ def compute_treemap_data(
             volume = price_row["Volume"]
             cap = meta["market_cap"]
             rs = rs_data.get(name, 0.0)
-            price_change = _get_chg_by_period(price_row, period)
+            price_change = _stock_price_change(name, price_row)
 
             # 스테이지 분류
             stock_row = {
@@ -865,9 +892,19 @@ def compute_treemap_data(
         if not stock_nodes:
             continue
 
-        # 섹터 집계: market_cap 합산, 가중 평균 price_change
+        # 섹터 집계: market_cap 합산, 가중 평균 price_change. 기간 1w 의 결측(None)
+        # 종목은 평균에서 제외하고(0 접기 금지, REQ-DFR-011), 전 종목 결측이면 섹터 값도
+        # 결측이다. 1m/3m 은 기존 동작(전 종목 포함)을 유지한다.
         total_cap = sum(n.market_cap for n in stock_nodes)
-        if total_cap > 0:
+        if t5 is not None:
+            present = [n for n in stock_nodes if n.price_change is not None]
+            if present and total_cap > 0:
+                weighted_return: float | None = sum(
+                    n.price_change * n.market_cap for n in present  # type: ignore[operator]
+                ) / sum(n.market_cap for n in present)
+            else:
+                weighted_return = None
+        elif total_cap > 0:
             weighted_return = sum(
                 n.price_change * n.market_cap for n in stock_nodes
             ) / total_cap

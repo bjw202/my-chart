@@ -147,11 +147,14 @@ _AC005_GREP = r'''grep -rnE --include="*.py" \
 # 3종 관용구(§1.2.1 I1~I3). 잔류 행을 (경로, 매칭 텍스트) 로 정규화할 때 쓰는 키.
 _IDIOM_RE = re.compile(r"MAX\(Date\)|max\(Date\)|DISTINCT Date|GROUP BY Date")
 
-# §1.2.2 allowlist — **실행 쿼리 지점** (상한 5).
+# §1.2.2 allowlist — **실행 쿼리 지점** (상한 7).
 # 축소 이력: v0.2.2 의 6 → v0.3.0 의 5(공허했던 chart_service.py 제거, 실측 grep -c → 0)
 #   → 4 (L5 market_breadth.py 제거 — SPEC-MARKET-BREADTH-001 이 O-G6 을 격자로 전환).
 # 확장: 4 → 5 (일봉 거래대금 달력 — SPEC-VALUE-LEADERS-001, 리더 승인 2026-12-02.
 #   일봉 소비자는 meta_service·universe 선례대로 사유와 함께 등재한다).
+# 확장: 5 → 7 (SPEC-DATA-FRESHNESS-001, 리더 승인 2026-12-02) — period_returns.py는
+#   일봉 DB의 시장 거래일 달력(날짜별 행 수)을 만들기 위해 GROUP BY Date·MAX(Date)를
+#   쓰며, 주봉 대표 바를 고르는 용도가 아니다(가드가 막으려는 부분 주 누출 관용구와 다르다).
 EXECUTABLE_ALLOWLIST: set[tuple[str, str]] = {
     ("backend/routers/db.py", "MAX(Date)"),                    # L1 적재 상태 표시
     ("my_chart/analysis/sector_advanced.py", "DISTINCT Date"),  # L2 COUNT(개수)
@@ -160,6 +163,16 @@ EXECUTABLE_ALLOWLIST: set[tuple[str, str]] = {
     ("my_chart/analysis/trading_value_metrics.py", "DISTINCT Date"),
     # L5 일봉 거래대금 달력(SPEC-VALUE-LEADERS-001) — 주봉 격자와 무관한 일봉
     # VolumeWon 창의 최근 60거래일. 일봉 DB 하나만 연다.
+    # L6·L7 시장 거래일 달력(SPEC-DATA-FRESHNESS-001, 리더 승인 2026-12-02) —
+    # 일봉 종목 단위 1W(trading_days_5)의 t−5 세션 창 산출용이다.
+    ("my_chart/analysis/period_returns.py", "GROUP BY Date"),
+    ("my_chart/analysis/period_returns.py", "MAX(Date)"),
+}
+
+# period_returns.py의 MAX(Date)는 달력 창 양끝을 잡는 인덱스 조회 2곳에서 난다 —
+# (경로, 관용구) 한 쌍이 실측 2행이다(잔류 판정은 집합이 아니라 다중집합이다).
+EXECUTABLE_ALLOWLIST_MULTI: dict[tuple[str, str], int] = {
+    ("my_chart/analysis/period_returns.py", "MAX(Date)"): 2,
 }
 
 # 비실행 산문 행(주석·docstring)은 실행 쿼리 상한과 **별도로** 집계한다 —
@@ -168,8 +181,10 @@ PROSE_ALLOWLIST: dict[tuple[str, str], int] = {
     ("my_chart/analysis/universe.py", "MAX(Date)"): 5,  # P1~P5 (:14/:35/:55/:99/:111)
 }
 
-# 기대 잔류 다중집합 = 실행 쿼리 5 + universe.py 산문 5 = 총 10행.
+# 기대 잔류 다중집합 = 실행 쿼리 8행(7지점 — period_returns MAX 1지점이 2행) + universe.py 산문 5 = 총 13행.
 EXPECTED_RESIDUAL = Counter(dict.fromkeys(EXECUTABLE_ALLOWLIST, 1))
+for _key, _count in EXECUTABLE_ALLOWLIST_MULTI.items():
+    EXPECTED_RESIDUAL[_key] = _count  # 증분이 아니라 절대 행 수로 덮어쓴다
 EXPECTED_RESIDUAL.update(PROSE_ALLOWLIST)
 
 
@@ -300,13 +315,14 @@ def test_ac005_residual_set_equality_with_allowlist() -> None:
         f"AC-SGR-005.2 잔류 다중집합 불일치.\n  실측: {dict(observed)}\n"
         f"  기대: {dict(EXPECTED_RESIDUAL)}"
     )
-    assert sum(observed.values()) == 10, (
-        f"기대 잔류 총 10행(실행 5 + 산문 5), 실측 {sum(observed.values())}행"
+    assert sum(observed.values()) == 13, (
+        f"기대 잔류 총 13행(실행 8 — period_returns MAX 2행 포함 + 산문 5), "
+        f"실측 {sum(observed.values())}행"
     )
 
 
-def test_ac005_executable_allowlist_cap_is_five() -> None:
-    """AC-SGR-005.3: 실행 쿼리 allowlist 지점 수가 **5개 이하**다.
+def test_ac005_executable_allowlist_cap_is_seven() -> None:
+    """AC-SGR-005.3: 실행 쿼리 allowlist 지점 수가 **7개 이하**다.
 
     상한 축소 이력: v0.2.2 의 6 → v0.3.0 의 5(공허했던 ``chart_service.py`` 항목 제거
     — 실측 ``grep -c`` → 0, 3종 관용구를 하나도 갖지 않아 제외할 대상 자체가 없었다)
@@ -317,9 +333,12 @@ def test_ac005_executable_allowlist_cap_is_five() -> None:
     확장: 4 → 5 — 일봉 거래대금 달력(``trading_value_metrics.py``,
     SPEC-VALUE-LEADERS-001, 리더 승인 2026-12-02). 일봉 소비자는
     ``meta_service``·``universe`` 선례대로 사유와 함께 등재했다.
+    확장: 5 → 7 — 시장 거래일 달력(``period_returns.py``,
+    SPEC-DATA-FRESHNESS-001, 리더 승인 2026-12-02). 일봉 DB 날짜별 행 수로
+    t−5 세션 창을 만드는 일봉 달력 생산자다(주봉 소비자가 아니다).
     """
-    assert len(EXECUTABLE_ALLOWLIST) <= 5, (
-        f"실행 쿼리 allowlist 상한 5 초과: {len(EXECUTABLE_ALLOWLIST)}개 — "
+    assert len(EXECUTABLE_ALLOWLIST) <= 7, (
+        f"실행 쿼리 allowlist 상한 7 초과: {len(EXECUTABLE_ALLOWLIST)}개 — "
         f"신규 주봉 소비자를 allowlist 에 추가해 회피하는 경로는 여전히 위반이다"
     )
     # 산문 행은 실행 상한과 별도 집계 — 산문이 상한을 잠식하지 못한다.

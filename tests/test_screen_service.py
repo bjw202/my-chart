@@ -109,9 +109,11 @@ class TestBuildWhere:
 
     def test_chg_1w_filter(self):
         # DB stores chg_1w as decimal (0.015 = 1.5%), UI sends percentage (1.5)
+        # SPEC-DATA-FRESHNESS-001 (D3b=(i)) — 필터는 새 열 chg_1w_t5(trading_days_5,
+        # D1=A)로 거른다. 기존 chg_1w 는 어떤 화면·필터도 읽지 않는다(REQ-DFR-013).
         req = ScreenRequest(chg_1w_min=1.5)
         where, params = _build_where(req)
-        assert "chg_1w >= ?" in where
+        assert "chg_1w_t5 >= ?" in where
         assert 0.015 in params
 
     def test_chg_1m_filter(self):

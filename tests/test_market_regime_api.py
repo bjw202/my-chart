@@ -110,7 +110,11 @@ def test_regime_added_without_changing_existing_fields(api_weekly_db, tmp_path):
 
     assert response.status_code == 200
     data = response.json()
-    assert set(data) == set(_SIX_FIELDS) | {"regime"}  # 종목별 RS 변화·도달 순서 필드가 없다
+    # 종목별 RS 변화·도달 순서 필드가 없다. 응답 수준 1W 정의 필드 4개는 허용
+    # (SPEC-DATA-FRESHNESS-001 REQ-DFR-009, 리더 승인 2026-12-02), 종목별 필드는 여전히 없다.
+    assert set(data) == set(_SIX_FIELDS) | {"regime",
+                                            "w1_definition_id", "w1_label",
+                                            "w1_window_start", "w1_window_end"}
     assert set(data["regime"]) == {"kospi", "kosdaq"}
 
     kospi, kosdaq = data["regime"]["kospi"], data["regime"]["kosdaq"]

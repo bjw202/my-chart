@@ -7,8 +7,11 @@
   RS 행이 없는 종목은 NULL. 픽스처는 한 주 앞선 주차에 다른 값을, 같은 주차의
   `RS_12M_Rating`에도 다른 값을 둬서 "앞 주차 연결"·"12M 연결" 되돌림을 구분한다.
 - AC-RSR-008: 라이브와 같은 컬럼명(`ma50_w ma150_w ma200_w`)의 27컬럼 레거시 `stock_meta`에
-  멱등 ALTER로 `rs_1m`이 끝에 붙고, 기존 27개 컬럼의 값이 제자리에 들어간다.
-- AC-RSR-008b: 새 DB에서 `rs_1m`은 `cid = 27`(마지막)이고 28번째 값이다.
+  멱등 ALTER로 `rs_1m`이 붙고, 기존 27개 컬럼의 값이 제자리에 들어간다.
+  (SPEC-DATA-FRESHNESS-001 D3b=(i), 리더 승인 2026-12-02 — rs_1m의 자리는 불변이고
+  그 뒤에 `chg_1w_t5`가 마지막으로 붙는다.)
+- AC-RSR-008b: 새 DB에서 `rs_1m`은 `cid = 27`(28번째 값)이고, 그 뒤 `chg_1w_t5`가
+  `cid = 28`(마지막·29번째 값)이다.
 
 테스트 DB는 전부 `tmp_path`에 만든다. 라이브 `Output/` DB는 읽지도 쓰지도 않는다.
 """
@@ -227,7 +230,9 @@ def test_ac_rsr_008_legacy_stock_meta_gets_rs_1m_appended(monkeypatch, tmp_path)
     rows = {r["name"]: dict(r) for r in conn.execute("SELECT * FROM stock_meta")}
     conn.close()
 
-    assert cols == _LEGACY_COLS + ["rs_1m"], f"컬럼 순서={cols!r}"
+    # rs_1m의 자리는 불변(레거시 27컬럼 바로 뒤)이고, 그 뒤 chg_1w_t5가 마지막으로
+    # 붙는다(SPEC-DATA-FRESHNESS-001 D3b=(i), 리더 승인 2026-12-02).
+    assert cols == _LEGACY_COLS + ["rs_1m", "chg_1w_t5"], f"컬럼 순서={cols!r}"
     assert set(rows) == set(NAMES_008), "낡은 행은 DELETE로 사라지고 등록부 종목만 남는다"
     for i, (name, rs12) in enumerate([("갑종목", 81.0), ("을종목", 55.0)]):
         row = rows[name]
@@ -243,7 +248,9 @@ def test_ac_rsr_008_legacy_stock_meta_gets_rs_1m_appended(monkeypatch, tmp_path)
 # AC-RSR-008b — 새 DB의 컬럼 위치와 28번째 값 (REQ-RSR-011)
 # ---------------------------------------------------------------------------
 
-def test_ac_rsr_008b_new_db_rs_1m_is_last_column_and_28th_value(monkeypatch, tmp_path):
+def test_ac_rsr_008b_new_db_rs_1m_position_immutable_then_chg_1w_t5_last(monkeypatch, tmp_path):
+    # SPEC-DATA-FRESHNESS-001 D3b=(i), 리더 승인 2026-12-02 — rs_1m의 자리는 불변이고
+    # 그 뒤에 chg_1w_t5가 붙는다. 원래 단언(rs_1m cid 27·28번째 값)은 약해지지 않는다.
     names = ["병종목"]
     weekly = tmp_path / "weekly.db"
     daily = tmp_path / "daily.db"
@@ -261,8 +268,10 @@ def test_ac_rsr_008b_new_db_rs_1m_is_last_column_and_28th_value(monkeypatch, tmp
     row = conn.execute("SELECT sma5, rs_1m, rs_12m, sma200_20d_ago FROM stock_meta").fetchone()
     conn.close()
 
-    assert (info[-1][0], info[-1][1]) == (27, "rs_1m"), f"마지막 컬럼={info[-1]!r}"
-    assert len(info) == 28
+    assert (info[27][0], info[27][1]) == (27, "rs_1m"), f"rs_1m 자리={info[27]!r}"
+    # 새 마지막 열 chg_1w_t5(cid 28·29번째).
+    assert (info[-1][0], info[-1][1]) == (28, "chg_1w_t5"), f"마지막 컬럼={info[-1]!r}"
+    assert len(info) == 29
     assert row[0] == 5.555, f"sma5={row[0]!r}"
     assert row[1] == 11.0, f"rs_1m={row[1]!r}"
     assert row[2] == 22.0, f"rs_12m={row[2]!r}"

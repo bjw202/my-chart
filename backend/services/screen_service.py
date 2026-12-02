@@ -97,8 +97,11 @@ def _build_where(req: ScreenRequest) -> tuple[str, list[object]]:
 
     # chg_1w/1m/3m are stored as decimals (0.30 = 30%) from pct_change(),
     # while the UI sends percentage values (30 = 30%), so divide by 100.
+    # SPEC-DATA-FRESHNESS-001 (D3b=(i)) — 스크린 필터 chg_1w_min 은 새 열
+    # chg_1w_t5(trading_days_5 정의, D1=A)로 거른다. 기존 chg_1w 는 주봉 정규
+    # 대표 바 값으로 남지만 어떤 화면·필터도 읽지 않는다(REQ-DFR-013).
     if req.chg_1w_min is not None:
-        conditions.append("chg_1w >= ?")
+        conditions.append("chg_1w_t5 >= ?")
         params.append(req.chg_1w_min / 100)
 
     if req.chg_1m_min is not None:
