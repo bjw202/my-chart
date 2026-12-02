@@ -54,6 +54,29 @@ export interface BreadthHistoryEntry {
   breadth_score: number
 }
 
+// 시장 판단 타입 (SPEC-DAILY-INDEX-001, backend/schemas/market.py RegimeData 대응)
+export interface RegimeCorrection {
+  peak_date: string | null
+  trough_date: string | null
+  drawdown: number | null
+  in_correction: boolean
+}
+
+export interface RegimeIndexData {
+  distribution_count: number | null
+  distribution_dates: string[] | null
+  follow_through_date: string | null
+  pressure: boolean | null
+  reason: string | null
+  skipped_days: number | null
+  correction: RegimeCorrection
+}
+
+export interface RegimeData {
+  kospi: RegimeIndexData | null
+  kosdaq: RegimeIndexData | null
+}
+
 export interface MarketOverviewResponse {
   kospi: MarketIndexData
   // API returns null when KOSDAQ data is unavailable
@@ -70,6 +93,9 @@ export interface MarketOverviewResponse {
   }
   breadth_history: BreadthHistoryEntry[]
   sector_alerts?: SectorAlertsData | null
+  // SPEC-DAILY-INDEX-001 (감사 D31): 구 응답 호환을 위해 선택 필드로 둔다.
+  // 백엔드가 값을 주지 않으면 undefined로 우아하게 결손 처리한다.
+  regime?: RegimeData | null
 }
 
 export interface SectorAlertItem {

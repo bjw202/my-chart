@@ -77,6 +77,37 @@ class SectorAlertsData(BaseModel):
     weakening_sectors: list[SectorAlertItem]
 
 
+class RegimeCorrection(BaseModel):
+    """조정 구간 지표 (SPEC-DAILY-INDEX-001 REQ-DIX-016)."""
+
+    peak_date: str | None = None
+    trough_date: str | None = None
+    drawdown: float | None = None
+    in_correction: bool = False
+
+
+class RegimeIndexData(BaseModel):
+    """지수 하나의 시장 판단 (SPEC-DAILY-INDEX-001 REQ-DIX-009~016).
+
+    이력이 부족하면 판단 값은 null이고 ``reason``이 채워진다.
+    """
+
+    distribution_count: int | None = None
+    distribution_dates: list[str] | None = None
+    follow_through_date: str | None = None
+    pressure: bool | None = None
+    reason: str | None = None
+    skipped_days: int | None = None
+    correction: RegimeCorrection
+
+
+class RegimeData(BaseModel):
+    """시장 판단 (SPEC-DAILY-INDEX-001 REQ-DIX-014). 지수별 항목은 객체 또는 null."""
+
+    kospi: RegimeIndexData | None = None
+    kosdaq: RegimeIndexData | None = None
+
+
 class MarketOverviewResponse(BaseModel):
     """Response for GET /api/market/overview."""
 
@@ -86,3 +117,4 @@ class MarketOverviewResponse(BaseModel):
     cycle: CycleData
     breadth_history: list[BreadthHistoryItem]
     sector_alerts: SectorAlertsData | None = None
+    regime: RegimeData | None = None
