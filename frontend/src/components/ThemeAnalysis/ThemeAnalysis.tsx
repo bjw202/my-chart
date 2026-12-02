@@ -2,7 +2,7 @@
 // @MX:REASON: AppContent에서 theme-analysis 탭에 마운트되는 단일 진입 컴포넌트; SPEC-NAVER-THEME-003 V2 endpoint 채택 + retry 패턴 + localStorage 캐시
 // @MX:SPEC: SPEC-NAVER-THEME-001 REQ-NT-R-001, REQ-NT-R-002, SPEC-NAVER-THEME-003 REQ-NT3-007 / REQ-NT3-015 / REQ-NT3-016
 // @MX:NOTE: [AUTO] retry 패턴은 race-safe — useEffect cleanup(cancelled flag, ba3f20c) + retryNonce trigger
-// @MX:NOTE: [AUTO] localStorage 캐시는 cache_version='v1' 매칭 시에만 사용. mount/mode 변경 시 cache 우선 → cache miss이면 fetch + 결과를 cache에 write. 갱신은 명시적 🔄 버튼만 트리거 (자동 만료 없음, REQ-NT3-015/016, v1.0.5)
+// @MX:NOTE: [AUTO] localStorage 캐시는 cache_version='v2' 매칭 시에만 사용. mount/mode 변경 시 cache 우선 → cache miss이면 fetch + 결과를 cache에 write. 갱신은 명시적 🔄 버튼만 트리거 (자동 만료 없음, REQ-NT3-015/016, v1.0.5)
 import { useState, useMemo } from 'react'
 import type { ReactElement } from 'react'
 import { ThemeRankingTable } from './ThemeRankingTable'
@@ -13,8 +13,10 @@ import { useEffect } from 'react'
 
 type LoadMode = 'quick' | 'full'
 
-// REQ-NT3-015 (v1.0.5): localStorage 캐시 schema 버전. backend 응답 schema 변경 시 'v2'로 올려서 자동 무효화.
-const CACHE_VERSION = 'v1'
+// REQ-NT3-015 (v1.0.5): localStorage 캐시 schema 버전. backend 응답 schema 변경 시 올려서 자동 무효화.
+// SPEC-THEME-TABLE-FIX-001 (REQ-TTF-010): 응답이 change_pct_3d=null(결측)·top_stocks_preview를 실어 보내므로
+// 'v1'→'v2' — 옛 v1 캐시(가짜 0.00%, 대표종목 빈 칸)는 첫 열람 때 불일치 미스로 한 번 다시 받아진다.
+const CACHE_VERSION = 'v2'
 
 function getCacheKey(mode: LoadMode): string {
   return `theme-analysis-cache-${mode}`
@@ -61,13 +63,15 @@ function clearCache(mode: LoadMode): void {
   }
 }
 
-function getSortValue(theme: ThemeItem, field: string): number {
+// 결측(null·undefined)은 null로 정규화해 정렬 비교에서 맨 뒤로 보낸다 (REQ-TTF-006).
+// 뺄셈에서 null이 0으로 둔갑하면 결측이 양수와 음수 사이에 끼어든다.
+function getSortValue(theme: ThemeItem, field: string): number | null {
   switch (field) {
     case 'theme_name': return 0
     case 'change_pct': return theme.change_pct
-    case 'change_pct_3d': return theme.change_pct_3d
-    case 'momentum_score': return theme.momentum_score ?? 0
-    case 'breadth_ratio': return theme.breadth_ratio ?? 0
+    case 'change_pct_3d': return theme.change_pct_3d ?? null
+    case 'momentum_score': return theme.momentum_score ?? null
+    case 'breadth_ratio': return theme.breadth_ratio ?? null
     default: return theme.change_pct
   }
 }
@@ -156,6 +160,11 @@ export function ThemeAnalysis(): ReactElement {
       }
       const aVal = getSortValue(a, sortField)
       const bVal = getSortValue(b, sortField)
+      // 결측(null·undefined)은 오름·내림차순 모두 맨 뒤 (REQ-TTF-006).
+      // 결측끼리는 원래 순서를 유지한다(Array.prototype.sort는 안정 정렬).
+      if (aVal == null && bVal == null) return 0
+      if (aVal == null) return 1
+      if (bVal == null) return -1
       return sortDirection === 'asc' ? aVal - bVal : bVal - aVal
     })
     return list

@@ -110,3 +110,69 @@ describe('ThemeRankingTable — null/undefined/empty description hidden (AC-5)',
     })
   })
 })
+
+// ---------------------------------------------------------------------------
+// SPEC-THEME-TABLE-FIX-001 — AC-TTF-004 (결측 칸 표시·열 유지), AC-TTF-010 (대표종목 렌더)
+// 둘 다 [불변] — 현행 렌더(MetricCell + ?? MISSING_TEXT)가 이미 이렇게 그린다 (RED 없음이 정상)
+// ---------------------------------------------------------------------------
+
+describe('ThemeRankingTable — 결측 칸 표시와 열 유지 (AC-TTF-004, REQ-TTF-005)', () => {
+  it('3일·모멘텀 칸이 –이고 3일 칸 배경은 transparent, 두 열 머리글이 있다', () => {
+    const themes = [
+      {
+        theme_id: 1,
+        theme_name: '결측테마',
+        change_pct: 1.0,
+        change_pct_3d: null as unknown as number,
+        momentum_score: null as unknown as number,
+      },
+    ]
+
+    const { container } = render(
+      <ThemeRankingTable {...defaultProps} themes={themes} />
+    )
+
+    const headers = Array.from(container.querySelectorAll('thead th')).map(
+      th => th.textContent ?? ''
+    )
+    expect(headers).toContain('3일등락률')
+    expect(headers).toContain('모멘텀점수')
+
+    const cells = Array.from(container.querySelectorAll('tbody tr td')) as HTMLElement[]
+    // 열 순서: 테마명, 등락률, 3일등락률, 모멘텀점수, 상승비율, 대표종목
+    expect(cells[2]?.textContent).toBe('–')
+    expect(cells[2]?.style.background).toBe('transparent')
+    expect(cells[3]?.textContent).toBe('–')
+  })
+})
+
+describe('ThemeRankingTable — 대표종목 문자열을 그대로 그린다 (AC-TTF-010, REQ-TTF-009)', () => {
+  it('문자열은 주어진 그대로, null/undefined는 –', () => {
+    const themes = [
+      {
+        theme_id: 1,
+        theme_name: '채움테마',
+        change_pct: 1,
+        change_pct_3d: 2,
+        top_stocks_preview: '한미반도체, 아모텍, 프로텍',
+      },
+      {
+        theme_id: 2,
+        theme_name: '빈테마',
+        change_pct: 0.5,
+        change_pct_3d: -1,
+        top_stocks_preview: null as unknown as string,
+      },
+    ]
+
+    const { container } = render(
+      <ThemeRankingTable {...defaultProps} themes={themes} />
+    )
+
+    const rows = container.querySelectorAll('tbody tr')
+    const firstCells = rows[0]?.querySelectorAll('td')
+    const secondCells = rows[1]?.querySelectorAll('td')
+    expect(firstCells?.[5]?.textContent).toBe('한미반도체, 아모텍, 프로텍')
+    expect(secondCells?.[5]?.textContent).toBe('–')
+  })
+})

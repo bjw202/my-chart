@@ -3,6 +3,17 @@
 from typing import Optional
 
 
+def _top_stocks_preview(top_items) -> Optional[str]:
+    """topItems의 name을 원본 순서대로 ', '로 잇는다 (REQ-TTF-007).
+
+    topItems가 없거나(None·키 없음) 비었으면 None — 빈 문자열은 프런트의
+    `?? MISSING_TEXT`가 결측으로 보지 않으므로 금지다 (REQ-TTF-008).
+    """
+    if not top_items:
+        return None
+    return ", ".join(item["name"] for item in top_items)
+
+
 def parse_theme_list(response_json: dict) -> list[dict]:
     """list endpoint 응답을 V1 형식의 dict 리스트로 변환.
 
@@ -31,8 +42,11 @@ def parse_theme_list(response_json: dict) -> list[dict]:
                 "theme_description": None,
                 # V1 호환 alias — change_rate도 노출 (REQ-NT2-008)
                 "change_rate": float(sec["changeRate"]),
-                # V1 analyzer는 change_pct_3d가 필요하나 모바일 API 미제공 → 0.0 기본값
-                "change_pct_3d": 0.0,
+                # 모바일 API는 3일 등락률을 제공하지 않는다 — 값 없음은 None(결측)으로 보낸다.
+                # 0.0을 채우면 화면의 20행이 전부 '변동 없음'처럼 보이는 가짜 값이 된다 (REQ-TTF-001)
+                "change_pct_3d": None,
+                # 대표종목 미리보기: 이미 받는 목록 응답의 topItems(종목 3개)를 그대로 쓴다 — 추가 호출 없음 (REQ-TTF-007)
+                "top_stocks_preview": _top_stocks_preview(sec.get("topItems")),
             }
         )
     return parsed
