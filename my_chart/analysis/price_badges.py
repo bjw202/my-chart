@@ -317,6 +317,10 @@ def missing_badges(reason: str) -> dict[str, Any]:
     }
 
 
+# @MX:NOTE: [AUTO] SPEC-PRICE-BADGES-001 REQ-PBG-015 — 이 입구가 일으키는 질의는
+#   주봉 ≤2(기준일·4칸 전 SMA30), 일봉 ≤1(FromSMA50)로 상수다(backend/tests/
+#   test_price_badges_api.py::test_query_count_ac014 가 고정). 종목별 조회를
+#   여기에 추가하면 조회 상한 계약(AC-PBG-014)이 깨진다.
 def compute_price_badges(
     stock_rows: list[dict[str, Any]],
     weekly_db_path: str,
