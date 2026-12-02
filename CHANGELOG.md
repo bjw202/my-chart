@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (개발 서버 스크립트 포트 종료 범위 — 2026-12-02, SPEC-DEV-PORT-KILL-001, 카드 t32)
+
+- **`launch-dev.sh`가 포트에 연결된 브라우저까지 강제 종료하던 문제를 고쳤다** — 시작 시 정리와 종료 시 정리의 `lsof -ti:PORT | xargs kill`이 LISTEN 서버뿐 아니라 그 포트에 접속 중인 클라이언트도 잡았다. 네 줄 모두 `lsof -ti tcp:PORT -sTCP:LISTEN`으로 바꿔 서버만 종료한다(임시 포트 실험 6/6 AC 통과, 커밋 `39b7ec1`).
+  - **주소 정렬**: Vite 개발 서버를 `127.0.0.1`에 바인딩하고(`frontend/vite.config.ts` `server.host`), 준비 확인 `curl` 2곳과 Chrome 열기 URL을 `127.0.0.1`로 맞췄다. e2e 기준 주소(`127.0.0.1:5173`)와 같다. 열리는 주소가 바뀌어 브라우저 저장소 출처가 달라지므로 첫 진입 때 localStorage 캐시가 한 번 비어 있을 수 있다.
+  - **바꾸지 않은 것**: Vite 프록시 대상(`http://localhost:8000`)은 사용자 결정으로 그대로 둔다.
+
 ### Fixed (섹터 화면 기준일 맞추기 · RRG 배치 — 2026-10-26)
 
 - **DB를 갱신한 뒤 열어 둔 탭에서 섹터 표만 옛 기준일에 머무는 문제를 고쳤다** — 2026-10-25에 표가 `기준일 2026-10-22 · 진행 중`을, RRG·Bump가 2026-10-23을 보였다. 서버는 이미 모두 10-23을 응답하고 있었다(백엔드 캐시 없음). 표는 `MarketContext`가 마운트·기간·시장 변경 때만 조회하는데, 다른 탭은 처음 열 때 조회해서 생긴 어긋남이다.
