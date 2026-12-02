@@ -139,6 +139,13 @@ class GroupTvMetrics:
 # DB 층 — 일봉 창 한 번 조회 (design.md §1)
 # ---------------------------------------------------------------------------
 
+# @MX:ANCHOR: [AUTO] 일봉 창 조회의 단일 입구 — 섹터 표·종목 표·스크린 세 서비스가 같은
+#             창(같은 달력·같은 행 집합)을 받아 지표가 어긋나지 않게 한다.
+# @MX:REASON: fan_in ≥ 3(sector_ranking_service·stage_service·screen_service·테스트).
+#             여기서 원천을 늘리면(주봉 근사 등) AC-VLD-003 원천 단일성 계약이 깨진다 —
+#             새 소비자는 이 함수만 쓰고, 날짜 소비 관용구는 파일 안 이 한 지점에만 둔다
+#             (AC-SGR-005.2 허용 목록 등재 지점).
+# @MX:SPEC: SPEC-VALUE-LEADERS-001 (acceptance.md AC-VLD-003·013)
 def load_daily_window(
     daily_db_path: str,
     upper_bound_date: str | None = None,
@@ -428,6 +435,11 @@ class TvSnapshot:
     per_stock: dict[str, tuple[TvMetric, int | None, bool]] = field(default_factory=dict)
 
 
+# @MX:NOTE: [AUTO] 요청당 1회 스냅숏 — 섹터 표(sectors[]·data[] 두 표면)와 종목 표가
+#   이 한 번의 결과를 나눠 쓴다(AC-VLD-004d 대장 일치의 근거). 서비스가 응답마다
+#   따로 계산하면 두 표면·두 엔드포인트의 값이 어긋난다. 예외 처리는 호출자 소관
+#   (기존 필드 보호 + WARNING).
+# @MX:SPEC: SPEC-VALUE-LEADERS-001 (design.md §2)
 def compute_tv_snapshot(
     weekly_db_path: str,
     daily_db_path: str,

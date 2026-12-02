@@ -225,4 +225,24 @@ _<pending run-phase>_
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-_<pending sync-phase>_
+```yaml
+sync_status: audit-ready
+sync_complete_at: 2026-12-02
+sync_implementer: "GLM 작업자 세션(카드 t34, 카드 지시상 PR 없음 — 커밋까지만)"
+sync_commit_sha: pending-backfill-t34
+status_transition: "in-progress → implemented → completed (이 sync 커밋 하나가 실어 나른다 — 3-phase close)"
+artifacts:
+  changelog: "CHANGELOG.md [Unreleased] Added 절 — 거래대금 대장·그룹 판단(카드 t34)"
+  spec_history: "spec.md v0.3.3 HISTORY 행(3-phase close 기록)"
+  mx_tags:
+    added: 2
+    detail: "@MX:ANCHOR load_daily_window(fan_in ≥ 3 — 세 서비스 공용 일봉 창 입구, AC-SGR-005.2 등재 지점), @MX:NOTE compute_tv_snapshot(두 표면이 같은 스냅숏을 쓰는 계약) — my_chart/analysis/trading_value_metrics.py"
+  pr: "PR 없음(카드 지시)"
+sync_gate:
+  changelog_duplicate_check: "grep -c SPEC-VALUE-LEADERS CHANGELOG.md → 0 (추가 전)"
+  scope_check: "git status --short(허용 목록 필터) → 0줄 — 커밋 후"
+  tests_final: "tests 1135 passed / backend 기준선 집합 동일 / frontend 905 passed / typecheck 0 / 커버리지 90%"
+deferred:
+  - "수동 화면 확인 — 병합 뒤 리더·사용자(카드 지시)"
+  - "push·main 병합 — 리더 몫(카드 지시)"
+```

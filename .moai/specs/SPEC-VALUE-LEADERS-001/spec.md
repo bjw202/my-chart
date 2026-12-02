@@ -1,8 +1,8 @@
 ---
 id: SPEC-VALUE-LEADERS-001
 title: "거래대금으로 대장·그룹 판단 — 5일·60일 거래대금 지표, 그룹 액션, 쏠림, 유동성 하한, 전환 알림 결함 수정"
-version: "0.3.2"
-status: in-progress
+version: "0.3.3"
+status: completed
 created: 2026-12-02
 updated: 2026-12-02
 author: jw
@@ -28,6 +28,7 @@ related_specs: [SPEC-SECTOR-AGGREGATION-001, SPEC-SECTOR-METRIC-UNIFY-001, SPEC-
 | 0.3.0 | 2026-12-02 | jw | 사용자 결정 13건(D-1~D-13)을 모두 A안으로 확정(2026-12-02, 출처: 사용자 답변(리더 경유)). plan.md §G를 "확정된 결정"으로 다시 쓰고 미해결 결정 표지를 모두 없앴다. 조건부 문안을 확정안으로 정리했다: §1.4 "그룹"·"거래대금 비중", §1.5 확정값, 가정 A4, REQ-VLD-013·014·016, §4 Out of Scope. acceptance.md: AC-VLD-003의 D안 예외 문장 삭제, AC-VLD-016 (3)에 확정 배치(섹터 표 3열, 종목 표 3열, `FilterBar` 하한 입력 1개)와 (7)·(8) 추가, AC-VLD-016a에 이름 "거래대금비중" 명시, §5의 D-2 조건부 허용 파일을 금지 경로로 이동, DoD 첫 항목 완료. plan.md M1·M2를 확정됨으로 표시하고 §F를 단일 Tier L로 정리. design.md 권장안 표현을 확정안으로 바꾸고 D-13 대안 표를 기각안으로 표시. 수정 예정 파일 28개는 변동 없음. REQ 16개, AC 16개 유지 |
 | 0.3.1 | 2026-12-02 | jw | plan-audit 3회차(PASS 0.92, `plan-audit.md`)의 선택 결함 O1~O4 반영. O1: REQ-VLD-016의 화면 표시 범위를 D-8에 자리가 있는 지표로 한정하고 `avg_tv_60d`·`tv_rank_in_group`을 API 전용으로 명시. O2: AC-VLD-013 경로 고정 표에 `my_chart.analysis.sector_metrics.SECTORMAP_PATH`(`_valid_universe`가 쓰는 import 시점 복사본, `sector_metrics.py:38`·`:709`)를 더하고, 캡처와 비교가 같은 고정 파일을 쓰도록 `pandas.read_excel` 감싸기 단언과 입력 파일 sha256(`MANIFEST.json`) 일치 전제를 추가. O3: AC-VLD-016에 (9) 그룹액션 툴팁 내용, (10) 쏠림 ⚠ 표지 단언 추가. O4: 인용 행 번호 정정(`sector_advanced.py:1090`, `sector_metrics.py:807-819`·`820`·`824-828`·`693-713`). 카드 지시 반영: acceptance.md §5 금지 경로에 `tests/test_daily.py` 추가, `frontend/src/types/market.ts`는 `SectorRankItem` 블록 안에서만 수정. REQ 16개, AC 16개, 수정 예정 파일 28개 유지 |
 | 0.3.2 | 2026-12-02 | jw | run 단계 SPEC 보정(카드 t34 지시, docs 커밋으로 run 커밋과 분리). (1) 그룹 지표 필드의 응답 위치를 섹터 표 두 표면(`sectors[]` = `SectorRankItem` + `data[]` = `SectorAggregateModel`)으로 정정 — `data[]` 항목은 `aggregate_types.SectorAggregate`(허용 목록 밖)에서 만들어지므로 서비스가 응답 모델 생성 뒤 필드를 채운다. AC-VLD-004d도 두 표면 일치로 보강. (2) `tv_leader_name`은 값이 문자열이므로 `MetricValueModel`(float 값)에 담을 수 없음을 명시하고 문자열용 `{value, reason}` 모델을 `backend/schemas/envelope.py`에 추가하기로 함. (3) design.md §5에 새 이유 코드 7개는 새 모듈 별도 표현에서만 쓰고 `aggregate_types.VALID_REASONS`는 고치지 않음을 명시. REQ 16개, AC 16개, 수정 예정 파일 28개 유지 |
+| 0.3.3 | 2026-12-02 | jw | 3-phase close(run M0·M3~M7 완료, sync 산출물). run: 계산 엔진 신설(M4), API 배선(M5), 화면·하한 필터·프리셋 동등성(M6), 전체 회귀·범위·커버리지 90%·기준선 동치(M7). AC-VLD-001~016 전부 PASS(증거는 progress.md §E.2와 `.moai/state/verify/cd65773c-t34/`). 리더 승인 아래 허용 목록 밖 파일 5개 갱신(날짜 관용구 가드 + 프론트 연쇄 테스트 4개 — docs 커밋 `92abaf3`·`be65a49`로 분리). GLM 세션에서 하위 에이전트 없이 직접 구현했다(카드 지시). 기존 결함(backend 4 failed + 58 errors, 프론트 e2e 수집 실패, lint 47건)은 범위 밖으로 유지. REQ 16개, AC 16개, 수정 예정 파일 33개 |
 
 ---
 
