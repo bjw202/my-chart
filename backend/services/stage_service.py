@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 
+from my_chart.analysis import price_badges as pb
 from my_chart.analysis.aggregate_types import WEIGHT_CAP
 from my_chart.analysis.sector_metrics import compute_trading_value_by_period
 from my_chart.analysis.stage_classifier import (
@@ -17,10 +18,13 @@ from my_chart.analysis.weekly_grid import _get_latest_valid_date, anchor, comput
 from my_chart.analysis.weighting import capped_weights_detail
 from my_chart.registry import get_sector_registry
 from backend.schemas.stage import (
+    OverheatModel,
     SectorStageBreakdown,
+    StageBasisModel,
     StageStock,
     StageDistribution,
     StageOverviewResponse,
+    Weekly30Model,
 )
 
 logger = logging.getLogger(__name__)
@@ -100,6 +104,44 @@ def _apply_tv_fields(response, *, weekly_db_path: str, daily_db_path: str | None
     except Exception as exc:
         logger.warning(
             "종목 표 거래대금 지표 계산을 건너뛴다 — %s: %s", type(exc).__name__, exc)
+
+
+def _apply_price_badge_fields(
+    response, stock_rows: list[dict], *, weekly_db_path: str,
+    daily_db_path: str | None, date: str,
+) -> None:
+    """종목 표 전체에 가격 구조 배지를 배선한다(SPEC-PRICE-BADGES-001 M4).
+
+    ``_apply_tv_fields`` 와 같은 패턴 — 계산 예외는 잡아 기존 필드를 지키고 새
+    필드는 이유 코드 결측으로 채운다(REQ-PBG-015). 조회는 price_badges 엔진의
+    날짜 단위 일괄(주봉 ≤2·일봉 ≤1)이며 종목별 조회는 없다. ``stock_rows`` 는
+    분류 입력에 쓴 같은 raw 행(시장 필터 전)으로, 후보·전체 목록 두 표면을 한 번에
+    커버한다.
+    """
+    response.pbg_thresholds = pb.pbg_thresholds()
+    try:
+        # chg_3m 은 응답이 이미 계산한 같은 값을 재사용한다(REQ-PBG-010).
+        chg_3m_by_name = {
+            s.name: s.chg_3m for s in [*response.stage2_candidates, *response.all_stocks]
+        }
+        grid_dates = list(compute_weekly_grid(weekly_db_path, date).dates)
+        badges = pb.compute_price_badges(
+            stock_rows, weekly_db_path, grid_dates, date, daily_db_path,
+            chg_3m_by_name=chg_3m_by_name,
+        )
+        for stock in [*response.stage2_candidates, *response.all_stocks]:
+            bundle = badges.get(stock.name) or pb.missing_badges(pb.REASON_CALC_UNAVAILABLE)
+            stock.stage_basis = StageBasisModel(**bundle["stage_basis"])
+            stock.weekly30 = Weekly30Model(**bundle["weekly30"])
+            stock.overheat = OverheatModel(**bundle["overheat"])
+    except Exception as exc:
+        logger.warning(
+            "가격 구조 배지 계산을 건너뛴다 — %s: %s", type(exc).__name__, exc)
+        for stock in [*response.stage2_candidates, *response.all_stocks]:
+            bundle = pb.missing_badges(pb.REASON_CALC_UNAVAILABLE)
+            stock.stage_basis = StageBasisModel(**bundle["stage_basis"])
+            stock.weekly30 = Weekly30Model(**bundle["weekly30"])
+            stock.overheat = OverheatModel(**bundle["overheat"])
 
 
 def _load_extended_weekly_fields(
@@ -380,4 +422,7 @@ def get_stage_overview(
     _apply_tv_fields(
         response, weekly_db_path=weekly_db_path, daily_db_path=daily_db_path,
         date=date, market=market_key)
+    _apply_price_badge_fields(
+        response, raw_stocks, weekly_db_path=weekly_db_path,
+        daily_db_path=daily_db_path, date=date)
     return response
