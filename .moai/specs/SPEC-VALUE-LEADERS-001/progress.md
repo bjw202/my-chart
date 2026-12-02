@@ -229,7 +229,7 @@ _<pending run-phase>_
 sync_status: audit-ready
 sync_complete_at: 2026-12-02
 sync_implementer: "GLM 작업자 세션(카드 t34, 카드 지시상 PR 없음 — 커밋까지만)"
-sync_commit_sha: pending-backfill-t34
+sync_commit_sha: 6420ea1dc324ba7f0d360b20d524f932d7136a13
 status_transition: "in-progress → implemented → completed (이 sync 커밋 하나가 실어 나른다 — 3-phase close)"
 artifacts:
   changelog: "CHANGELOG.md [Unreleased] Added 절 — 거래대금 대장·그룹 판단(카드 t34)"
