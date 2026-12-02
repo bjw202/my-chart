@@ -19,6 +19,7 @@ import importlib.util
 import json
 import os
 import sqlite3
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Iterator
@@ -26,6 +27,14 @@ from unittest.mock import patch
 
 import pandas as pd
 import pytest
+
+# 기존 결함 면역 준비 — ``test_ai_report_service.py:42`` 가 ``my_chart.registry`` 를
+# SimpleNamespace 스텁으로 바꾼 채 되돌리지 않아(기준선 62건 실패·오류의 원인), 전체
+# backend 실행에서 이 파일이 누수 뒤에 돌면 ``from backend.main import app`` 이
+# 실패한다. 수집 시점(누수 전)에 진짜 모듈 "객체"를 캡처해 두고, 아래 모듈 범위
+# fixture 가 테스트 동안만 sys.modules 에 되돌린다 — 객체 정체성을 유지하므로
+# ``from``-바인딩(sector_metrics·stage_service)과 속성 조회가 같은 사전을 본다.
+import my_chart.registry as _real_registry
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "frozen" / "aggregation-2026-08-11"
@@ -100,6 +109,26 @@ def _assert_no_prod_sqlite(opened: list[str]) -> None:
     assert opened, "sqlite3.connect 기록 0건 — 감싸기가 걸리지 않았다"
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _immunize_registry_leak() -> Iterator[None]:
+    """테스트 동안만 ``sys.modules["my_chart.registry"]`` 를 수집 시점에 캡처한
+    진짜 모듈로 되돌린다(스텁 누수 상태가 아니면 no-op). 끝나면 이전 상태로
+    복원해 이후 테스트에 영향을 남기지 않는다. 같은 범위의 다른 fixture
+    (frozen_client)보다 먼저 시작된다."""
+    saved = sys.modules.get("my_chart.registry")
+    if saved is not _real_registry:
+        sys.modules["my_chart.registry"] = _real_registry
+        pkg = sys.modules.get("my_chart")
+        if pkg is not None and getattr(pkg, "registry", None) is not _real_registry:
+            try:
+                pkg.registry = _real_registry
+            except (AttributeError, TypeError):
+                pass
+    yield
+    if saved is not None and saved is not _real_registry:
+        sys.modules["my_chart.registry"] = saved
+
+
 @pytest.fixture(scope="module")
 def frozen_client() -> Iterator[Any]:
     """동결 픽스처에 경로 고정 목록 전체를 적용한 TestClient(lifespan 미실행)."""
@@ -168,7 +197,14 @@ def test_screen_filter_off_matches_baseline() -> None:
                 cap.recording() as log:
             resp = client.post("/api/screen", json=body)
         assert resp.status_code == 200, (body, resp.status_code)
-        assert cap.isolation_errors(log, REGISTRY) == []
+        # 스크린 경로는 섹터맵을 읽지 않으므로 레지스트리 읽기 단언은 적용하지
+        # 않는다(isolation_errors 의 excel 절). 운영 DB 차단만 검사한다.
+        from my_chart import config
+
+        opened = [p for p in log["sqlite"]
+                  if str(config.OUTPUT_DIR) in p or "stock_data_" in p]
+        assert not opened, f"운영 DB 경로가 열렸다: {sorted(set(opened))}"
+        assert log["sqlite"], "sqlite3.connect 기록 0건 — 감싸기가 걸리지 않았다"
         assert _strip_tv(resp.json()) == baseline, body
 
 

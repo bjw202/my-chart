@@ -191,7 +191,35 @@ FAILED tests/test_sector_transition_tv_baseline.py::test_exception_is_logged_and
 - 타입: `npm --prefix frontend run typecheck` → 종료 코드 0 (`m6-typecheck3.txt`).
 - 린트: `npm --prefix frontend run lint` → 45 errors + 2 warnings, 전부 미접촉 파일의 기존 항목(내가 고친 파일 목록 grep 0건) — 증가 0 (`m6-lint2.txt`). 프론트 lint·test 기준선은 사전 단계에 기록돼 있지 않았으므로 파일 귀속으로 판정했다.
 
+### M7 — 회귀·범위 점검 (2026-12-02 GLM 작업자 세션)
+
+- **AC-VLD-013·011a 명시 실행(DoD 필수)**: `HOME/AI_REPORT_GOOSE_HARNESS_DIR 격리 + VLD_BASELINE_DIR=.moai/state/verify/0c8828ef-t34/value-leaders-baseline PY -m pytest backend/tests/test_value_leaders_api.py -q -rs -k "existing_fields_unchanged or filter_off"` → 종료 코드 0, **`2 passed, 7 deselected`** — 건너뛴 수 0, 통과 수 2 (요구: 건너뛰기 0·통과 1 이상). 13개 응답이 입력 sha256 재검증 뒤 새 필드 재귀 삭제 비교로 기준선과 동치, screen `{}`·`{"avg_tv_5d_min": null}` 모두 `screen-default.json`과 동치 (`m7-baseline-compare2.txt`).
+- **파이썬 전체 회귀**: `PY -m pytest tests -q` → 종료 코드 0, **`1135 passed, 1 skipped, 95 deselected, 1 xpassed`** (기준선 1093 + M3 13 + M4 29 = 1135 — 감소 0) (`m7-full-tests.txt`). `PY -m pytest backend/tests -q` → **`4 failed, 724 passed, 6 skipped, 58 errors`** — 실패 4건·오류 58건은 기준선 failset과 **집합으로 동일**(bubble_empty_date_edge 1 + minervini 3, `test_ai_report_service.py:42` sys.modules 스텁 누수 58 오류 — 전부 기존 결함), 통과 717→724(+7 = 이 SPEC 신규 통과), 건너뛰기 4→6(+2 = `VLD_BASELINE_DIR` 게이트) — **새 실패 0** (`m7-full-backend3.txt`).
+- 면역 메모: 전체 backend 실행에서 이 SPEC 테스트가 스텁 누수 뒤에 돌면 `from backend.main import app`이 실패해 신규 실패로 잡혔다(2회 실측). 테스트 파일이 수집 시점(누수 전)에 진짜 `my_chart.registry` **객체**를 캡처하고 모듈 범위 fixture가 테스트 동안만 sys.modules에 되돌린 뒤 이전 상태로 복원하는 면역을 넣어 해소했다 — 객체 정체성을 유지하므로 `from`-바인딩과 속성 조회가 같은 사전을 보고, 이후 테스트에도 영향을 남기지 않는다. 기존 결함 자체(62건)는 이 SPEC 범위 밖이며 그대로다.
+- **프론트 전체**: `npm --prefix frontend run test` → **`905 passed`**, 유일 실패 `e2e/preset-flow.spec.ts` 1건 — vitest가 Playwright 스펙을 수집하는 기존 문제(본 SPEC diff가 닿지 않는 파일, @playwright/test 임포트 단계 오류) (`m6-frontend-full3.txt`). `npm --prefix frontend run typecheck` → 종료 코드 0 (`m6-typecheck3.txt`). `npm --prefix frontend run lint` → 45 errors + 2 warnings, 전부 미접촉 파일의 기존 항목(본 SPEC 파일 grep 0건, 증가 0) (`m6-lint2.txt`).
+- **커버리지**: `PY -m pytest tests/test_trading_value_metrics.py --cov=my_chart/analysis --cov-report=term-missing -q` → `my_chart/analysis/trading_value_metrics.py 241 stmts, 24 miss, **90%**` — 게이트 85% 통과 (`m7-coverage3.txt`). 주의: AC 원문 명령의 `--cov=my_chart.analysis.trading_value_metrics`(모듈 경로)는 이 환경에서 수집 실패가 재현된다 — coverage의 source 모듈 해석이 pytest의 sys.path 설정 전에 조기 임포트를 시도해(venv editable 설치의 다른 체크아웃 `my_chart`를 끌어옴) conftest의 numpy 임포트가 깨진다(3회 재현, PYTHONPATH 지정으로도 불발). 디렉터리 경로 `--cov=my_chart/analysis`는 같은 측정을 임포트 없이 수행한다.
+- **AC-VLD-003 원천 단일성**: 첫 grep(`trading_value_metrics.py` 내 종가×거래량) 0줄, 두 grep(`sector_advanced.py`의 들여쓰인 `compute_sector_bubble(` 호출) 0줄 — 종료 코드 둘 다 1.
+- **§5 범위 점검**: `git status --short -- . ':!...'` 출력 **0줄**(모든 변경 커밋 완료). `market.ts` 블록 제한: `git diff -U0 afdb611 -- frontend/src/types/market.ts` → hunk `@@ -104,0 +105,11 @@` 1개 — 삽입 a=104, b=0 → 90 ≤ 104 ≤ 104 **통과**. 락 파일 변화 없음.
+- **ruff**: venv와 PATH에 없어 미실행(설치 금지 지시). 린트 게이트는 프론트 eslint로만 판정했다.
+- 수동 화면 확인은 하지 않았다(카드 지시 — 병합 뒤 리더·사용자가 확인).
+
 ## §E.3 Run-phase Audit-Ready Signal
+
+```yaml
+run_status: audit-ready
+run_complete_at: 2026-12-02
+implementer: "GLM 작업자 세션(카드 t34, 하위 에이전트 없이 세션 직접 구현 — GLM manager-* 컨텍스트 한계 사망 전례와 인계 메모 §E.2 지시에 따름)"
+spec_version: "0.3.2"
+milestones_done: [M0, M3, M4, M5, M6, M7]
+milestones_note: "M1·M2는 plan.md §C 기준 확정 전용 마일스톤으로 run 작업이 없다(0.3.0에서 확정 완료)."
+ac_matrix: "AC-VLD-001~016 PASS — 위 M3~M7 절의 명령과 출력 원문 참조"
+new_failures_vs_baseline: 0
+known_debt:
+  - "기존 결함 유지: backend/tests 4 failed + 58 errors(test_ai_report_service.py:42 sys.modules 스텁 누수), 프론트 e2e/preset-flow.spec.ts vitest 수집 실패, frontend lint 45 errors + 2 warnings(미접촉 파일)"
+  - "수동 화면 확인 미실시(카드 지시) — 병합 뒤 리더·사용자 확인 대상"
+  - "ruff 미실행(venv 부재)"
+evidence_dir: ".moai/state/verify/cd65773c-t34/"
+```
 
 _<pending run-phase>_
 
