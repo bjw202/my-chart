@@ -118,6 +118,49 @@ FAILED tests/test_sector_transition_tv_baseline.py::test_exception_is_logged_and
 - AC-VLD-013b 일부와 관련 회귀: `… PY -m pytest backend/tests/test_sector_advanced.py tests/test_market_api.py tests/test_ac_sag_029_trading_value.py tests/test_m6_gap_closure.py -q` → `79 passed, 1 warning in 28.29s`
 - AC-VLD-003 두 번째 grep: `grep -nE "^\s+[^#]*compute_sector_bubble\(" my_chart/analysis/sector_advanced.py` → 출력 0줄, 종료 코드 1
 
+### 인계 메모 (2026-12-02, 세션 0c8828ef → 다음 run 세션)
+
+리더 지시로 백엔드 run을 M3 완료 시점에서 멈추고 넘긴다. M4는 파일을 읽기만 했고 작업 트리에 손댄 것이 없다.
+
+**끝난 마일스톤**
+- M0 `9f9bfd8`: 응답 기준선 캡처 스크립트 `scripts/spec_checks/capture_value_leaders_baseline.py`와 변경 전 기준선(위 M0 절).
+- M3 `50e6ea0`: 재현 테스트 `tests/test_sector_transition_tv_baseline.py`(13개), `sector_advanced._sector_tv_ratios`, 모듈 로거, `sector_metrics.compute_group_universe`(U(m) 구조 조건 공개 함수, 기존 본문 무변경). RED·GREEN 원문은 위 M3 절.
+
+**다음 마일스톤: M4** — `my_chart/analysis/trading_value_metrics.py` + `tests/test_trading_value_metrics.py`(F1, AC-VLD-001~010).
+- 첫 작업: acceptance.md §1.1 F1(65거래일, 8종목, 4섹터)을 임시 SQLite로 만드는 픽스처와 AC-001 `avg` 테스트를 먼저 쓰고, 모듈이 없는 상태의 실패 원문을 이 파일에 기록한다.
+- 이 세션이 세운 설계 초안(코드 없음, 채택은 다음 세션 판단):
+  - 순수 층: 거래일 달력(정렬된 날짜 목록)과 `{종목: {날짜: (Close, Change, VolumeWon)}}`를 받아 종목 지표(avg5·avg60·r5·상승/하락 대금비)와 그룹 지표(비중·순위·대장·쏠림·동반 상승·배수·액션·비중 변화)를 계산한다. 값 단위는 비중·쏠림·동반 상승이 %(0~100), 비중 변화가 %p, 배수가 배.
+  - DB 층: `SELECT DISTINCT Date … WHERE Date <= ? ORDER BY Date DESC LIMIT max(60, Nud)`로 달력을 얻고, `SELECT Name, Date, Close, Change, VolumeWon … WHERE Date BETWEEN ? AND ?` 한 번으로 행을 읽는다. 종가×거래량 재계산 금지(AC-VLD-003 첫 grep).
+  - 그룹 구성원은 `sector_metrics.compute_group_universe(weekly, date, daily, market)` 결과에서 t에 일봉 행이 있는 종목만 남긴다. 주봉 기준일은 섹터 표와 종목 표 모두 `weekly_grid._get_latest_valid_date(weekly, as_of)`를 써야 대장이 일치한다(AC-VLD-004d).
+  - 경계 비교(θr5 +5% 등 "이상")는 부동소수 오차 때문에 작은 허용 오차가 필요하다(A2 100→105는 0.05000000000000004).
+
+**그다음: M5** — 스키마·서비스 배선과 `backend/tests/test_value_leaders_api.py`. 읽은 결과:
+- 섹터 표 응답에는 `sectors[]`(`SectorRankItem`, 프론트가 읽는 하위 호환 목록)와 `data[]`(`SectorAggregateModel`)가 함께 있다. design.md §3은 그룹 필드를 `SectorRankItem`에, acceptance.md AC-VLD-004d·012는 `data[]`에 둔다. 두 모델에 모두 더하는 것이 안전하다. `data[]` 모델은 `SectorAggregate` dataclass(`aggregate_types.py`, 허용 목록 밖)에서 만들어지므로 서비스에서 응답 생성 뒤 모델 필드를 채워야 한다. SPEC 문구 정정 필요 사항으로 보고할 것.
+- `tv_leader_name`은 값이 문자열이라 `MetricValueModel`(값이 float)에 담을 수 없다. 문자열용 `{value, reason}` 모델이 하나 필요하다.
+- 새 이유 코드 7개(`insufficient_history` 등)는 `aggregate_types.VALID_REASONS`(missing·insufficient·unavailable)에 없고 `aggregate_types.py`는 허용 목록 밖이다. `MetricValue` dataclass를 쓰지 말고 새 모듈 안의 별도 표현을 쓴다. `backend/schemas/envelope.MetricValueModel.reason`은 `str | None`이라 임의 코드를 받는다.
+- 종목 표는 `StageStock`(별칭 `Stage2Candidate`) 하나가 `stage2_candidates`와 `all_stocks` 두 목록을 만든다. 두 곳 모두 채운다.
+- 메타 `tv_thresholds`·`tv_windows`는 `EnvelopeMixin`이 아니라 `SectorRankingResponse`·`StageOverviewResponse`에 직접 더하는 편이 봉투 키 집합 검사(AC-SAG-036 계열)를 건드리지 않는다. 키 집합 비교 테스트 위치는 착수 전에 grep으로 확인할 것.
+- 스크린: `ScreenRequest`에 `avg_tv_5d_min: float | None = Field(default=None, ge=0)`. `None`이면 `screen_service`의 기존 경로를 한 줄도 타지 않게 해야 AC-VLD-011a(기준선 `screen-default.json` 동치)가 성립한다.
+- 기존 테스트가 쓰는 일봉 픽스처 중 `Close`·`Change` 열이 없는 것이 있을 수 있다(전환 알림 테스트 픽스처는 `Name, Date, VolumeWon`만 있음). 서비스 배선은 새 지표 계산 예외를 잡아 기존 필드를 지키고 경고를 남겨야 기존 회귀가 깨지지 않는다.
+
+**실행한 검증과 결과** (모두 이 세션에서 직접 실행, 인터프리터 `PY` = `/Users/byunjungwon/Dev/my-project-01/my_chart/.venv/bin/python`, 작업 디렉터리 = 워크트리 루트, 매 실행 `HOME=$(mktemp -d) AI_REPORT_GOOSE_HARNESS_DIR=$(mktemp -d)`)
+- 변경 전 회귀 기준선(afdb611): `PY -m pytest tests -q` → `1093 passed, 1 skipped, 95 deselected, 1 xpassed`; `PY -m pytest backend/tests -q` → `4 failed, 717 passed, 4 skipped, 58 errors`(실패·오류 62건 목록 `baseline-backend-failset.txt`, 원인은 `test_ai_report_service.py:42`의 `sys.modules` 스텁 미복원, 범위 밖 기존 결함).
+- M3 GREEN: 새 테스트 + 순위 정렬 테스트 `18 passed`; 관련 회귀 4파일 `79 passed`; AC-VLD-015 부분집합 `5 passed`; AC-VLD-003 두 번째 grep 0줄.
+- **아직 안 한 것**: M3 이후 `tests`·`backend/tests` 전체 회귀 미실행. ruff는 venv와 PATH에 없어 미실행(`No module named ruff`, `ruff not found`).
+- 증거 파일: `.moai/state/verify/0c8828ef-t34/` — `baseline-tests.txt`, `baseline-backend.txt`, `baseline-backend-failset.txt`, `capture-output.txt`, `value-leaders-baseline/`(응답 기준선 13개 + `MANIFEST.json`), `m3-red.txt`, `m3-green.txt`. `m3-red-guide-repro.txt`는 import 수정 전 실행이라 증거로 인용하지 말 것.
+
+**환경 상태**
+- venv: `/Users/byunjungwon/Dev/my-project-01/my_chart/.venv/bin/python`(절대 경로로만 호출).
+- 격리: pytest는 반드시 `HOME=$(mktemp -d) AI_REPORT_GOOSE_HARNESS_DIR=$(mktemp -d)`를 붙인다. 실제 `~/.goose-harness`를 건드리지 않기 위해서다.
+- `frontend/node_modules`는 있다(리더가 `npm ci` 완료를 알려 왔고, 이 세션은 디렉터리 존재만 확인했다).
+- 작업 트리의 `.moai/state/session-memo.md`(M), `.moai/harness/`·`.moai/lessons-inbox.jsonl`·`.moai/logs/`(??)는 이 SPEC과 무관하다. 스테이징하지 말 것.
+
+**주의할 점**
+- 테스트에서 `my_chart.analysis.sector_metrics`의 함수를 `from … import`로 미리 가져오면 monkeypatch가 듣지 않아 워크트리 `Input/` 실제 섹터맵을 읽는다. 모듈 속성(`sm._valid_universe`)으로 불러야 한다.
+- AC-VLD-003 두 번째 grep은 들여쓴 줄 전체를 잡는다. 독스트링에 `compute_sector_bubble(`(괄호 포함)를 쓰면 실패한다.
+- 수정 금지: `my_chart/db/daily.py`, `tests/test_daily.py`, `tests/conftest.py`, `backend/services/market_service.py`, `backend/schemas/market.py`, `.claude/settings.json`, 잠금 파일, `aggregate_types.py`(허용 목록 밖), 동결 픽스처. 운영 DB(`Output/*.db`)는 쓰지 않는다(읽기는 `mode=ro&immutable=1`만). `VolumeWon`은 억원 단위로 저장돼 있다.
+- 커밋은 명시 경로 `git add`만, 한국어 메시지에 t34와 SPEC ID, 마지막 줄 `🗿 MoAI <email@mo.ai.kr>`. 커밋 메시지 본문에 `--no-verify` 문자열을 쓰면 pre-commit 가드가 오탐한다.
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 _<pending run-phase>_
