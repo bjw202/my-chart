@@ -1,0 +1,190 @@
+# HEAD 96fedf0
+## P1 label axis (frontend/src, non-test): 1W | 1주 | '1w' | "1w"
+frontend/src/types/stage.ts:40:  chg_1w?: number | null        // 1W% 열
+frontend/src/contexts/AnalysisParamsContext.tsx:5:// 기간 값 단일화 (D5 / CT-12 / AC-SUX-009) — 상태는 '1w'|'1m'|'3m' 만 사용.
+frontend/src/contexts/AnalysisParamsContext.tsx:7:export type Period = '1w' | '1m' | '3m'
+frontend/src/contexts/DataLoadContext.tsx:62:  //   무한 재조회(브라우저 폭주)가 stale 데이터 1주기보다 무겁다고 판단해 Set 을 유지한다.
+frontend/src/components/FilterBar/ReturnFilter.tsx:13:  { key: 'chg_1w_min', label: '1W' },
+frontend/src/components/MarketOverview/MiniHeatmap.tsx:47:      <div className="mini-heatmap-title">Sector Performance (1W)</div>
+frontend/src/components/MarketOverview/MarketOverview.tsx:92:              period="1w"
+frontend/src/components/MarketOverview/TreemapHeatmap.tsx:18:  { label: '1W', value: '1w' },
+frontend/src/components/SectorAnalysis/SectorDetailPanel.tsx:96:        <ReturnBar period="1W" excessReturn={sector.excess_returns.w1} />
+frontend/src/components/SectorAnalysis/SectorAnalysis.tsx:30:// 기간 값 단일화 (D5 / AC-SUX-009) — 상태는 '1w'|'1m'|'3m' 만 사용.
+frontend/src/components/SectorAnalysis/SectorAnalysis.tsx:31:const PERIOD_LABELS: Record<Period, string> = { '1w': '1W', '1m': '1M', '3m': '3M' }
+frontend/src/components/SectorAnalysis/SectorAnalysis.tsx:32:const PERIOD_VALUES: Period[] = ['1w', '1m', '3m']
+frontend/src/components/SectorAnalysis/bubbleRadius.ts:13:export type SizePeriod = '1w' | '1m' | '3m'
+frontend/src/components/SectorAnalysis/bubbleRadius.ts:28:  '1w': { vMin: 1e10, vMax: 1e12, refs: [1e10, 1e11, 1e12], periodLabel: '1W' }, // 100억 / 1,000억 / 1조
+frontend/src/components/SectorAnalysis/bubbleRadius.ts:45:  '1w': { vMin: 1e3, vMax: 1e6, refs: [1e3, 3e4, 1e6], periodLabel: '1W' },
+frontend/src/components/SectorAnalysis/BumpChart.tsx:37:const PERIOD_LABELS: Record<string, string> = { '1w': '1W', '1m': '1M', '3m': '3M' }
+frontend/src/components/SectorAnalysis/StockBubbleChart.tsx:128:export function StockBubbleChart({ stocks, sectorName, onStockClick, period = '1w' }: Props): ReactElement {
+frontend/src/components/SectorAnalysis/SectorRankingTable.tsx:25:  activePeriod?: '1w' | '1m' | '3m'
+frontend/src/components/SectorAnalysis/SectorRankingTable.tsx:47:  { label: '1W', field: 'excess_w1', align: 'right', badge: 'W' },
+frontend/src/components/SectorAnalysis/SectorRankingTable.tsx:122:const PERIOD_COLUMN_FIELD: Record<'1w' | '1m' | '3m', string> = {
+frontend/src/components/SectorAnalysis/SectorRankingTable.tsx:123:  '1w': 'excess_w1',
+frontend/src/components/SectorAnalysis/SectorRankingTable.tsx:269:              {/* 1W excess return */}
+frontend/src/components/StockExplorer/StockTable.tsx:115:// AC-SUX-031 (REQ-SUX-029/030): 1W%/1M%/3M%/섹터비중 4열 상설 + ⊤(weight_capped) 마커.
+frontend/src/components/StockExplorer/StockTable.tsx:215:            <th data-col-key="chg_1w">1W%</th>
+frontend/src/components/StockExplorer/stockTableColumns.ts:6:// 기간 3열(1W%/1M%/3M%) · Stage · RS · Name 은 어떤 폭에서도 접지 않는다(Lesson #3 —
+frontend/src/api/history.ts:30:  // 순위 기준 echo — '1w'/'1m'/'3m'(표의 기간 탭과 같은 기준) 또는 null(composite).
+frontend/src/presets/utils.ts:50:    lines.push(`1주 수익률 ≥ ${patch.chg_1w_min}%`)
+frontend/src/presets/filter-presets.ts:29:    description: 'EMA20 위 거래 중이고 SMA50/SMA200을 넘어선 추세 전환 초입 종목. RS 70 이상, 1주 수익률 3%+.',
+
+## P2 field axis (frontend/src, non-test): chg_1w | w1 | excess_w1 | period_return | Chg1w
+frontend/src/types/stage.ts:40:  chg_1w?: number | null        // 1W% 열
+frontend/src/types/filter.ts:29:  chg_1w_min: number | null
+frontend/src/types/filter.ts:81:  chg_1w_min: null,
+frontend/src/types/bubble.ts:10:  period_return: number | null  // 기간 수익률 (%)
+frontend/src/types/market.ts:28:  chg_1w: number
+frontend/src/types/market.ts:119:  returns: { w1: number; m1: number; m3: number }
+frontend/src/types/market.ts:120:  excess_returns: { w1: number; m1: number; m3: number }
+frontend/src/contexts/AnalysisParamsContext.tsx:6:// 응답 스키마 키(w1/m1/m3)는 변환 계층에서 흡수한다 (별개 축).
+frontend/src/components/FilterBar/ReturnFilter.tsx:4:type PeriodKey = 'chg_1d_min' | 'chg_1w_min' | 'chg_1m_min' | 'chg_3m_min'
+frontend/src/components/FilterBar/ReturnFilter.tsx:7:  filters: Pick<ScreenRequest, 'chg_1d_min' | 'chg_1w_min' | 'chg_1m_min' | 'chg_3m_min'>
+frontend/src/components/FilterBar/ReturnFilter.tsx:13:  { key: 'chg_1w_min', label: '1W' },
+frontend/src/components/MarketOverview/MiniHeatmap.tsx:5:  returns: { w1: number }
+frontend/src/components/MarketOverview/MiniHeatmap.tsx:43:// @MX:NOTE: [AUTO] MiniHeatmap renders CSS Grid of colored sector tiles; color driven by w1 return
+frontend/src/components/MarketOverview/MiniHeatmap.tsx:55:              style={{ backgroundColor: getHeatmapColor(sector.returns.w1) }}
+frontend/src/components/MarketOverview/MiniHeatmap.tsx:59:              <div className="mini-heatmap-cell-return">{formatReturn(sector.returns.w1)}</div>
+frontend/src/components/MarketOverview/MarketPhaseCard.tsx:13:  kospiChg1w: number
+frontend/src/components/MarketOverview/MarketPhaseCard.tsx:15:  kosdaqChg1w: number | null
+frontend/src/components/MarketOverview/MarketPhaseCard.tsx:48:  kospiChg1w,
+frontend/src/components/MarketOverview/MarketPhaseCard.tsx:50:  kosdaqChg1w,
+frontend/src/components/MarketOverview/MarketPhaseCard.tsx:57:  const kospiChangeColor = kospiChg1w >= 0 ? 'var(--positive)' : 'var(--negative)'
+frontend/src/components/MarketOverview/MarketPhaseCard.tsx:59:    kosdaqChg1w !== null
+frontend/src/components/MarketOverview/MarketPhaseCard.tsx:60:      ? kosdaqChg1w >= 0
+frontend/src/components/MarketOverview/MarketPhaseCard.tsx:74:          {formatChange(kospiChg1w)}
+frontend/src/components/MarketOverview/MarketPhaseCard.tsx:85:          {kosdaqChg1w !== null && (
+frontend/src/components/MarketOverview/MarketPhaseCard.tsx:87:              {formatChange(kosdaqChg1w)}
+frontend/src/components/MarketOverview/MarketOverview.tsx:60:        kospiChg1w={overview.kospi.chg_1w}
+frontend/src/components/MarketOverview/MarketOverview.tsx:62:        kosdaqChg1w={overview.kosdaq?.chg_1w ?? null}
+frontend/src/components/SectorAnalysis/SectorDetailPanel.tsx:96:        <ReturnBar period="1W" excessReturn={sector.excess_returns.w1} />
+frontend/src/components/SectorAnalysis/SectorBubbleChart.tsx:48:// @MX:NOTE: [AUTO] period_return=null 섹터가 null→0 강제 변환으로 보합과 같은 중립
+frontend/src/components/SectorAnalysis/SectorBubbleChart.tsx:134:      const itemStyle: Record<string, unknown> = { color: sectorReturnColor(s.period_return) }
+frontend/src/components/SectorAnalysis/SectorBubbleChart.tsx:141:        value: [s.excess_return, s.rs_avg, size, s.period_return, s.name, s.trading_value, s.rs_avg, missing ? 1 : 0],
+frontend/src/components/SectorAnalysis/SectorAnalysis.tsx:47:    case 'excess_w1': return sector.excess_returns.w1
+frontend/src/components/SectorAnalysis/SectorRankingTable.tsx:47:  { label: '1W', field: 'excess_w1', align: 'right', badge: 'W' },
+frontend/src/components/SectorAnalysis/SectorRankingTable.tsx:123:  '1w': 'excess_w1',
+frontend/src/components/SectorAnalysis/SectorRankingTable.tsx:273:                  background: getCellColor(sector.excess_returns.w1, 'return'),
+frontend/src/components/SectorAnalysis/SectorRankingTable.tsx:276:                <MetricCell value={sector.excess_returns.w1} format={formatReturn} />
+frontend/src/components/StockExplorer/StockTable.tsx:215:            <th data-col-key="chg_1w">1W%</th>
+frontend/src/components/StockExplorer/StockTable.tsx:332:                <td data-col-key="chg_1w"><MetricCell value={c.chg_1w} format={percent1} /></td>
+frontend/src/components/StockExplorer/stockTableColumns.ts:24:  'chg_1w',
+frontend/src/presets/utils.ts:49:  if (patch.chg_1w_min != null) {
+frontend/src/presets/utils.ts:50:    lines.push(`1주 수익률 ≥ ${patch.chg_1w_min}%`)
+frontend/src/presets/utils.ts:116:    a.chg_1w_min !== b.chg_1w_min ||
+frontend/src/presets/filter-presets.ts:33:      chg_1w_min: 3,
+
+## P3 producer axis (backend + my_chart, non-test): CHG_1W | chg_1w | w1 | excess_w1 | "1w" | period_return
+backend/routers/market.py:35:    period: str = Query(default="1w", pattern="^(1w|1m|3m)$"),
+backend/routers/sectors.py:73:    period: str = Query(default="1w", pattern="^(1w|1m|3m)$"),
+backend/routers/sectors.py:173:    period: str = Query(default="1w", pattern="^(1w|1m|3m)$"),
+backend/schemas/screen.py:31:    chg_1w_min: float | None = Field(default=None, description="Minimum 1-week return %")
+backend/schemas/market.py:12:    chg_1w: float | None = None
+backend/schemas/stage.py:96:    chg_1w: float | None = None
+backend/schemas/sector.py:19:    w1: float
+backend/schemas/sector.py:27:    w1: float
+backend/schemas/sector_advanced.py:28:    period_return: float | None    # 기간 수익률 (%)
+backend/schemas/sector_advanced.py:63:    chg_1w: float | None = None
+backend/schemas/sector_advanced.py:156:    # 순위 기준 echo — "1w"/"1m"/"3m"(표의 기간 탭과 같은 기준) 또는 None(composite).
+backend/schemas/envelope.py:153:    return {"1w": None, "1m": None, "3m": None}
+backend/services/sector_advanced_service.py:44:    period: str = "1w",
+backend/services/sector_advanced_service.py:54:    - ``period_return`` ← ``a.returns[period].value``
+backend/services/sector_advanced_service.py:71:        period: 수익률 기간 ("1w", "1m", "3m") — 라우터 쿼리값을 변환 없이
+backend/services/sector_advanced_service.py:112:            period_return=a.returns[period].value,
+backend/services/sector_advanced_service.py:148:    period: str = "1w",
+backend/services/sector_advanced_service.py:157:        period: 수익률 기간 ("1w", "1m", "3m")
+backend/services/sector_advanced_service.py:185:            chg_1w=s.chg_1w,
+backend/services/sector_advanced_service.py:201:        label = period if period in ("1w", "1m", "3m") else "1w"
+backend/services/sector_advanced_service.py:306:        period: ``"1w"``/``"1m"``/``"3m"`` 면 표의 같은 기간 탭과 같은 순위 기준.
+backend/services/sector_advanced_service.py:368:                sector_return_1w=rank_item.returns["1w"].value,
+backend/services/sector_advanced_service.py:369:                sector_excess_return_1w=rank_item.excess_returns["1w"].value,
+backend/services/sector_advanced_service.py:400:def get_treemap_data(weekly_db_path: str, period: str = "1w") -> TreemapResponse:
+backend/services/sector_advanced_service.py:405:        period: 수익률 기간 ("1w", "1m", "3m")
+backend/services/screen_service.py:98:    # chg_1w/1m/3m are stored as decimals (0.30 = 30%) from pct_change(),
+backend/services/screen_service.py:100:    if req.chg_1w_min is not None:
+backend/services/screen_service.py:101:        conditions.append("chg_1w >= ?")
+backend/services/screen_service.py:102:        params.append(req.chg_1w_min / 100)
+backend/services/market_service.py:47:            """SELECT Close, SMA10, SMA40, SMA40_Trend_4M, CHG_1W
+backend/services/market_service.py:62:    chg_1w = float(row[4] or 0.0)
+backend/services/market_service.py:70:        chg_1w=chg_1w * 100,  # decimal → %
+backend/services/meta_service.py:39:    chg_1w REAL,
+backend/services/meta_service.py:217:            """SELECT Name, CHG_1W, CHG_1M, CHG_3M, SMA10, SMA20, SMA40
+backend/services/meta_service.py:222:        # weekly_by_name: Name -> (CHG_1W, CHG_1M, CHG_3M, SMA10, SMA20, SMA40)
+backend/services/meta_service.py:313:        w = weekly_by_name.get(name)  # (CHG_1W, CHG_1M, CHG_3M, SMA10, SMA20, SMA40) or None
+backend/services/meta_service.py:338:            w[0] if w else None,  # chg_1w
+backend/services/stage_service.py:150:    """CHG_1W / CHG_3M / MAX52 / trading_value 보조 필드 — AC-SAG-041 3열 확장.
+backend/services/stage_service.py:164:            """SELECT Name, CHG_1W, CHG_3M, Close, MAX52
+backend/services/stage_service.py:177:            daily_db_path, {"1w": anchor_date}, date)
+backend/services/stage_service.py:178:        tv_by_name = tv_by_period.get("1w", {})
+backend/services/stage_service.py:181:    for name, chg_1w, chg_3m, close, max52 in rows:
+backend/services/stage_service.py:186:            "chg_1w": chg_1w, "chg_3m": chg_3m,
+backend/services/stage_service.py:358:            chg_1w=_pct(extended.get(c["name"], {}).get("chg_1w")),
+backend/services/stage_service.py:403:            chg_1w=_pct(ext.get("chg_1w")),
+backend/services/sector_ranking_service.py:90:            w1=_r(a.returns, "1w"), m1=_r(a.returns, "1m"), m3=_r(a.returns, "3m")),
+backend/services/sector_ranking_service.py:92:            w1=_r(a.excess_returns, "1w"), m1=_r(a.excess_returns, "1m"),
+my_chart/analysis/market_breadth.py:88:        """SELECT Name, Close, SMA10, SMA40, CHG_1W, MAX52, min52, Volume, VolumeSMA10
+my_chart/analysis/market_breadth.py:105:            "CHG_1W": r[4],
+my_chart/analysis/market_breadth.py:119:        """SELECT Close, SMA10, SMA40, CHG_1W
+my_chart/analysis/market_breadth.py:130:        "CHG_1W": row[3],
+my_chart/analysis/market_breadth.py:185:        chg_1w = s["CHG_1W"]
+my_chart/analysis/market_breadth.py:199:        if chg_1w is not None:
+my_chart/analysis/market_breadth.py:200:            if chg_1w > 0:
+my_chart/analysis/market_breadth.py:202:            elif chg_1w < 0:
+my_chart/analysis/sector_advanced.py:74:    period_return: float     # 기간 수익률 (%)
+my_chart/analysis/sector_advanced.py:94:    # M6-gap G23 — AC-SAG-041 종목 목록 필드 확장(weight_in_sector/chg_1w/chg_3m/
+my_chart/analysis/sector_advanced.py:97:    chg_1w: float | None = None
+my_chart/analysis/sector_advanced.py:208:                      CHG_1W, CHG_1M, CHG_3M, MAX52, VolumeSMA10
+my_chart/analysis/sector_advanced.py:219:                          CHG_1W, CHG_1M, CHG_3M, MAX52
+my_chart/analysis/sector_advanced.py:237:            "CHG_1W": float(r[6] or 0.0),
+my_chart/analysis/sector_advanced.py:543:        "1w": "CHG_1W",
+my_chart/analysis/sector_advanced.py:547:    field_key = field_map.get(period, "CHG_1W")
+my_chart/analysis/sector_advanced.py:554:    period: str = "1w",
+my_chart/analysis/sector_advanced.py:572:        period: 수익률 계산 기간 ("1w", "1m", "3m")
+my_chart/analysis/sector_advanced.py:607:        period_returns = []
+my_chart/analysis/sector_advanced.py:621:            period_returns.append(ret)
+my_chart/analysis/sector_advanced.py:632:            period_return=round(sum(period_returns) / n, 4),
+my_chart/analysis/sector_advanced.py:643:    """CHG_1W / CHG_3M / MAX52 — 결측을 0 으로 접지 않는 원시(raw) 조회.
+my_chart/analysis/sector_advanced.py:647:    `chg_1w`/`chg_3m`/`near_52w_high` 는 결측을 `None` 으로 보존해야 하므로
+my_chart/analysis/sector_advanced.py:653:            "SELECT Name, CHG_1W, CHG_3M, Close, MAX52 FROM stock_prices WHERE Date = ?",
+my_chart/analysis/sector_advanced.py:659:    for name, chg_1w, chg_3m, close, max52 in rows:
+my_chart/analysis/sector_advanced.py:660:        out[str(name)] = {"chg_1w": chg_1w, "chg_3m": chg_3m, "close": close, "max52": max52}
+my_chart/analysis/sector_advanced.py:667:    period: str = "1w",
+my_chart/analysis/sector_advanced.py:675:        period: 수익률 계산 기간 ("1w", "1m", "3m")
+my_chart/analysis/sector_advanced.py:738:        chg_1w = float(ext["chg_1w"]) * 100 if ext.get("chg_1w") is not None else None
+my_chart/analysis/sector_advanced.py:781:            chg_1w=round(chg_1w, 4) if chg_1w is not None else None,
+my_chart/analysis/sector_advanced.py:797:    period: str = "1w",
+my_chart/analysis/sector_advanced.py:806:        period: 수익률 계산 기간 ("1w", "1m", "3m")
+my_chart/analysis/sector_metrics.py:73:_PERIOD_LABEL_DAYS = {"1w": 7, "1m": 28, "3m": 91}
+my_chart/analysis/sector_metrics.py:84:                  sp.SMA40_Trend_4M, sp.CHG_1W, sp.CHG_1M, sp.CHG_3M,
+my_chart/analysis/sector_metrics.py:104:            "CHG_1W": r[5],
+my_chart/analysis/sector_metrics.py:117:_COMPOSITE_WEIGHTS = {"1w": 0.30, "1m": 0.40, "3m": 0.30}
+my_chart/analysis/sector_metrics.py:124:BENCHMARK_RECONCILIATION_TOLERANCE_PP = {"1w": 0.5, "1m": 3.0, "3m": 7.0}
+my_chart/analysis/sector_metrics.py:189:        default_factory=lambda: {"1w": None, "1m": None, "3m": None})
+my_chart/analysis/sector_metrics.py:524:            anchor_date=anchor_dates.get("1w"), universe_size=0,
+my_chart/analysis/sector_metrics.py:529:        anchor_date=anchor_dates.get("1w"), universe_size=len(all_members),
+my_chart/analysis/sector_metrics.py:567:        "SELECT CHG_1W, CHG_1M, CHG_3M FROM stock_prices WHERE Name = ? AND Date = ?",
+my_chart/analysis/sector_metrics.py:572:    index_pct = {"1w": row[0], "1m": row[1], "3m": row[2]}
+my_chart/analysis/sector_metrics.py:598:            ``"1w"``/``"1m"``/``"3m"`` 중 하나면 **그 기간의 초과수익률 단독**으로
+my_chart/analysis/sector_metrics.py:906:        w1_excess = [a.excess_returns["1w"].value for a in aggregates
+my_chart/analysis/sector_metrics.py:907:                     if a.excess_returns.get("1w") is not None
+my_chart/analysis/sector_metrics.py:908:                     and a.excess_returns["1w"].value is not None]
+my_chart/analysis/sector_metrics.py:954:        period: ``None`` 이면 composite 순위(종전 동작). ``"1w"``/``"1m"``/``"3m"`` 면
+my_chart/analysis/sector_metrics.py:1028:        period: ``None`` 이면 composite 순위(종전 동작). ``"1w"``/``"1m"``/``"3m"`` 면 표의
+my_chart/analysis/aggregate_types.py:57:#   구 구현은 `float(s.get("CHG_1W") or 0.0)`(sector_metrics.py:150) 처럼 NULL 을 조용히
+my_chart/analysis/aggregate_types.py:253:        default_factory=lambda: {"1w": None, "1m": None, "3m": None})
+my_chart/db/weekly.py:36:    "CHG_1W", "CHG_1M", "CHG_2M", "CHG_3M",
+my_chart/db/weekly.py:56:    "CHG_1W", "CHG_1M", "CHG_2M", "CHG_3M",
+my_chart/db/weekly.py:100:            CHG_1W REAL, CHG_1M REAL, CHG_2M REAL, CHG_3M REAL,
+
+## P4 period-tab consumers: components reading AnalysisParams period
+frontend/src/contexts/MarketContext.tsx
+frontend/src/contexts/AnalysisParamsContext.tsx
+frontend/src/contexts/DataLoadContext.tsx
+frontend/src/components/common/DataStatusBar.tsx
+frontend/src/components/SectorAnalysis/RRGChart.tsx
+frontend/src/components/SectorAnalysis/SectorAnalysis.tsx
+frontend/src/components/SectorAnalysis/BubbleChart.tsx
+frontend/src/components/StockExplorer/StockExplorer.tsx
+
+## P5 breadth: ad_ratio / advancing consumers in frontend (non-test)
+frontend/src/types/market.ts:40:  ad_ratio: number

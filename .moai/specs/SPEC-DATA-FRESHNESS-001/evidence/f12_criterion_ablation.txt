@@ -1,0 +1,13 @@
+# run: 2026-12-02 20:17:19 KST · prod read-only (mode=ro) + in-memory synthetic · cmd: /Users/byunjungwon/Dev/my-project-01/my_chart/.venv/bin/python -I f12_criterion_ablation.py
+## (가) 운영 주봉 DB, 읽기 전용
+all four -> 19
+drop (1) -> 19 | extra vs all-four: 0
+drop (2) -> 19 | extra vs all-four: 0
+drop (3) -> 19 | extra vs all-four: 0
+drop (4) -> 19 | extra vs all-four: 0
+## (나) 합성 DB (메모리, 쓰기 없음)
+all four -> [('R1', '2026-11-17')]
+drop (1) -> [('R1', '2026-11-17')] | extra: []
+drop (2) -> [('C2', '2026-11-25'), ('R1', '2026-11-17')] | extra: [('C2', '2026-11-25')]
+drop (3) -> [('R1', '2026-11-17')] | extra: []
+drop (4) -> [('C4', '2026-11-10'), ('R1', '2026-11-17')] | extra: [('C4', '2026-11-10')]

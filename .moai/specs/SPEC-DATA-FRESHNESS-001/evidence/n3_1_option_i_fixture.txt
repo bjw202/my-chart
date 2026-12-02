@@ -1,0 +1,6 @@
+# run: 2026-12-02 20:57:05 KST · temp fixture DB only (production DB untouched) · cmd: /Users/byunjungwon/Dev/my-project-01/my_chart/.venv/bin/python -I n3_1_option_i_fixture.py
+/Users/byunjungwon/Dev/my-project-01/my_chart/.venv/lib/python3.13/site-packages/pykrx/__init__.py:4: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+fixture stock_meta has chg_1w: True | has chg_1w_t5: False
+baseline (current code): 10 items
+D3b=(i) simulated: OperationalError no such column: chg_1w_t5

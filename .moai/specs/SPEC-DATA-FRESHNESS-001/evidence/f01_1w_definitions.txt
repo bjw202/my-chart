@@ -1,0 +1,13 @@
+# run: 2026-12-02 19:48:13 KST · cmd: python -I f01_1w_definitions.py
+daily dates ['2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-30', '2026-12-01']
+daily Change sample [('삼성전자', 6.462395543175492, 191100.0)] [(179500.0,)]
+Change unit pct | Mon 1W>=10%: 139 | 1D>=10% on 11-30: 139 | identical sets: True | intersection 139
+Mon 5-trading-day>=10%: 791
+n 2537 max|stored CHG_1W - (C1201/C1127-1)|= 0.342287
+stored(vs 11-27, 2d) >=10%: 244
+5 trading days(vs 11-24) >=10%: 839
+anchor(t,7)=11-20 (sector rank) >=10%: 813
+stored vs 2d mismatches (>1e-4): 476 [('AP위성', 0.0191, 0.0212), ('CJ씨푸드', 0.0384, 0.0066), ('DSC인베스트먼트', 0.0126, 0.0205), ('EG', 0.0398, 0.0324), ('GST', 0.0718, 0.0706), ('GS건설', 0.0761, 0.0779), ('HB테크놀러지', 0.0412, 0.0592), ('HD현대에너지솔루션', 0.0529, 0.0542)]
+weekly 11-27 close vs daily 11-27 close mismatch: 14
+weekly 12-01 close vs daily 12-01 close mismatch: 487 [('AP위성', 9610.0, 9630.0), ('CJ씨푸드', 1730.0, 1677.0), ('DSC인베스트먼트', 6430.0, 6480.0), ('EG', 3530.0, 3505.0)]
+among close-consistent names, stored vs 2d mismatches: 0 of 2049

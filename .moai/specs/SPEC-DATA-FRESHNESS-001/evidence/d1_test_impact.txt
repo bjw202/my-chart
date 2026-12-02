@@ -1,0 +1,13 @@
+python test files referencing stock-level 1W keys: 26
+python assert statements mentioning them: 8
+  PY backend/tests/test_sector_advanced.py 450 assert hasattr(result, "price_change")
+  PY backend/tests/test_sector_advanced.py 365 assert hasattr(item, "price_change")
+  PY backend/tests/test_sector_advanced.py 454 assert hasattr(sector, "price_change")
+  PY backend/tests/test_sector_advanced.py 458 assert hasattr(stock, "price_change")
+  PY tests/test_consumer_dates.py 506 assert CHG_1W_ON_FULL != CHG_1W_ON_PARTIAL, "판별값이 같으면 관측이 불가능하다"
+  PY tests/test_consumer_dates.py 534 assert chg_1w == pytest.approx(CHG_1W_ON_FULL), ( f"A-6 위반 — stock_meta.chg_1w={chg_1w} 는 정규 대표 바({WEEKLY_FULL_DATE}, " f"{CHG_1W_ON_FULL})가
+  PY tests/test_market_api.py 166 assert "chg_1w" in kospi
+  PY tests/test_screen_service.py 114 assert "chg_1w >= ?" in where
+ts test files referencing: 22
+ts expect(...) statements mentioning them: 1
+  TS frontend/src/components/StockExplorer/__tests__/stockTableColumns.test.ts 22 expect(inv.has('chg_1w')).toBe(true)

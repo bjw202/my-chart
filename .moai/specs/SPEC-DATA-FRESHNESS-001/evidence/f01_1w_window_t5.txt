@@ -1,0 +1,7 @@
+# run: 2026-12-02 20:14:28 KST · read-only (mode=ro) · cmd: /Users/byunjungwon/Dev/my-project-01/my_chart/.venv/bin/python -I f01_1w_window_t5.py
+daily median rows (last 120 dates) 2542.5 | sparse daily dates in last 120: []
+calendar tail ['2026-11-20', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-30', '2026-12-01']
+t=2026-11-30 base(t-5 sessions)=2026-11-23 window sessions=['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-30'] n=2537 missing_base=0 >=10%: 967
+  Monday: 1D>=10% 139 | t-5 >=10% 967 | identical: False | t-5 set minus 1D set: 848
+  (old evidence, t-4 base=2026-11-24) >=10%: 791
+t=2026-12-01 base(t-5 sessions)=2026-11-24 window sessions=['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-30', '2026-12-01'] n=2537 missing_base=0 >=10%: 839

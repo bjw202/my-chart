@@ -1,0 +1,6 @@
+# run: 2026-12-02 19:53:42 KST · read-only · cmd: python -I f12_registry_probe.py (sectormap read with pandas header=8, weekly DB mode=ro)
+columns ['종목\n코드', '종목명', '시장', '산업명(대)', '산업명(중)', '주요제품', '1Y', '6M'] namecol ['종목명'] rows 2539
+sparse names present in sectormap: ['코람코더원리츠']
+weekly distinct names 2566 | not in sectormap 28
+names absent from sectormap whose last row is < 2026-12-01: 28
+of those, last row on a sparse (<=5) date: 18 | last row on a full date: 10

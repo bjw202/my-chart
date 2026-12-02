@@ -1,0 +1,4 @@
+# run: 2026-12-02 19:53:44 KST · read-only · cmd: python -I index_prices_probe.py
+tables: ['stock_meta', 'stock_prices']
+stock_meta max(last_updated): ('2026-12-01T16:05:02.746149',)
+stock_prices max(Date): ('2026-12-01',)

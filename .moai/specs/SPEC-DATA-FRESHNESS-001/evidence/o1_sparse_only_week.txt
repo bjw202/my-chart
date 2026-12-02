@@ -1,0 +1,8 @@
+# run: 2026-12-02 20:39:56 KST · synthetic temp DB only (production DB untouched) · cmd: /Users/byunjungwon/Dev/my-project-01/my_chart/.venv/bin/python -I o1_sparse_only_week.py
+/Users/byunjungwon/Dev/my-project-01/my_chart/.venv/lib/python3.13/site-packages/pykrx/__init__.py:4: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+grid dates: ['2026-11-06', '2026-11-13', '2026-11-20', '2026-11-27']
+grid exclusions (CG-3): [('2026-10-28', 1)]
+CG-1 representative candidates (criterion ① basis): ['2026-10-28', '2026-11-06', '2026-11-13', '2026-11-20', '2026-11-27'] | threshold 10.0
+S row conditions: {'①': False, '②': True, '③': True, '④': True} | detected by ①~④: False
+alternative ① (date not in grid.dates): True
