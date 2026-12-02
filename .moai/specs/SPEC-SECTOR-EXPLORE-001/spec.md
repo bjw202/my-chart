@@ -2,7 +2,7 @@
 id: SPEC-SECTOR-EXPLORE-001
 title: "섹터 단위 탐색 — 차트 그리드에 섹터 경계 띠·섹터 바로가기·섹터만 보기와 같은 섹터 종목 비교 표를 더한다"
 version: "0.2.1"
-status: draft
+status: in-progress
 created: 2026-12-03
 updated: 2026-12-03
 author: jw
