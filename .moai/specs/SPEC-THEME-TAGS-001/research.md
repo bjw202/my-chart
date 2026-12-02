@@ -2,7 +2,7 @@
 
 칸반 카드 t38(S9-I13, 종목→테마 태그)의 근거 자료다. 2026-12-02에 읽기 전용으로만 조사했다. 테마 캐시·운영 DB에는 쓰지 않았고, 개발 서버(launch-dev.sh·uvicorn·vite)는 띄우지 않았다. 네이버 라이브 호출은 오케스트레이터가 한 두 번의 프로브(§1)뿐이며, 이 문서를 쓰는 동안에는 네이버를 다시 부르지 않았다.
 
-코드 인용은 이 워크트리(브랜치 `WT-stock-theme-tags`, HEAD `96fedf0`)에서 직접 읽어 확인했다. 각 행의 마지막 열 명령으로 다시 확인할 수 있다(lessons #10).
+코드 인용은 이 워크트리(브랜치 `WT-stock-theme-tags`, HEAD `96fedf0`)에서 직접 읽어 확인했다. v0.2.0 시점의 HEAD는 `305fa9d`이지만 그 사이 바뀐 파일은 `.moai/` 아래뿐이라(`git diff --name-only 96fedf0 305fa9d | grep -v '^.moai/'` → 출력 없음) 줄 번호가 그대로 맞다. 각 행의 마지막 열 명령으로 다시 확인할 수 있다(lessons #10).
 
 ## 1. 라이브 프로브 (오케스트레이터 실행, 2026-12-02, 출력 그대로)
 
@@ -50,7 +50,7 @@ code=470 list_n=18 page=1 pageSize=50 cursor=N status=200 isSuccess=True items=1
 - 상세 응답은 한 번에 최대 50종목을 준다. `page`는 무시되고(2쪽 요청이 1쪽과 50개 모두 겹침), `pageSize`를 50보다 크게 줘도 50개로 잘린다.
 - 다음 쪽은 `result.cursor`를 되돌려 보낼 때만 온다(겹침 0). cursor로 받은 쪽에는 `sectorInfo`가 없다.
 - 지금의 `fetch_theme_detail`은 `page=1, pageSize=50`만 보내고(§3 C1), 서비스는 `hasNext`·`cursor`를 따르지 않는다(§3 C2·C3). 그래서 **소속 종목이 50개를 넘는 테마는 지금의 v2 스냅샷에서 조용히 50개로 잘린다.** 오늘 기준 265개 중 28개 테마가 해당한다.
-- 이 잘림은 이 SPEC 이전부터 있던 결함이다. 상위 20 테마에 큰 테마가 들어오면 그 테마의 주도주(`leaders`)와 멀티테마 종목(`multi_theme_stocks`)이 50종목만 보고 계산된다. 기존 스냅샷을 고칠지는 사용자 결정이다 → plan.md의 결정 질문 Q6.
+- 이 잘림은 이 SPEC 이전부터 있던 결함이다. 상위 20 테마에 큰 테마가 들어오면 그 테마의 주도주(`leaders`)와 멀티테마 종목(`multi_theme_stocks`)이 50종목만 보고 계산된다. 기존 스냅샷은 고치지 않고 후속 카드로 넘긴다(사용자 결정 Q6, 2026-12-02, plan.md 결정 기록). 새 종목→테마 수집 경로만 cursor를 끝까지 따른다.
 
 ### 1.4 프로브로도 확인되지 않은 것
 
@@ -101,7 +101,7 @@ code=470 list_n=18 page=1 pageSize=50 cursor=N status=200 isSuccess=True items=1
 | C22 | `Output/`은 통째로 git 추적 밖이다(`.gitignore:267`). 경로는 `my_chart/config.py:36`의 `OUTPUT_DIR`. 이 워크트리에는 `Output/`이 없다 | 왼쪽 | `grep -n "^Output/$" .gitignore; ls Output` |
 | C23 | 결측 글리프 정본은 `MISSING_TEXT = '–'` | `frontend/src/components/common/MetricCell.tsx:12` | `grep -n "MISSING_TEXT =" frontend/src/components/common/MetricCell.tsx` |
 | C24 | 개발 방법론은 TDD | `.moai/config/sections/quality.yaml:4` | `sed -n '4p' .moai/config/sections/quality.yaml` |
-| C25 | 백엔드에 정해진 시각에 작업을 돌리는 장치(스케줄러)가 없다. 정해진 시각의 자동 수집(plan.md Q2 (d))을 고르면 실행 장치부터 새로 만들어야 한다 | 프로브 결과 0건 | `git grep -nliE "apscheduler\|BackgroundScheduler\|schedule\.every\|repeat_every" -- backend my_chart pyproject.toml` → 출력 없음, rc=1 (v0.1.1에서 실행) |
+| C25 | 백엔드에 정해진 시각에 작업을 돌리는 장치(스케줄러)가 없다. 정해진 시각의 자동 수집(plan.md Q2의 버린 안 (d))은 실행 장치부터 새로 만들어야 했다 | 프로브 결과 0건 | `git grep -nliE "apscheduler\|BackgroundScheduler\|schedule\.every\|repeat_every" -- backend my_chart pyproject.toml` → 출력 없음, rc=1 (v0.1.1에서 실행) |
 | C26 | 공용 `useQuery`는 조회 예외를 잡아 오류 상태로 바꾸고, `retryDelays`(기본 2/4/8초) 간격으로 다시 시도한다. 종목 표는 이 간격을 명시해 넘긴다 | `frontend/src/contexts/DataLoadContext.tsx:12`, `:232`, `:333-345`; `StockExplorer.tsx:40-45` | `grep -n "RETRY_DELAYS_MS\|retryDelays" frontend/src/contexts/DataLoadContext.tsx` |
 | C27 | 기존 v2 서비스 시험 파일은 autouse 고정구로 `REQUEST_SLEEP_SECONDS`·`RETRY_BACKOFF_SECONDS`를 0으로 바꾼다. 이 고정구를 새 시험에 베끼면 간격 단언이 항상 통과한다 | `tests/test_naver_theme_v2_service.py:112-117` | `sed -n 112,117p tests/test_naver_theme_v2_service.py` |
 | C28 | v2 스냅샷 서비스는 `marketValue`가 빠진 종목이 있으면 `enrich_market_cap(…, DAILY_DB_PATH)`로 운영 일봉 DB를 연다 | `backend/services/naver_theme_v2/service.py:117-125` | `sed -n 117,125p backend/services/naver_theme_v2/service.py` |
@@ -148,14 +148,14 @@ list_synthetic.json         isSuccess=True  result_keys=['cursor','hasNext','sec
 | D1 | 테마 캐시 `ThemeAnalysis.tsx:17-60`, 갱신 `:177`, 버튼 `:217-236`, "약 30초" `:225` | HEAD `96fedf0`에서 `CACHE_VERSION`은 `:19`, 캐시 함수는 `:21-64`, 갱신 핸들러 `:177-182`, 버튼 `:218-237`, "약 30초" 안내는 버튼 `title`의 `:234`(로딩 문구 `~30초`는 `:247`, quick 안내 "약 30초 소요"는 `:291`). `:225`는 스타일 줄이다 | 이 SPEC은 확인한 줄 번호를 쓴다. 결론(브라우저 캐시뿐, 수동 갱신 버튼만)은 같다 |
 | D2 | `ChartGrid` 배지 `:22-24`, `:83-84` | `:22-24`는 import 주석, 상태 선언은 `:84`, 조회는 `:100-118`, 덧붙임은 `:121-129`, `ChartCell` 호출은 `:374-382` | 확인한 줄을 쓴다(C17) |
 | D3 | `analyzer.py:62-81` | 파일이 80줄이라 `build_multi_theme_stocks`는 `:62-80` | 경미 |
-| D4 | 종목 상세 화면을 찾아 확인하라 | `AnalysisModal`이 `ChartCell` 안에 있다(C18). 그러므로 종목 상세에 태그를 보이려면 `ChartCell.tsx`(겹침이 잦은 파일)를 건드리거나 `AnalysisModal`이 스스로 조회해야 한다 | plan.md Q3 사실에 반영 |
+| D4 | 종목 상세 화면을 찾아 확인하라 | `AnalysisModal`이 `ChartCell` 안에 있다(C18). 그러므로 종목 상세에 태그를 보이려면 `ChartCell.tsx`(겹침이 잦은 파일)를 건드리거나 `AnalysisModal`이 스스로 조회해야 한다 | plan.md 결정 기록 Q3(종목 표만)의 근거 |
 | D5 | (언급 없음) | 프런트 클라이언트가 모든 409를 "DB 업데이트 진행 중"으로 바꾼다(C21). 새 갱신 엔드포인트가 "이미 수집 중"을 409로 알리면 화면에 엉뚱한 문구가 뜬다 | plan.md 위험 R7 |
 | D6 | (언급 없음) | 매너 간격을 지키는 전역 시각에 잠금이 없다(C6). 새 수집을 백그라운드 스레드로 돌리면 테마 탭 스냅샷과 겹칠 때 간격이 깨질 수 있다(추론) | REQ-TTG-006, plan.md 위험 R3 |
 | D7 | (언급 없음) | v2 라우트가 `async def` 안에서 동기 호출을 한다(C7). 4.5분짜리 수집을 같은 방식으로 붙이면 그 시간 동안 서버 전체가 응답하지 않을 수 있다(추론) | plan.md 기술 접근, 위험 R4 |
 
 나머지 근거(V1 경로 도달 범위, `stock_meta` 형태, `StockExplorer`·`stage.py` 줄 번호, `Output/`에 DB 두 개뿐인 점)는 그대로 확인됐다.
 
-## 5. 저장 위치 후보에 관한 사실 (결정은 plan.md Q1)
+## 5. 저장 위치 후보에 관한 사실 (결정: 백엔드 별도 파일, plan.md 결정 기록 Q1)
 
 | 후보 | 확인된 사실 | 확인하지 못한 것 |
 |---|---|---|
@@ -163,7 +163,7 @@ list_synthetic.json         isSuccess=True  result_keys=['cursor','hasNext','sec
 | (b) 백엔드가 쓰는 별도 파일(예: `Output/` 아래) | `Output/`은 git 추적 밖(C22). 운영 DB를 건드리지 않는다. 서버를 다시 띄워도 남는다. 모든 브라우저가 같은 값을 본다 | 쓰기 도중 서버가 죽을 때의 동작(원자적 쓰기로 막아야 함, run 단계 시험) |
 | (c) 운영 DB 새 테이블(`stock_data_daily.db`) | 지금 테이블은 둘뿐(C12). 새 경로에서 운영 DB에 쓰게 된다. 위치 기반 INSERT 사고 전례가 있다(lessons #8) | DB 업데이트(`/api/db/update`)가 테이블을 지우거나 파일을 새로 만드는지, 업데이트와 동시에 쓸 때 SQLite 잠금 충돌 |
 
-## 6. 표시 화면 후보에 관한 사실 (결정은 plan.md Q3)
+## 6. 표시 화면 후보에 관한 사실 (결정: 종목 표만, plan.md 결정 기록 Q3)
 
 | 화면 | 그리는 곳 | 받는 응답 | 비고 |
 |---|---|---|---|
@@ -174,10 +174,10 @@ list_synthetic.json         isSuccess=True  result_keys=['cursor','hasNext','sec
 ## 7. 확인하지 못한 것 (Gaps)
 
 - cursor 사슬의 종료와 개수 일치(§1.4). acceptance.md AC-TTG-014가 횟수를 제한한 라이브 프로브로 관측한다.
-- 종목당 테마 수 분포, 연결이 나뉘는 종목 수. 전체 수집 뒤에만 알 수 있다(plan.md Q4의 전제).
+- 종목당 테마 수 분포, 연결이 나뉘는 종목 수. 전체 수집 뒤에만 알 수 있다(plan.md 결정 기록 Q4의 "2개"는 이 분포를 보기 전의 선택이다).
 - 실제 전체 수집 시간. 4.5분은 추정이다(§2).
 - 테마 탭 스냅샷과 새 수집이 같은 순간에 돌 때 실제 요청 간격(C6은 코드를 읽은 추론).
 - `async def` 경로가 서버를 얼마나 막는지(C7은 추론).
 - 저장 후보 (a)의 크기, (c)의 DB 업데이트와의 상호작용(§5).
 - 카드 t37이 건드릴 파일의 정확한 목록. 전달받은 것은 `my_chart/db/weekly.py`, `my_chart/analysis/sector_advanced.py`, "DB 업데이트 뒤 다시 받는 화면", 테마 화면의 "기준 시각" 표시뿐이다(plan.md "t37과 겹칠 수 있는 파일").
-- 열린 결정은 plan.md §1의 결정 질문 Q1~Q6에 있다. 그중 저장 위치는 Q1, 기존 스냅샷의 잘림은 Q6이다.
+- 결정 Q1~Q6은 2026-12-02 사용자가 모두 정했다(plan.md 결정 기록). 저장 위치는 백엔드 별도 파일(Q1), 기존 스냅샷의 잘림은 그대로 두고 후속 카드로(Q6).

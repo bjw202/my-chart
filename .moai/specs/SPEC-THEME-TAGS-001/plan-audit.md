@@ -279,3 +279,92 @@ N3. AC008-RA-WORDING — acceptance.md:L79-L81 — MINOR — 작성자 수정.
 3. 3회차 재감사는 v0.2.0의 결정 반영 델타(조건부 가지 정리, §C 허용 목록 축소, 가지별 되돌림 확정)와 N1~N3만 본다. 그때 MP-7 grep과 plan.md:110-111 두 명령이 0이면 게이트가 풀린다.
 
 이번 회차에서 실행한 것: SPEC 문서 네 개 전문 읽기, `moai spec lint`, MP-7·D7·D8 grep, 게이트 명령 두 줄, 옛 AC 번호 grep, C25 재현 grep, C26·C27·C28·§A-4 인용 줄 대조, §C.4 명령 (3), 일회용 저장소에서의 AC-012 pathspec 재현. 모두 읽기 전용이다.
+
+---
+
+# SPEC 감사 보고서: SPEC-THEME-TAGS-001 — 3회차
+
+Iteration: 3/3 (마지막 회차)
+Verdict: PASS
+Overall Score: 0.91 (2회차 0.89에서 상승, 점수 하락에 따른 STOP 신호 없음. Tier M 통과선 0.80)
+대상: v0.2.0 (spec.md·plan.md·acceptance.md·research.md·progress.md, 작업 트리 미커밋본), 코드 기준 HEAD `305fa9d`
+
+> 작성자 추론 맥락은 M1 맥락 격리 원칙에 따라 무시했다. 교차 모델 감사는 하지 않았다(`.moai/config/`에 `audit_model` 설정 없음).
+> 이번 회차는 3회 상한의 마지막이다. 판정과 관계없이 오케스트레이터가 사용자에게 다음 단계를 묻는다(통과 수용 / 범위 축소 / 연장).
+
+## 요약
+
+사용자 결정 Q1~Q6(2026-12-02, 모두 추천안)이 세 문서에 한 가지로 반영됐다. 조건부 표지와 명확화 표지가 모두 사라졌고 run 진입 점검 두 명령이 0을 출력한다. 고르지 않은 가지의 요구사항 문장·인수 기준 부분·허용 행이 함께 지워졌고, 지운 행은 plan.md §3.2에 따로 남았다. plan.md §3.1과 acceptance.md §C.1이 22행으로 같고 `CHANGELOG.md`를 포함한다. plan.md §6.1·§6.2가 인용한 줄 번호를 HEAD `305fa9d`의 코드와 대조했고 판정에 쓰이는 인용은 모두 맞았다. 2회차의 N1~N3은 모두 고쳐졌다. 남은 것은 경미한 선택 사항 3건뿐이다.
+
+## Must-Pass 결과 (3회차)
+
+- [PASS] MP-1 요구사항 번호: `grep -c "^#### REQ-TTG-" spec.md` → 16, 번호 REQ-TTG-001~016 빈틈·중복 없음(spec.md:92-166).
+- [PASS] MP-2 GEARS 형식(요구사항 층에서 판정): 16개 모두 Ubiquitous / Event-driven(When) / State-driven(While) 꼴. 예: spec.md:93 "When a stock-theme collection runs, the collector shall …", spec.md:148 "While a stock shown … has stored links, the stock table shall …", spec.md:166 "The change shall not modify …". 인수 기준의 Given-When-Then은 검증 층이라 이 기준에서 보지 않았다.
+- [PASS] MP-3 frontmatter: spec.md:1-17에 12개 필수 필드가 모두 있고 형이 맞다(`version: "0.2.0"` 따옴표 문자열, `created`/`updated` ISO 날짜, `priority: P2`, `lifecycle: spec-anchored`, `tags` 쉼표 문자열). 거부 별칭 없음. `moai spec lint` → "No findings".
+- [N/A] MP-4 언어 중립: 이 프로젝트 전용 SPEC(파이썬 백엔드 + TS 프런트), 다언어 도구 SPEC 아님.
+- [PASS] MP-5 D7: 참조 SPEC 상태 — SPEC-THEME-TABLE-FIX-001 completed, SPEC-PRICE-BADGES-001 completed, SPEC-THEME-DISPLAY-UNIFY-001 completed, SPEC-NAVER-THEME-002 Draft, SPEC-NAVER-THEME-003 Implemented. retired/superseded/archived 없음. CONSOLIDATED가 003을 대체한다는 관계는 plan.md:73에 적혀 있다. BLOCKING 없음.
+- [PASS] MP-6 D8: `syscall` 0건.
+- [PASS] MP-7 명확화 게이트: `grep -rn '\[NEEDS CLARIF' plan.md research.md` → rc=1(출력 없음). run 진입 점검 `grep -cE '^#{4} REQ-.*[[]조건부: Q' spec.md` → 0, `grep -cE '^### Q[0-9]+ [[]NEEDS CLARIF' plan.md` → 0. `조건부` 문자열은 spec.md HISTORY(:27, :29)·:82 설명과 plan.md:77·:80의 점검 설명·명령 줄에만 남았고 표지 모양은 없다. acceptance.md·research.md에는 0건.
+
+## 차원별 점수 (3회차)
+
+| 차원 | 2회차 | 3회차 | 근거 |
+|---|---|---|---|
+| 명확성 | 0.85 | 0.90 | 모든 요구사항이 한 가지로만 읽힌다(조건부 가지 제거, spec.md:82). 2회차 N1이 해소(spec.md:105 "종목이 없는 쪽은 … 멈춤 조건이 아니다", acceptance.md:288). 남은 흠: 수집이 `failed`로 끝났을 때 화면 거동이 요구사항·인수 기준에 없다(R1) |
+| 완전성 | 0.90 | 0.90 | 필수 절·Out of Scope 5개 H3(spec.md:198-225) 모두 있음. 결정 기록이 날짜와 버린 안을 함께 남김(plan.md:9-61, spec.md:170-181). 감점: R1 |
+| 시험 가능성 | 0.85 | 0.90 | 가지별 기댓값 미룸이 사라졌다. AC-010 대조가 구체적 줄 하나(plan.md:198 #5)를 지우는 것으로 고정되고, prop이 없으면 태그 자리를 그리지 않는다는 설계(plan.md:214)로 RED가 보장된다. N2(acceptance.md:178-179)·N3(:80) 반영. 남은 것: AC-006 (가) 우연 통과 가능성(본문이 인정, :64) |
+| 추적성 | 0.95 | 0.95 | §D(acceptance.md:261-280) REQ 16개 모두 AC 보유, AC 15개 모두 실재 REQ 또는 가정을 가리킴. 마일스톤 표(plan.md:168-176)가 AC 15개를 빠짐없이 배정. §4 결정 표가 결정 → REQ → AC를 잇는다(spec.md:174-181) |
+
+조화평균: 4 / (1/0.90 × 3 + 1/0.95) = 0.91.
+
+## 의뢰 항목별 확인
+
+| # | 확인 항목 | 결과 | 근거 |
+|---|---|---|---|
+| 1 | MP-7 통과, 표지 0, 진입 점검 0 | 통과 | 위 MP-7 |
+| 2 | 고르지 않은 가지의 REQ·AC 부분·허용 행이 함께 지워짐 | 통과 | REQ에 `changeRate`·`localStorage`·stage 필드 문장 없음(spec.md:98, :143, :148). AC에 가지 문장 없음(acceptance.md:4). 허용 목록에 `themeTagsStorage`·`ChartCell`·`AnalysisModal`·`stockTableColumns`·`db_service`·`stage_service` 없음, 지운 행은 plan.md:117-130. `localStorage`는 spec.md:55(O5 관측)·research.md:90·:162(사실 기록)에만 남았고 요구사항이 아니다 |
+| 3 | 결정이 날짜와 함께 plan.md에 기록 | 통과 | plan.md:11 "여섯 건 모두 2026-12-02 사용자가 정했다", Q별 "결정됨 (2026-12-02, 사용자 결정)"(plan.md:17, :24, :31, :38, :45, :52), 버린 안 각 항목 |
+| 4 | plan.md §3 = acceptance.md §C, CHANGELOG 포함 | 통과 | 두 표의 경로 열을 추출해 `diff` → 같음(22행). 행 21 `CHANGELOG.md`(plan.md:114, acceptance.md:215). ALLOW 정규식 실측: 허용 경로 22개 모두 통과, 금지 경로 10개(service.py, ThemeAnalysis.tsx, MetricCell.tsx, ChartCell.tsx, stockTableColumns.ts, client.ts, db_service.py, themeTagsStorage.ts, 다른 SPEC 폴더, weekly.py) 모두 거부. §C.4 (2) 목록 = AC-015 (가) 목록 + t37 파일 2개. §C.4 (3) 이 워크트리 실행 → 출력 없음(rc=1) |
+| 5 | 컨테이너 렌더 AC가 `StockExplorer`를 그리고 전달 줄 제거 대조가 있음 | 통과 | §A-4(acceptance.md:13) `StockExplorer`를 두 Provider로 감싸고 대역은 API 모듈·`TabContext`·`SelectionContext`만, `useThemeTags`·`ThemeTagsCollectBar`·`StockTable`·`ThemeTags` 대역 금지. AC-010 대조(acceptance.md:95) = `themeTags={themeTags}` 한 줄 삭제. 그 줄만 지워도 `themeTags` 변수는 수집 막대가 계속 쓰므로 타입 검사가 깨지지 않고, 표만 태그를 잃어 RED가 난다(plan.md:197-198, :214) |
+| 6 | plan.md §6.1·§6.2 줄 번호가 HEAD `305fa9d`와 맞음 | 통과(경미한 어긋남 1, R2) | 파일 길이 292줄·396줄 일치. §6.1: `:15` import 끝 ✓, `:53` `selectedStocks` ✓, useQuery `:39-45`(주석 39, 호출 40-45) ✓, 45→53 간격 8줄 ✓, `:242` 도구 막대 `</div>`·`:244` 분포 막대 주석 ✓, `<StockTable` props `:279-287`·`:287` `pbgThresholds` ✓, 기존 prop 9개 ✓, `:19` `RETRY_DELAYS_MS` ✓, `:22-26` `stageMeta` ✓, `:46-48` ✓, `:197-205` ✓, `:207-242` ✓, `:245-254` ✓, `:257-271` ✓, `:277` ✓. §6.2: `:26` priceBadges import 끝 ✓, `:42` `pbgThresholds?` ✓, `:128` `pbgThresholds = null,` ✓, 이름 칸 `:277-280`·`:279` `stock-code` ✓, `<thead>` `:189-241` ✓, `:4` `COLLAPSE_ORDER` import ✓, `<tr title>` `:268` ✓. `global.css:2297-2298` `.stock-name`·`.stock-code` ✓. `tsconfig.test.json:8-15` include ✓. 훅 호출 자리(:53 뒤)가 이른 반환(:175) 앞이라 훅 규칙도 지킨다. research.md:5의 "96fedf0→305fa9d 사이 코드 변경 없음" 주장 재현: `git diff --name-only 96fedf0 305fa9d | grep -v '^.moai/'` → rc=1 |
+| 7 | REQ-NT3-015/016, REQ-TTG-010 무변경 | 통과 | REQ-TTG-010 제목·본문을 HEAD(v0.1.1)와 `diff` → 같음(spec.md:135-136). `ThemeAnalysis.tsx`는 §C.3 금지(acceptance.md:228)와 AC-015 (가)(:177)에 묶여 있다. 다른 SPEC 폴더 수정 금지(spec.md:225, acceptance.md:236) |
+| 8 | N1~N3 수정 | 통과 | 아래 회귀 점검 |
+| 9 | Tier M 상한 | 통과 | REQ 16 / AC 15(`grep -c "^### AC-TTG-" acceptance.md` → 15), 상한 16·16(spec.md:192, plan.md:178). `AC-TTG-016`은 progress.md의 v0.1.0 이력 줄에만 있다 |
+
+## 회귀 점검 — 이전 회차 결함
+
+| 결함 | 상태 | 근거 |
+|---|---|---|
+| D1 MP7-GATE (사용자 결정) | 해결 | 위 MP-7. 진입 점검 두 명령 0 |
+| D2~D22 (1회차 작성자 결함) | 해결 유지 | 2회차에 해결로 판정한 항목들이 가지 정리 뒤에도 남아 있다. 표본: D2 리터럴 검사(acceptance.md:110), D6·D13 가지별 대조는 가지가 하나로 줄어 단일 대조로 수렴(acceptance.md:81, :120), D12 간격 0 방지(:61), D15 밀폐(:68), D18 상태 필터(:250), D19 cursor 경계(spec.md:103, :111) |
+| N1 EMPTY-PAGE-EDGE | 해결 | spec.md:105 근거 문장, acceptance.md:288 §E 첫 항목이 REQ-001·003으로 처리한다고 고쳐짐. AC-002 (6)(acceptance.md:33, :35)에 빈 쪽 시나리오와 대조(:36)가 새로 들어가 기계적으로 묶였다. §D REQ-003 행에도 반영(:265) |
+| N2 CACHE-KEY-OUTSIDE-FILE | 해결 | AC-015 (나) `git diff "$BASE" HEAD -- frontend/src ':(exclude)*/__tests__/*' \| grep -n 'theme-analysis-cache'` 기대 출력 없음(acceptance.md:178-179, :183) |
+| N3 AC008-RA-WORDING | 해결 | acceptance.md:80 "출력의 모든 줄이 `mode=ro` URI를 쓰는 `sqlite3.connect`이다(쓰기 SQL 줄은 0개)" |
+
+새로 생긴 회귀: 없음. 버튼과 진행 표시를 새 파일로 분리하면서 허용 파일이 3개(`useThemeTags.ts`, `ThemeTagsCollectBar.tsx`, `global.css`) 늘었고, 세 곳(plan.md §3.1, acceptance.md §C.1, ALLOW 정규식)에 모두 같이 들어갔다.
+
+## 결함 목록 (3회차 잔여)
+
+R1. FAILED-STATE-UI — spec.md:161 (REQ-TTG-015), acceptance.md:115-120 (AC-TTG-013) — 수집이 `failed`로 끝났을 때 화면이 무엇을 보이는지(실패 사유 표시 여부, 진행 표시 해제, 상태 조회 중단)가 요구사항·인수 기준에 없다. AC-013은 `done`만 다루고, `failed`·`idle`에서 조회를 멈춘다는 말은 위험 R12(plan.md:234)와 §E(acceptance.md:294, `idle`만)에만 있다 — Severity: minor — Class: optional — [AUTHOR] — Required fix: AC-013에 (마) "상태 대역이 `failed`(사유 있음)를 돌려주면 진행 표시가 사라지고 버튼이 다시 활성이며 그 뒤 상태 조회 수가 늘지 않는다"를 더하거나, run이 판단하도록 둔다는 한 줄을 plan.md §9에 적는다.
+
+R2. LINE-CITE-DRIFT — plan.md:202 — "건드리지 않는 것" 목록의 두 범위가 코드와 조금 어긋난다. `visibleRows`는 `StockExplorer.tsx:157`에서 정의되므로 `:163-171`이 아니라 `:157-171`, 이른 반환은 `:175-192`(닫는 중괄호가 192줄)다. 판정은 더하는 줄만 허용하는 재확인 명령(plan.md:203)이 맡으므로 결과에는 영향이 없다 — Severity: minor — Class: optional — [AUTHOR] — Required fix: 두 범위를 `:157-171`, `:175-192`로 고친다.
+
+R3. STOCKTABLE-TEST-COUNT — plan.md:214 — "기존 `StockTable` 단위 시험 6개"는 `StockExplorer/__tests__` 안의 수다. `grep -rlE "<StockTable\b" frontend/src | grep __tests__` → 8개(`utils/__tests__/rsHeat.injected.test.tsx`, `common/__tests__/er2-screens.test.tsx` 포함). prop을 선택으로 두는 결론은 오히려 더 강해진다 — Severity: minor — Class: optional — [AUTHOR] — Required fix: "6개"를 "8개(다른 폴더 2개 포함)"로 고친다.
+
+차단(blocking) 결함: 없음.
+
+## 권고 (3회차)
+
+통과. 근거: MP-1(16개 연속, spec.md:92-166), MP-2(16개 모두 GEARS, 예 spec.md:93·:148·:166), MP-3(12필드·lint 0), MP-5(retired/superseded 참조 없음), MP-6(`syscall` 0), MP-7(표지 0, 진입 점검 0·0)이 모두 실측으로 통과했고 종합 0.91이 Tier M 통과선 0.80을 넘는다. 잔여 R1~R3은 모두 선택 사항이라 판정을 바꾸지 않는다. R1은 run 착수 전에 한 줄로 메우는 편이 싸다(`[대조]`를 하나 더 쓰는 비용이 작고, 사용자가 실패를 화면에서 알아챌 수 있는지가 걸려 있다).
+
+이번이 3회 상한의 마지막 회차이므로, 오케스트레이터는 판정과 함께 사용자에게 다음 단계를 묻는다. Implementation Kickoff Approval(plan→run 사람 승인)은 이 통과로 생략되지 않는다.
+
+## 이번 회차에 실행한 명령 (모두 읽기 전용)
+
+- `git log --oneline -5`, `git status --short`, `wc -l` (SPEC 파일·대상 코드 파일)
+- `grep -rn '\[NEEDS CLARIF' plan.md research.md`, `grep -rn 조건부 …`, 진입 점검 두 명령, `moai spec lint spec.md`, `grep -n syscall …`
+- `awk`로 `StockExplorer.tsx`·`StockTable.tsx`의 인용 줄 출력, `sed -n` `global.css:2295-2300`·`tsconfig.test.json:1-20`
+- `diff <(git show HEAD:spec.md | grep -A1 "^#### REQ-TTG-010") <(grep -A1 … spec.md)`
+- D7 루프(참조 SPEC의 `status:` 읽기), REQ·AC 번호 추출과 개수
+- ALLOW 정규식에 허용 경로 22개·금지 경로 10개를 넣어 판정, §C.4 (3) 실행, plan §3.1과 acceptance §C.1 경로 열 `diff`
+- `git diff --name-only 96fedf0 305fa9d | grep -v '^.moai/'`, `grep -rlE "<StockTable\b" frontend/src`
