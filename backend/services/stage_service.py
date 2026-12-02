@@ -50,6 +50,58 @@ def _round_or_none(value: float | None) -> float | None:
     return round(float(value), 2) if value is not None else None
 
 
+def _fill_stock_tv(
+    stock, snapshot, tvm,
+) -> None:
+    """종목 1건에 거래대금 지표를 채운다(SPEC-VALUE-LEADERS-001 M5).
+
+    U(m) 구성원이면 per_stock 지도의 비중·순위·대장 표지를, 아니면
+    ``not_in_group_universe`` 결측을 쓴다(AC-VLD-004d·E15). 기준일 일봉 행이
+    없는 종목의 종목 단위 지표는 ``insufficient_history`` 결측이다.
+    """
+    sm = snapshot.stock_metrics.get(stock.name)
+    if sm is not None:
+        stock.avg_tv_5d = tvm.tv_metric_model(sm.avg5)
+        stock.avg_tv_60d = tvm.tv_metric_model(sm.avg60)
+        stock.ud_tv_ratio = tvm.tv_metric_model(sm.ud_ratio)
+    else:
+        missing = tvm.TvMetric(reason=tvm.REASON_INSUFFICIENT_HISTORY)
+        stock.avg_tv_5d = tvm.tv_metric_model(missing)
+        stock.avg_tv_60d = tvm.tv_metric_model(missing)
+        stock.ud_tv_ratio = tvm.tv_metric_model(missing)
+    entry = snapshot.per_stock.get(stock.name)
+    if entry is None:
+        stock.tv_share_in_group = tvm.tv_metric_model(
+            tvm.TvMetric(reason=tvm.REASON_NOT_IN_GROUP_UNIVERSE))
+        stock.tv_rank_in_group = None
+        stock.is_tv_leader = None
+    else:
+        share, rank, leader = entry
+        stock.tv_share_in_group = tvm.tv_metric_model(share)
+        stock.tv_rank_in_group = rank
+        stock.is_tv_leader = leader
+
+
+def _apply_tv_fields(response, *, weekly_db_path: str, daily_db_path: str | None,
+                     date: str, market: str) -> None:
+    """종목 표 전체에 거래대금 지표를 배선한다. 섹터 표와 같은 U(m) 스냅숏을
+    쓰므로 대장 표지가 섹터 표와 일치한다(design.md §2 방안 1, AC-VLD-004d).
+    계산 예외는 잡아 기존 필드를 지킨다."""
+    if not daily_db_path:
+        return
+    try:
+        from my_chart.analysis import trading_value_metrics as tvm
+
+        snapshot = tvm.compute_tv_snapshot(
+            weekly_db_path, daily_db_path, date, market=market or "all")
+        for stock in [*response.stage2_candidates, *response.all_stocks]:
+            _fill_stock_tv(stock, snapshot, tvm)
+        response.tv_thresholds, response.tv_windows = tvm.tv_response_meta(snapshot)
+    except Exception as exc:
+        logger.warning(
+            "종목 표 거래대금 지표 계산을 건너뛴다 — %s: %s", type(exc).__name__, exc)
+
+
 def _load_extended_weekly_fields(
     weekly_db_path: str, date: str, daily_db_path: str | None = None,
 ) -> dict[str, dict]:
@@ -317,7 +369,7 @@ def get_stage_overview(
             near_52w_high=ext.get("near_52w_high"),
         ))
 
-    return StageOverviewResponse(
+    response = StageOverviewResponse(
         distribution=distribution,
         by_sector=by_sector,
         stage2_candidates=candidates,
@@ -325,3 +377,7 @@ def get_stage_overview(
         market_filter=market_key or "all",
         as_of_date=date,
     )
+    _apply_tv_fields(
+        response, weekly_db_path=weekly_db_path, daily_db_path=daily_db_path,
+        date=date, market=market_key)
+    return response

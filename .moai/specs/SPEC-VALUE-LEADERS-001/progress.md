@@ -170,6 +170,16 @@ FAILED tests/test_sector_transition_tv_baseline.py::test_exception_is_logged_and
 - GREEN: `… PY -m pytest tests/test_trading_value_metrics.py -q -rA` → `29 passed` (`m4-green.txt`). 결합 회귀 `… tests/test_trading_value_metrics.py tests/test_sector_transition_tv_baseline.py tests/test_sector_transitions_rank_alignment.py -q` → 종료 코드 0, `47 passed`.
 - AC-VLD-003 첫 grep: `grep -nE "[Cc]lose\s*\*\s*[Vv]olume|close\s*\*\s*volume" my_chart/analysis/trading_value_metrics.py` → 출력 0줄(종료 코드 1).
 - AC-VLD-008 비고: 합성 그룹의 "49.99%"는 개수 기반 비율로 소규모 그룹에서 정확히 만들 수 없어(AC-VLD-006이 개수 기반임을 확정) 40%(2/5)로 미만 경계를 대표한다. 배수는 정확히 2.0으로 만들었다(테스트 독스트링에 검산식 기록).
+- **AC-SGR-005 가드 확장(리더 승인 2026-12-02, ask 답변 msg_e7b971ef725f)**: 첫 커밋이 pre-commit 게이트에서 `tests/test_consumer_dates.py::test_ac005_residual_set_equality_with_allowlist` 실패로 막혔다. 원인은 새 모듈의 일봉 달력 조회가 SPEC-SECTOR-GRID-001의 날짜 관용구 잔류 집합 동등 검사에 새 소비자로 잡힌 것. 리더가 (A)안(허용 목록 등재)을 승인했다 — 근거: 이 가드가 금지하는 것은 주봉 격자 소비자의 자체 기준일 관용구이고 일봉 소비자는 사유와 함께 등재하는 것이 설계된 확장 경로(meta_service·universe 선례)다. 조건 4건을 모두 지켰다: (1) `EXECUTABLE_ALLOWLIST`에 `("my_chart/analysis/trading_value_metrics.py", "DISTINCT Date")`를 사유 주석과 함께 추가하고 상한 단언 4→5(함수명 `…_cap_is_five`로 개명, docstring 이력 한 줄); (2) 로더가 일봉 DB 하나만 여는 것을 독스트링과 테스트(`upper=None` 분기 포함)로 명시; (3) 관용구를 파일 안 한 지점(upper_bound 유무 분기를 `? IS NULL OR` 단일 쿼리로 통합)에만 두고 주석·산문에는 쓰지 않음 — `grep -c` 1; (4) acceptance.md §5 허용 목록에 `tests/test_consumer_dates.py` 추가는 별도 docs 커밋으로. SPEC-SECTOR-GRID-001 문서는 고치지 않았고 grep 상수(`_AC005_GREP`)도 바뀌지 않아 바이트 동등 검사가 유지된다.
+
+### M5 — API 배선 (AC-VLD-004d·011·012·013·016, 2026-12-02 GLM 작업자 세션)
+
+- RED: `… PY -m pytest backend/tests/test_value_leaders_api.py -q -rs` → 종료 코드 1, `7 failed, 2 skipped`(필드 부재 KeyError; 기준선 비교 2건은 `VLD_BASELINE_DIR` 미설정 건너뛰기가 의도대로 작동) (`m5-red.txt`).
+- 배선: `envelope.py`에 `MetricValueStrModel`(문자열 값 모델)과 `SectorAggregateModel` 그룹 필드 8개·`tv_metric_model`/`tv_str_metric_model` 변환 추가; `sector.py`(SectorRankItem 그룹 필드 8개 + 응답 메타 2개), `stage.py`(StageStock 종목 필드 6개 + 메타), `screen.py`(`avg_tv_5d_min`, `ge=0`) 확장. 응답 메타 `tv_thresholds`·`tv_windows`는 EnvelopeMixin 대신 응답 모델에 직접 둠(봉투 키 집합 검사 불변). `trading_value_metrics.py`에 `compute_tv_snapshot`(U(m) `compute_group_universe` → 일봉 창 → 종목·그룹 지표 → flat 지도, 한 번 계산)과 `tv_response_meta` 추가. `sector_ranking_service`는 응답 생성 뒤 두 표면(sectors[]·data[])에 같은 값을 채우고, `stage_service`는 같은 스냅숏의 flat 지도로 종목 필드를 채운다(U(m) 밖은 `not_in_group_universe`). `screen_service`는 하한이 있을 때만 일봉 avg5로 행을 거르고 없으면 기존 경로를 타지 않는다. 두 서비스 모두 계산 예외를 잡아 기존 필드를 지키고 WARNING을 남긴다.
+- GREEN: `… backend/tests/test_value_leaders_api.py tests/test_trading_value_metrics.py tests/test_sector_transition_tv_baseline.py tests/test_sector_transitions_rank_alignment.py tests/test_consumer_dates.py -q -rs` → 종료 코드 0, `80 passed, 2 skipped`(건너뛰기 = 기준선 게이트) (`m5-green-final.txt`). 관련 기존 회귀 10파일(스크린·라우터·집계·응답 계약) `172 passed`.
+- 구현 중 바로잡은 테스트 오독 2건: (1) AC-VLD-012 표의 "D61~D65 일별 VolumeWon (= avg5)"는 종목별 일일 값이 그 수치로 일정하다는 뜻(처음에 pa1의 5일 스케줄로 오독해 픽스처가 틀렸다); (2) `tv_share_in_group`은 종목 표(StageStock) 전용 필드인데 섹터 행에서 읽어 KeyError가 났다.
+- 응답 값은 **무반올림 원시 값**으로 채운다 — AC-VLD-012a의 "P 구성원 비중 합 100%(허용 오차 1e-9)"가 4자리 반올림(99.9998)으로 깨지는 것을 실측으로 확인했기 때문이다. AC 표의 4자리 비교는 허용 오차 1e-4로 통과한다.
+- R1(응답 지연) 참고: 일봉 조회는 날짜 범위 1회 + 달력 1회로 묶였고 스냅숏은 요청당 1회 계산한다. 변경 전후 응답 시간 비교는 측정하지 않았다(§E.3 미검증에 기록).
 
 ## §E.3 Run-phase Audit-Ready Signal
 

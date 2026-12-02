@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from typing import Any
 
-from backend.schemas.envelope import EnvelopeMixin
+from pydantic import BaseModel, Field
+
+from backend.schemas.envelope import (
+    EnvelopeMixin,
+    MetricValueModel,
+    MetricValueStrModel,
+)
 
 
 class SectorReturns(BaseModel):
@@ -40,12 +46,27 @@ class SectorRankItem(BaseModel):
     rank: int
     rank_change: int
 
+    # SPEC-VALUE-LEADERS-001 — 그룹 거래대금 지표(design.md §3). 봉투 data[] 의
+    # SectorAggregateModel 과 같은 값이며 서비스가 응답 생성 뒤 채운다.
+    tv_leader_name: MetricValueStrModel = Field(default_factory=MetricValueStrModel)
+    tv_top1_share: MetricValueModel = Field(default_factory=MetricValueModel)
+    tv_concentrated: bool | None = None
+    tv_single_member: bool | None = None
+    tv_breadth_5d: MetricValueModel = Field(default_factory=MetricValueModel)
+    tv_multiple_5d_60d: MetricValueModel = Field(default_factory=MetricValueModel)
+    group_action: bool | None = None
+    tv_share_change_1w: MetricValueModel = Field(default_factory=MetricValueModel)
+
 
 class SectorRankingResponse(EnvelopeMixin):
     """Response for GET /api/sectors/ranking."""
 
     date: str
     sectors: list[SectorRankItem]
+    # SPEC-VALUE-LEADERS-001 — 응답 메타(REQ-VLD-016). EnvelopeMixin 이 아니라
+    # 응답 모델에 직접 둔다(기존 봉투 키 집합 검사 불변).
+    tv_thresholds: dict[str, float] | None = None
+    tv_windows: dict[str, Any] | None = None
 
 
 class SubSectorItem(BaseModel):

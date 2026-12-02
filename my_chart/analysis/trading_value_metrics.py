@@ -411,3 +411,82 @@ def compute_group_metrics(
 
         out[sector] = g
     return out
+
+
+# ---------------------------------------------------------------------------
+# 서비스 배선용 스냅숏 — U(m) 산출부터 flat 종목 지도까지 한 번에
+# ---------------------------------------------------------------------------
+
+@dataclass
+class TvSnapshot:
+    """한 요청의 거래대금 지표 묶음 — 섹터 표·종목 표가 같은 결과를 쓴다."""
+
+    window: TvDailyWindow
+    stock_metrics: dict[str, StockTvMetrics]
+    group_metrics: dict[str, GroupTvMetrics]
+    #: 종목 → (비중, 순위, 대장 표지) flat 지도 — U(m) 구성원만 있다.
+    per_stock: dict[str, tuple[TvMetric, int | None, bool]] = field(default_factory=dict)
+
+
+def compute_tv_snapshot(
+    weekly_db_path: str,
+    daily_db_path: str,
+    upper_bound_date: str | None,
+    market: str = "all",
+    thresholds: TvThresholds = DEFAULT_THRESHOLDS,
+) -> TvSnapshot:
+    """U(m) 구성원(``sector_metrics.compute_group_universe``)과 일봉 창을 읽어
+    종목·그룹 지표를 함께 계산한다(design.md §2 방안 1).
+
+    서비스 계층은 이 함수 한 번을 부르고 결과를 두 응답 표면에 나른다. 예외는
+    호출자가 잡아 기존 필드를 지킨다(계정 창조 비용 없음 — 결측 기본값).
+    """
+    from my_chart.analysis.sector_metrics import compute_group_universe
+
+    members_by_sector = compute_group_universe(
+        weekly_db_path, upper_bound_date, daily_db_path=daily_db_path,
+        market=market)
+    window = load_daily_window(daily_db_path, upper_bound_date)
+    stock_metrics = compute_stock_metrics(window)
+    sector_of: dict[str, str] = {}
+    members: list[str] = []
+    for sector, names in members_by_sector.items():
+        for n in names:
+            sector_of[n] = sector
+            members.append(n)
+    group_metrics = compute_group_metrics(
+        window, stock_metrics, sector_of, members, thresholds)
+    per_stock: dict[str, tuple[TvMetric, int | None, bool]] = {}
+    for g in group_metrics.values():
+        for m in g.members:
+            per_stock[m] = (
+                g.shares.get(m, TvMetric(reason=REASON_NOT_IN_GROUP_UNIVERSE)),
+                g.ranks.get(m), g.is_leader.get(m, False))
+    return TvSnapshot(
+        window=window, stock_metrics=stock_metrics,
+        group_metrics=group_metrics, per_stock=per_stock)
+
+
+def tv_metric_model(m: TvMetric):
+    """``TvMetric`` → 응답 모델(lazy import — 순환 임포트 회피). 원시 값(무반올림)을
+    유지한다 — AC-VLD-012a 의 비중 합 100%(1e-9)이 반올림으로 깨지지 않게 한다."""
+    from backend.schemas.envelope import tv_metric_model as _model
+
+    return _model(m)
+
+
+def tv_response_meta(snapshot: TvSnapshot) -> tuple[dict[str, float], dict[str, object]]:
+    """응답 메타 ``tv_thresholds``·``tv_windows``(REQ-VLD-016 (2)) — 실제 t·t5 포함."""
+    thresholds = DEFAULT_THRESHOLDS
+    tv_thresholds = {
+        "r5_pct": thresholds.r5_pct,
+        "breadth_pct": thresholds.breadth_pct,
+        "multiple_x": thresholds.multiple_x,
+        "concentration_pct": thresholds.concentration_pct,
+        "leader_floor": thresholds.leader_floor,
+    }
+    tv_windows = {
+        "avg5_days": 5, "avg60_days": 60, "ud_ratio_days": 50,
+        "t": snapshot.window.t, "t5": snapshot.window.t5,
+    }
+    return tv_thresholds, tv_windows

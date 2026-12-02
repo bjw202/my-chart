@@ -27,6 +27,7 @@ from my_chart.analysis.aggregate_types import (
     SectorAggregate,
     ValidCounts,
 )
+from my_chart.analysis.trading_value_metrics import StrTvMetric, TvMetric
 from my_chart.analysis.weekly_grid import GRID_VERSION
 
 
@@ -34,6 +35,14 @@ class MetricValueModel(BaseModel):
     """결측 3상태 표현(§9.1 · AC-SAG-038) — ``{value, reason}`` 객체 형태."""
 
     value: float | None = None
+    reason: str | None = None
+
+
+class MetricValueStrModel(BaseModel):
+    """문자열 값 결측 3상태 — ``tv_leader_name``(종목 이름)처럼 값이 문자열인
+    지표용. SPEC-VALUE-LEADERS-001(design.md §3 보정)."""
+
+    value: str | None = None
     reason: str | None = None
 
 
@@ -104,6 +113,17 @@ class SectorAggregateModel(BaseModel):
     rank: int | None = None
     rank_change: int | None = None
 
+    # SPEC-VALUE-LEADERS-001 — 그룹 거래대금 지표(design.md §3). sectors[] 의
+    # SectorRankItem 과 같은 값이며 서비스가 응답 모델 생성 뒤 채운다.
+    tv_leader_name: MetricValueStrModel = Field(default_factory=MetricValueStrModel)
+    tv_top1_share: MetricValueModel = Field(default_factory=MetricValueModel)
+    tv_concentrated: bool | None = None
+    tv_single_member: bool | None = None
+    tv_breadth_5d: MetricValueModel = Field(default_factory=MetricValueModel)
+    tv_multiple_5d_60d: MetricValueModel = Field(default_factory=MetricValueModel)
+    group_action: bool | None = None
+    tv_share_change_1w: MetricValueModel = Field(default_factory=MetricValueModel)
+
 
 class BenchmarkInfoModel(BaseModel):
     """벤치마크 정보(규칙 BM-1 ~ BM-6). 값 로직은 M3 소관."""
@@ -160,6 +180,15 @@ class EnvelopeMixin(BaseModel):
 
 def metric_model(m: MetricValue) -> MetricValueModel:
     return MetricValueModel(value=m.value, reason=m.reason)
+
+
+def tv_metric_model(m: TvMetric) -> MetricValueModel:
+    """거래대금 지표 ``{value, reason}`` → 응답 모델(SPEC-VALUE-LEADERS-001)."""
+    return MetricValueModel(value=m.value, reason=m.reason)
+
+
+def tv_str_metric_model(m: StrTvMetric) -> MetricValueStrModel:
+    return MetricValueStrModel(value=m.value, reason=m.reason)
 
 
 def _rounded_metric_model(m: MetricValue, ndigits: int) -> MetricValueModel:

@@ -15,6 +15,10 @@ from backend.schemas.screen import (
 )
 from backend.services.meta_service import _MINERVINI_META_COLS
 from my_chart.analysis import stage_classifier
+from my_chart.analysis.trading_value_metrics import (
+    compute_stock_metrics,
+    load_daily_window,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -197,6 +201,20 @@ def screen_stocks(req: ScreenRequest, daily_db_path: str) -> ScreenResponse:
             raise
     finally:
         conn.close()
+
+    # SPEC-VALUE-LEADERS-001 (REQ-VLD-013) — 5일 평균 거래대금 하한. 하한이 있을
+    # 때만 적용하고, 없으면 이 블록을 한 줄도 타지 않아 기존 결과가 그대로다
+    # (AC-VLD-011a 기준선 동치). avg5 는 일봉 stock_prices.VolumeWon(억원)의
+    # W(t,5) 평균이며 결측(이력 부족) 종목은 제외한다.
+    if req.avg_tv_5d_min is not None:
+        floor = req.avg_tv_5d_min
+        stock_tv = compute_stock_metrics(load_daily_window(daily_db_path))
+        rows = [
+            r for r in rows
+            if (m := stock_tv.get(r[1])) is not None
+            and m.avg5.value is not None
+            and m.avg5.value >= floor
+        ]
 
     # Group by "sector_major > sector_minor"
     sector_map: dict[str, list[StockItem]] = defaultdict(list)
