@@ -84,7 +84,7 @@ sector rs_1m_dir distribution (latest 2026-12-01 vs prev 2026-11-27): {'up': 12,
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-- sync_commit_sha: pending-backfill
+- sync_commit_sha: acb435c (후속 백필 커밋에서 기록 — t40 선례 ec57010)
 - sync-phase: CHANGELOG.md [Unreleased] 항목 추가, spec status draft → completed(3-phase close), push·PR 없음(공통 규칙 4)
 - PR: 없음(워크트리 브랜치 WT-weak-base-lists, 리더가 병합)
 
