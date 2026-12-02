@@ -16,7 +16,16 @@ unverified: 실행 검증 없음(코드 변경 없음). research.md §9 참조
 
 ## §E.2 Run-phase Evidence
 
-_<pending run-phase>_
+BASE = 3964dee05c8e08a4bec66b6b39c8e12291cb0925 (t38이 들어간 main 5def26f를 처음 받은 직후, 이 카드 변경 0. 기록은 한 번뿐이며 재기록하지 않는다)
+run 모드: 리더 지시(공통 규칙 7)에 따라 이 세션(Orca 작업자, GLM)에서 직접 구현 — manager-develop 하위 스폰 없음. 커밋 메시지에 카드 id t37을 넣는다. 이 카드 변경 판정은 모두 `git diff main...HEAD` 기준.
+
+### M0 — 기준선 캡처
+
+- 사전 점검: `git diff --stat main -- backend my_chart frontend/src scripts tests` 출력 비어 있음, `git diff --name-only main...HEAD -- backend my_chart frontend/src scripts tests` 출력 비어 있음(BASE와 main 동일, 이 카드 변경 0). `tests/fixtures/frozen/` 아래 `aggregation-2026-08-11`·`weekly-2026-08-12` 확인.
+- 회귀 기준선(코드 변경 전, 리더 측정과 대조):
+  - `HOME=$(mktemp -d) AI_REPORT_GOOSE_HARNESS_DIR=$(mktemp -d) /Users/byunjungwon/Dev/my-project-01/my_chart/.venv/bin/python -m pytest backend/tests -q` → **4 failed, 736 passed, 7 skipped, 52 errors** (리더 기준선과 동일). FAILED/ERROR 원문: `.moai/state/verify/t37-79dff8f0/baseline_backend_failed_errors.txt` (4 FAILED + 52 ERROR = 56줄).
+  - 같은 격리로 `tests` → **1259 passed, 1 skipped, 95 deselected, 1 xpassed**, 실패 0 (리더 기준선과 동일). 원문: `.moai/state/verify/t37-79dff8f0/baseline_tests.txt`.
+- 캡처 실행: `git diff --quiet 3964dee -- backend my_chart frontend/src && echo UNMODIFIED` → `UNMODIFIED`. `.../.venv/bin/python scripts/spec_checks/capture_data_freshness_baseline.py --out .moai/state/verify/t37-79dff8f0/data-freshness-baseline` → base_sha **3964dee**·응답 13개 전부 200·운영 경로 열람 0(isolation 통과). MANIFEST와 원문은 같은 디렉터리. M0 커밋 HEAD SHA: <M0-SHA-PLACEHOLDER>
 
 ## §E.3 Run-phase Audit-Ready Signal
 
