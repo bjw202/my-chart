@@ -161,6 +161,16 @@ FAILED tests/test_sector_transition_tv_baseline.py::test_exception_is_logged_and
 - 수정 금지: `my_chart/db/daily.py`, `tests/test_daily.py`, `tests/conftest.py`, `backend/services/market_service.py`, `backend/schemas/market.py`, `.claude/settings.json`, 잠금 파일, `aggregate_types.py`(허용 목록 밖), 동결 픽스처. 운영 DB(`Output/*.db`)는 쓰지 않는다(읽기는 `mode=ro&immutable=1`만). `VolumeWon`은 억원 단위로 저장돼 있다.
 - 커밋은 명시 경로 `git add`만, 한국어 메시지에 t34와 SPEC ID, 마지막 줄 `🗿 MoAI <email@mo.ai.kr>`. 커밋 메시지 본문에 `--no-verify` 문자열을 쓰면 pre-commit 가드가 오탐한다.
 
+### M4 — 계산 엔진 `my_chart/analysis/trading_value_metrics.py` (AC-VLD-001~010, 2026-12-02 GLM 작업자 세션)
+
+- 이어받기: 인계 메모 §E.2대로 M0·M3 뒤부터 시작. 리더 정정 메일로 venv 경로를 `/Users/byunjungwon/Dev/my-project-01/my_chart/.venv`(Python 3.13.11)로 확인했다(카드 지시의 `/Users/byunjungwon/Dev/my_chart/.venv`는 부재 — `ls`로 확인). 감사 선택 결함 O1~O4는 v0.3.1(afdb611, 캡처 스크립트 커밋 9f9bfd8보다 앞)에 이미 반영돼 있음을 검증했다(spec.md HISTORY, 캡처 스크립트의 양쪽 `SECTORMAP_PATH` 고정 67-68행, research.md 820행 표기).
+- SPEC 보정 docs 커밋 `7a5d560`: 그룹 필드 두 표면(sectors[]+data[]) 위치 정정, `tv_leader_name` 문자열 모델, 이유 코드 7개의 소재(새 모듈) — design.md §3·§5, acceptance.md AC-VLD-004d, spec.md v0.3.2.
+- RED (모듈 부재): `HOME=$(mktemp -d) AI_REPORT_GOOSE_HARNESS_DIR=$(mktemp -d) PY -m pytest tests/test_trading_value_metrics.py -q -p no:cacheprovider` → 종료 코드 2, `ModuleNotFoundError: No module named 'my_chart.analysis.trading_value_metrics'` (`m4-red.txt`).
+- 구현: 순수 층(`TvDailyWindow`·`compute_stock_metrics`·`compute_group_metrics`, 이유 코드 상수 7개, `TvMetric`/`StrTvMetric` 별도 표현) + DB 층(`load_daily_window`, 달력 LIMIT + 날짜 범위 조회 1회). 경계 비교는 허용 오차 1e-9("이상").
+- GREEN: `… PY -m pytest tests/test_trading_value_metrics.py -q -rA` → `29 passed` (`m4-green.txt`). 결합 회귀 `… tests/test_trading_value_metrics.py tests/test_sector_transition_tv_baseline.py tests/test_sector_transitions_rank_alignment.py -q` → 종료 코드 0, `47 passed`.
+- AC-VLD-003 첫 grep: `grep -nE "[Cc]lose\s*\*\s*[Vv]olume|close\s*\*\s*volume" my_chart/analysis/trading_value_metrics.py` → 출력 0줄(종료 코드 1).
+- AC-VLD-008 비고: 합성 그룹의 "49.99%"는 개수 기반 비율로 소규모 그룹에서 정확히 만들 수 없어(AC-VLD-006이 개수 기반임을 확정) 40%(2/5)로 미만 경계를 대표한다. 배수는 정확히 2.0으로 만들었다(테스트 독스트링에 검산식 기록).
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 _<pending run-phase>_

@@ -413,7 +413,7 @@
 git status --short -- . ':!.moai/specs/SPEC-VALUE-LEADERS-001' ':!.moai/logs' ':!.moai/harness' ':!.moai/lessons-inbox.jsonl' ':!.moai/state' ':!.moai/reports'
 ```
 
-허용 목록 (28개):
+허용 목록 (29개):
 
 - `CHANGELOG.md` (sync 단계에서 manager-docs가 작성)
 - `my_chart/analysis/trading_value_metrics.py` (신규)
@@ -437,6 +437,7 @@ git status --short -- . ':!.moai/specs/SPEC-VALUE-LEADERS-001' ':!.moai/logs' ':
 - `frontend/src/components/FilterBar/LiquidityFilter.tsx` (신규)
 - `tests/test_trading_value_metrics.py` (신규)
 - `tests/test_sector_transition_tv_baseline.py` (신규)
+- `tests/test_consumer_dates.py` (수정 — run 단계 보정 0.3.2: 새 모듈 `trading_value_metrics.py`의 일봉 달력 조회가 AC-SGR-005.2 날짜 관용구 잔류 집합 검사의 새 소비자가 되어, `EXECUTABLE_ALLOWLIST` 등재와 상한 4→5 확장이 필요했다. 리더 승인 2026-12-02(ask 답변), 일봉 소비자는 meta_service·universe 선례대로 사유와 함께 등재. grep 상수(`_AC005_GREP`)와 SPEC-SECTOR-GRID-001 문서는 바꾸지 않음)
 - `backend/tests/test_value_leaders_api.py` (신규)
 - `scripts/spec_checks/capture_value_leaders_baseline.py` (신규, AC-VLD-013 기준선 캡처 전용)
 - `frontend/src/presets/__tests__/filter-presets.test.ts`
