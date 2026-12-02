@@ -241,7 +241,7 @@ milestones_remaining: []
 ```yaml
 sync_status: complete           # 3-phase close — 2026-12-02, 단일 sync 커밋(이 커밋이 completed 전환을 싣는다)
 sync_complete_at: 2026-12-02
-sync_commit_sha: pending-backfill   # 커밋은 자기 SHA를 모르므로 플레이스홀더 — 다음 문서 커밋에서 실제 SHA로 되돌려 채움
+sync_commit_sha: 99e42b4            # 2026-12-02 역방향 채움(뒷커밋) — sync 커밋은 자기 SHA를 모른다
 pr: none                        # 리더 지시: 커밋까지만, push·PR·main 병합 없음
 ```
 
