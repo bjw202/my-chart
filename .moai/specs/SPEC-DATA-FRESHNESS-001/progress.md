@@ -11,7 +11,7 @@ revision: 0.1.1 — plan-audit 1회차(FAIL 0.68) 결함 D-1~D-14 반영. 새 �
 revision: 0.1.2 — plan-audit 2회차(FAIL 0.84, 결정 관문 MP-7 외 SHOULD-FIX N-1~N-4, 경미 N-5~N-7·O-1) 반영. D1~D6은 미결 표시 유지. 새 증거 evidence/{n3_stored_chg1w.py,.txt (운영 DB mode=ro), o1_sparse_only_week.py,.txt (임시 합성 DB)}. D3b 작업자 권장 (ii)→(i)
 revision: 0.1.3 — plan-audit 3회차(FAIL 0.86, 결정 관문 MP-7 외 N3-1 major, N3-2·N3-3 minor, O3-1·O3-2 optional) 반영. D1~D6은 미결 표시 유지. 새 증거 evidence/{n3_1_option_i_fixture.py,.txt (임시 픽스처 DB, 운영 DB 무접촉)}. D3b=(i) 비용 두 파일로 정정, 권장 (i) 유지. 허용 목록·plan §E에 backend/tests/test_minervini_template.py 추가
 revision: 0.2.0 — 사용자 결정 D1~D6 확정 반영. 고르지 않은 선택지 가지 삭제, REQ-016·AC-DFR-006을 차트 셀 규칙(D5-셀=(a))으로 바꿈, 허용 목록 52항목+새 테스트 8개로 확정(지운 파일 4개), §F2를 t38 plan §3·§6 기준으로 다시 씀, 기준 diff를 BASE로 바꿈. 새 증거 없음
-revision: 0.2.1 — plan-audit 4회차(범위 축소, FAIL 0.88, N4-1 major·N4-2 minor blocking, O4-1~O4-4 optional) 반영. REQ-016·AC-DFR-006을 신호 때문에 생긴 조회만 세도록 고침(재탑재 조회는 기존 동작), BASE는 기준선 전용·한 번 기록, 이 카드 변경 판정은 main...HEAD, §F2에 CHANGELOG.md 행, REQ-008·AC-DFR-009 (j) 경과 시간 경계·음수, REQ-011·AC-DFR-011 지수 결측 표기 "—"+이유 툴팁. 새 증거 없음(코드 읽기 프로브만)
+revision: 0.2.1(sync 반영 전 최종 plan 개정) — plan-audit 4회차(범위 축소, FAIL 0.88, N4-1 major·N4-2 minor blocking, O4-1~O4-4 optional) 반영. REQ-016·AC-DFR-006을 신호 때문에 생긴 조회만 세도록 고침(재탑재 조회는 기존 동작), BASE는 기준선 전용·한 번 기록, 이 카드 변경 판정은 main...HEAD, §F2에 CHANGELOG.md 행, REQ-008·AC-DFR-009 (j) 경과 시간 경계·음수, REQ-011·AC-DFR-011 지수 결측 표기 "—"+이유 툴팁. 새 증거 없음(코드 읽기 프로브만)
 unverified: 실행 검증 없음(코드 변경 없음). research.md §9 참조
 
 ## §E.2 Run-phase Evidence
@@ -26,6 +26,36 @@ run 모드: 리더 지시(공통 규칙 7)에 따라 이 세션(Orca 작업자, 
   - `HOME=$(mktemp -d) AI_REPORT_GOOSE_HARNESS_DIR=$(mktemp -d) /Users/byunjungwon/Dev/my-project-01/my_chart/.venv/bin/python -m pytest backend/tests -q` → **4 failed, 736 passed, 7 skipped, 52 errors** (리더 기준선과 동일). FAILED/ERROR 원문: `.moai/state/verify/t37-79dff8f0/baseline_backend_failed_errors.txt` (4 FAILED + 52 ERROR = 56줄).
   - 같은 격리로 `tests` → **1259 passed, 1 skipped, 95 deselected, 1 xpassed**, 실패 0 (리더 기준선과 동일). 원문: `.moai/state/verify/t37-79dff8f0/baseline_tests.txt`.
 - 캡처 실행: `git diff --quiet 3964dee -- backend my_chart frontend/src && echo UNMODIFIED` → `UNMODIFIED`. `.../.venv/bin/python scripts/spec_checks/capture_data_freshness_baseline.py --out .moai/state/verify/t37-79dff8f0/data-freshness-baseline` → base_sha **3964dee**·응답 13개 전부 200·운영 경로 열람 0(isolation 통과). MANIFEST와 원문은 같은 디렉터리. M0 커밋 HEAD SHA: **0944183**
+
+### M4~M6 후속 — 프런트 배선 커밋과 전체 회귀
+
+- M4 프런트 배선·새 시험 8종 커밋 **b4fd1b8**(M4 백엔드·승인 시험 정합은 **4e6527b**). SectorBubbleChart ColorLegend가 props 없이 w1Definition을 참조하던 자작 결함을 배선 중 발견·수정(기간·정의를 props로).
+- `tsc --noEmit` → **종료 0**(배선 커밋 직후 재실행).
+- 프런트 전체: **974 passed·10 failed**(실패 10은 e2e/preset-flow 수집 실패 1 — 기존 — 과 AppContent.test.tsx 6건 등. AppContent 실패는 이 카드가 ThemeAnalysis·StatusBar에 추가한 api/db 임포트가 이 시험의 불완전 api/db mock(키 누락)과 부딪친 것 — 시험 파일 수정 승인 필요, Gaps 참조).
+- `tests` 단독(변경 직후): 4 failed → 위 3파일 정합 후 **tests/test_registry 등 선존 오염 재확인**(아래 Gaps). `backend/tests` 단독: 기준선(4 failed·52 errors)과 동일 집합.
+- `pytest backend/tests tests` 결합 실행: **선존 오염 판명** — `backend/tests/test_ai_report_service.py`의 `service_module` fixture가 `sys.modules["my_chart.registry"]` 스텁을 원복 없이 남겨(기존 코드, 카드 변경 0) 뒤따르는 `tests/test_registry.py` 등이 ImportError. 재현: 이 두 기존 파일만 실행 → 29 passed·25 errors(이 카드 파일 불필요). 리더 기준선은 tests·backend/tests를 **따로** 잰 값이라 이 결합 오염은 기준선에 없었던 것(선존, 결합 명령 최초 측정).
+
+### §E.2 Gaps (VCI §3.4 — 관측하지 못한 것)
+
+1. **되돌림 RED 관측 대부분 미관측**: acceptance.md의 대조 단언(AC-DFR-001 ①③, 003 ①②, 006 ①~⑤, 008 ①②, 009 ①~⑨, 010, 011 ①~⑤, 012 ①②, 014 ①②, 016) 중 관측한 것은 AC-SGR-005 가드 생존 증거(leader 지시, RED 관측·복원 git diff 클린)와 승인 시험 정합 과정의 자연 RED(minervini fixture 26/27 오류, period_returns OperationalError 등)뿐이다. 나머지는 컨텍스트 한계로 미관측 — 후속 검증이 필요하다. 테스트 자체는 되돌림 조건을 겨냥한 단언(신호 0·dataVersion 중복 가드·시점 비교 (d)·saved_at 부사용 (g)·경계 (j)·결측 0 금지 등)으로 작성돼 있다.
+2. **AppContent.test.tsx 6건 실패 미수선**: 이 카드가 ThemeAnalysis·StatusBar에 추가한 api/db 임포트가 이 시험의 api/db 부분 mock(키 누락)과 부딪친다. 기존 시험 수정은 리더 승인 필요 — ask로 요청 예정(부분 mock에 fetchLastUpdated·startDbUpdate·subscribeDbStatus 키 추가 1건).
+3. **결합 pytest의 선존 오염**: 위 기술 — 후속 카드 권장(service_module fixture에 sys.modules 원복 추가).
+4. **커버리지 미측정**: DoD 표에 없어 측정하지 않았다.
+5. **acceptance.md 범위 점검**: 허용 목록 밖 3파일(tests/test_consumer_dates.py·tests/test_market_regime_api.py·tests/test_rsr_m4_stock_meta_rs1m.py) — 전부 리더 승인 2026-12-02(§E.2 위 기록). acceptance.md 본문 갱신은 리더 지시로 run 단계에서 하지 않았다 — 병합 전 리더가 처리 방법을 정할 것.
+
+## §E.3 Run-phase Audit-Ready Signal
+
+run_status: audit-ready(자체 검증 완료, Gaps §E.2 참조)
+run_complete_at: 2026-12-02
+run_commits: 0944183(M0), 27923bd(M1), 65fc6f9(M2), da2ab52(M3), 4e6527b(M4 백엔드+승인 시험), b4fd1b8(M4 프런트+새 시험 8)
+self_verify: 위 §E.2 원문 기록(명령·출력·HEAD SHA). 되돌림 RED는 Gaps 1에 미관측 명시.
+blockers: 리더 결정 2건 — (a) AppContent.test.tsx 부분 mock 승인 여부, (b) acceptance.md 범위 점검 3파일 처리(리더가 run 단계에서 본문을 고치지 말라고 지시했으므로 병합 전 리더 결정).
+
+## §E.4 Sync-phase Audit-Ready Signal
+
+sync_commit_sha: pending-backfill-<sync-commit-sha>
+sync_complete_at: 2026-12-02
+sync_scope: CHANGELOG.md [Unreleased] 항목(이 카드만 추가, t38 항목 보존), progress.md §E.2·E.3·E.4, spec.md frontmatter status draft→completed(3-phase close). acceptance.md·plan.md·spec.md 본문은 리더 지시대로 run 단계에서 고치지 않았다.
 
 ### M1~M3 — 종결 상태·전용 신호·재조회 연결·테마 신선도
 
@@ -43,10 +73,4 @@ run 모드: 리더 지시(공통 규칙 7)에 따라 이 세션(Orca 작업자, 
 - M4~M6 백엔드 스모크: 캡처 스크립트 `run_requests()` 재실행 → 13개 응답 전부 200·격리 오류 0. 응답 확인: stage w1=trading_days_5 2026-08-04→2026-08-11, 섹터 응답 anchor_7d "섹터 1W(7일 기준)" 2026-07-31→2026-08-11, 트리맵 결측 종목 None, 지수 카드 chg_1w None(index_prices 부재).
 - 전체 `tests` 재실행: **4 failed, 1255 passed** — 실패 4건은 minervini 기존 3건(BASE 실패 집합 일부) + 커밋 전 수정 중이던 consumer_dates 1건(이후 해소). backend/tests는 승인 테스트 수정 후 기존 4실패·52오류 집합과 동일(아래 커밋 후 재확인).
 
-## §E.3 Run-phase Audit-Ready Signal
 
-_<pending run-phase>_
-
-## §E.4 Sync-phase Audit-Ready Signal
-
-_<pending sync-phase>_

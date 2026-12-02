@@ -1,8 +1,8 @@
 ---
 id: SPEC-DATA-FRESHNESS-001
 title: "데이터 신선도와 1주 수익률 정의 — DB 업데이트 후 재조회·테마 기준 시각·1W 정의 통일·주봉 잔존 행 점검"
-version: "0.2.1"
-status: draft
+version: "0.2.2"
+status: completed
 created: 2026-12-02
 updated: 2026-12-02
 author: jw
