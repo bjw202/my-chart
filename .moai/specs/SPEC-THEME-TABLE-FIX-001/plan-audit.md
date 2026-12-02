@@ -199,3 +199,83 @@ N3. PROGRESS-STALE-PROSE — progress.md(§E.1 아래 본문) — "plan-auditor 
 3. 3회차 감사(최대 회차)는 D1 해소(MP-7 grep 0건)와 N1 해소, 그리고 v0.2.0에서 가지를 정리하다가 생긴 회귀만 본다. 사용자가 Q1=C·Q2=b·Q3=D처럼 범위를 넓히는 선택을 하면, SPEC이 이미 정해 둔 대로 v0.2.0에서 식·원천·AC를 먼저 확정해야 한다. 그때는 새로 쓴 부분의 감사 범위가 그만큼 넓어진다.
 
 이 회차에 한 일은 모두 읽기 전용이었다. 실행한 것은 SPEC 파일 읽기, 인용 줄 대조, `moai spec lint`, §C(3) 명령, 그리고 `.venv` 안에서 서버를 띄우지 않고 부른 라이브러리 호출 하나다. 코드 수정·커밋·서버·네트워크 호출은 없었다.
+
+---
+
+# 3회차 감사 (SPEC v0.2.0, 마지막 회차)
+
+Iteration: 3/3
+Verdict: **PASS**
+Overall Score: **0.96** (0.84 → 0.90 → 0.96. 점수가 내려간 적이 없으므로 STOP 신호는 없다. Tier M 통과선은 0.80이다.)
+
+사용자가 2026-12-02에 Q1~Q5를 모두 추천안(Q1=A, Q2=a, Q3=A, Q4=A, Q5=A)으로 정했다는 오케스트레이터 전달을 전제로 삼았다. 그 결정이 문서에 어떻게 반영됐는지는 manager-spec의 보고를 믿지 않고 파일을 직접 읽어 판정했다. 작성자의 추론 맥락은 M1(맥락 격리)에 따라 무시했다. 이 보고서(plan-audit.md)에 1·2회차가 인용해 둔 표지 문자열은 감사 기록일 뿐 열린 표지가 아니다.
+
+## 3회차 must-pass 결과
+
+- [PASS] MP-1 REQ 번호: REQ-TTF-001~014가 빠짐·중복 없이 이어진다(spec.md:158~224). 번호를 지우거나 바꾸지 않았다.
+- [PASS] MP-2 GEARS(요구사항 층에서 판정): 조건부 가지를 지우며 다시 쓴 네 요구사항이 모두 패턴에 맞는다. REQ-003(spec.md:169)은 상태 구동형("While … is `None`, the V2 analysis service shall …"), REQ-005(:179)도 상태 구동형, REQ-007(:191)과 REQ-010(:208)은 보편형이다. AC는 Given-When-Then이며 이 항목에서 채점하지 않았다.
+- [PASS] MP-3 frontmatter: 12개 필드가 모두 있다. `version: "0.2.0"`(spec.md:4). `moai spec lint .moai/specs/SPEC-THEME-TABLE-FIX-001/spec.md` 출력은 "✓ No findings — all SPEC documents are valid"였다(이 회차 직접 실행).
+- [N/A] MP-4 언어 중립: 이 프로젝트 하나에 한정된 SPEC이다.
+- [PASS] MP-5 D7: 참조 SPEC 네 개의 상태를 다시 읽었다. DISPLAY-UNIFY-001 `completed`, NAVER-THEME-003 `Implemented`, CONSOLIDATED `Implemented`, NAVER-THEME-002 `Draft`. retired·superseded·archived 상태가 없으므로 BLOCKING은 없다.
+- [PASS] MP-6 D8: `syscall`이 문서에 없다.
+- [PASS] MP-7 명확화 게이트: `grep -n 'NEEDS CLARIFICATION' plan.md research.md`는 출력이 없고 rc=1이다. spec.md·acceptance.md·progress.md도 0건이다. plan.md의 다섯 질문은 "결정됨 (2026-12-02, 사용자)" 기록으로 바뀌었고(plan.md:14·21·29·37·44), 각 항목에 버린 안이 남아 있다.
+
+## 오케스트레이터 점검 항목 (1)~(7)
+
+| # | 점검 | 판정 | 근거 |
+|---|---|---|---|
+| 1 | MP-7 표지 0건 | 통과 | 위 MP-7 |
+| 2 | N1 수정 유지, N2 해소 | 통과 | N1: AC-003 Given이 "`parse_theme_list` → `pd.DataFrame` → V1 `build_strong_themes`(import만)"로 조립하고, 숫자 열 결측의 실제 모양(`momentum_score`는 `NaN`, `change_pct_3d`는 `None`)을 적었다(acceptance.md:40~41). 2회차 `.venv` 관측과 같다. N2: AC-005 표에 Q2=a 하나만 남았다(acceptance.md:67~77). 두 순서를 다시 손으로 계산했다. 3일 내림차순 `[A, B, C, D]`·오름차순 `[C, B, A, D]`, 모멘텀 내림차순 `[B, A, C, D]`·오름차순 `[C, A, B, D]`가 맞고, RED 순서 `[A, B, D, C]`·`[B, A, D, C]`도 현행 `null→0`·`?? 0` 동작과 맞는다 |
+| 3 | 조건부 가지·`[조건부]` 표지가 남지 않음 | 통과 | `grep -n '조건부\|Q2=[b-d]\|Q1=C\|…'`의 일치는 HISTORY 0.1.0 행(과거 기록), DoD 체크 항목(acceptance.md:284, 정리됐다는 서술), plan.md의 "버린 안" 서술, spec.md §6 제외 범위("…를 고르지 않았다")뿐이다. 살아 있는 REQ·AC 본문에는 가지가 없다 |
+| 4 | 수정 파일 목록 = 허용 목록·정규식, `CHANGELOG.md` 포함, `service.py`·`three_day.py` 제외 | 통과 | plan.md:81~95의 13행과 acceptance.md:207~219의 ✔ 행이 1:1로 같다. `service.py`는 ✘ 행(acceptance.md:221)과 plan.md "건드리지 않는 파일"(:102)에 있다. 정규식(acceptance.md:229)을 기계적으로 시험했다: 허용 13개 경로는 하나도 걸러지지 않았고(출력 없음), `service.py`·`three_day.py`·`test_naver_theme_v2_three_day.py`·V1 `analyzer.py`·`MetricCell.tsx`는 하나도 통과하지 않았다(출력 없음) |
+| 4′ | "`service.py`는 고칠 필요가 없다"는 주장 | 사실로 확인 | `backend/services/naver_theme/analyzer.py:20`이 `df = themes_df.copy()`이고, 열을 지우는 단계 없이 `momentum_score`·`breadth_ratio`를 더한 뒤 정렬·`head`만 한다(:21~26). `service.py:70`이 파서 출력으로 `themes_df`를 만들고 `:75`가 `build_strong_themes`를 부른다. 그 뒤 `strong_themes_df`를 건드리는 곳은 `:109~113`의 `theme_description` 매핑뿐이며, 반환은 `:139~143`이다. `skip_details`(quick)도 같은 `:75`를 지난다. 2회차에 `.venv`에서 파서 출력을 흉내 내어 `build_strong_themes`를 돌린 결과 대표종목 열이 그대로 실려 나왔다(`['KBI메탈', '로봇테크', 'SK하이닉스', nan, '하락종목A']`). 결측 모멘텀도 V1 식이 그대로 `nan`을 냈다 |
+| 5 | depends_on 변경의 타당성과 기록 | 타당, 기록 충분 | 사전 점검 규칙(`spec-workflow.md` § Depends_on Pre-flight Check)은 `status: completed`만 충족으로 본다. 003·CONSOLIDATED의 `Implemented`는 8개 enum 밖의 레거시 라벨이라, 어느 쪽을 depends_on에 두어도 run 진입이 멈춘다. 이 SPEC이 003에서 실제로 기대는 캐시 경로가 코드에 있음을 직접 확인했다: `ThemeAnalysis.tsx:17` `CACHE_VERSION`, `:34` 불일치 미스, `:93` `readCache`, `:129` 캐시 쓰기, `:170` `handleRefresh`, `:208` 갱신 버튼. 따라서 의존이 끝나지 않은 것이 아니라 라벨 문제라는 판단은 근거가 있다. 기록도 갖췄다: frontmatter(spec.md:15~16), HISTORY 0.2.0 행, A4·A6(spec.md:146·148), plan.md "run 사전 점검: depends_on"(:53~73), progress.md:28~29. 되돌릴 때 쓸 대안(override와 근거 로그)도 plan.md:73에 있다. 다른 SPEC의 status는 바뀌지 않았다. `git status --short .moai/specs`에 이 SPEC 폴더 밖의 변경이 없다 |
+| 6 | 수동 갱신 설계(REQ-NT3-015/016)는 버전 올림 외에 그대로 | 통과 | REQ-010(spec.md:208)은 상수와 미스 판정만 정하고, REQ-011(:213)은 자동 만료·타이머·자동 재요청을 금지하며 기존 불일치 경로만 예외로 둔다. AC-013(acceptance.md:158~162)이 변경분에서 `setInterval`·`setTimeout`·`ttl`·`expire`를 grep으로 막는다. plan.md:112 "캐시: `CACHE_VERSION = 'v2'` 한 줄". spec.md §6(:276·:280)이 캐시 설계 변경과 003·CONSOLIDATED 문구 수정을 범위 밖에 둔다 |
+| 7 | v0.2.0 편집으로 생긴 회귀 | 차단 결함 없음 | 아래 결함 목록의 경미한 기록 문제 세 건뿐이다. §D 추적표(acceptance.md:246~261)는 14개 REQ 모두에 AC가 있고, 없는 REQ를 가리키는 AC도 없다. AC-012의 RED 서술(:152)과 plan.md M3의 RED 서술(:130)이 같은 방향이다. §C(3) 명령은 이 워크트리에서 출력 없음, rc=1 |
+
+## 회귀 점검 — 이전 회차 결함
+
+| 결함 | 판정 | 근거 |
+|---|---|---|
+| D1 Q1~Q5 미결정 | **해소** | MP-7 grep 0건. 결정 기록은 plan.md:8~49, spec.md §4(:230~240), progress.md:13~24 |
+| D2~D14 | 해소 유지 | 2회차에 해소로 판정한 수정이 v0.2.0에서 되돌아가지 않았다. REQ-004(spec.md:174), REQ-011 예외(:213), AC-003·009의 `pd.isna` 판정(acceptance.md:40~46·118), §C(3) 필터(:236) |
+| N1 AC-003 Given 조립법 | **해소** | acceptance.md:40~41 |
+| N2 Q2=c 가지 | **해소** | Q2=a만 남았다(REQ-003 spec.md:169, AC-005 acceptance.md:67~77) |
+| N3 progress.md 낡은 문장 | **해소** | progress.md:45가 1·2회차 감사를 바르게 적는다 |
+
+세 회차 연속 그대로 남은 결함은 없다.
+
+## 3회차 점수
+
+| 차원 | 점수 | 근거 |
+|---|---|---|
+| 명료성 | 0.95 | 모든 REQ·AC가 가지 하나로 정해졌다. HISTORY 한 문장이 오해를 부를 수 있다(E1) |
+| 완결성 | 0.95 | 모든 절과 Out of Scope H3 여섯 개가 있다(spec.md:256~286). 2회차 감사가 progress.md의 `audit_history` 목록에 없다(E2) |
+| 시험 가능성 | 0.95 | 모든 AC가 명령이나 관측으로 이진 판정된다. 라우트 수준 RED는 run 단계가 처음 관측하고, 우연히 통과하면 `[불변]`으로 내린다는 처리 규칙이 있다(acceptance.md:50) |
+| 추적성 | 1.00 | §D 추적표가 완전하다(acceptance.md:246~261) |
+
+종합(조화평균): 4 / (1/0.95 × 3 + 1/1.00) ≈ **0.96**.
+
+## 3회차 결함 목록 (모두 경미, optional)
+
+E1. HISTORY-N1-WORDING — spec.md:L29 (HISTORY 0.2.0 행) — "plan-audit N1(AC-003 Given 조립법)·N3(progress 본문)은 그대로 둔다"는 문장은 "고치지 않았다"로 읽힌다. 실제로는 고쳐져 있다(acceptance.md:40~41, progress.md:45). 게다가 N1·N3 수정을 기록한 HISTORY 행이 어디에도 없다 — Severity: minor — Class: optional — Required fix: 문장을 "2회차 감사가 지적한 N1·N3은 수정했다(acceptance.md AC-003 Given, progress.md §E.1 본문)"로 바꾼다.
+
+E2. AUDIT-HISTORY-LIST — progress.md:L35-L42 — 구조화된 `audit_history`에는 1회차만 있다. 2회차(v0.1.1, 엄격 판정 FAIL — MP-7 단독, 0.90)는 :45의 본문에만 있고, 이번 3회차도 아직 없다 — Severity: minor — Class: optional — Required fix: 2·3회차 항목(review 경로, spec_version, verdict, score)을 목록에 더한다. run 진입 전에 오케스트레이터나 manager-spec이 처리하면 된다.
+
+E3. CITE-COMMENT-LINES — spec.md:L148, plan.md:L65, progress.md:L29 — 캐시 경로 인용 `ThemeAnalysis.tsx:92`·`:168`은 코드가 아니라 그 위의 REQ 주석 줄이다(코드는 `:93` `readCache`, `:170` `handleRefresh`). `:16-17`의 `:16`도 주석이다. 주석이 해당 REQ를 직접 가리키므로 근거로는 충분하다 — Severity: minor — Class: optional — Required fix: 고칠 때 함께 `:93`·`:170`으로 맞춘다. 고치지 않아도 판정에는 영향이 없다.
+
+## 3회차 권고
+
+1. 판정은 PASS다. must-pass 일곱 항목 가운데 여섯이 통과했고 MP-4는 해당 없음이다. 차단 결함은 없다. 이 판정은 Phase 1 감사 결과일 뿐 Implementation Kickoff Approval(plan→run 사람 승인)을 대신하지 않는다.
+2. E1~E3은 선택 사항이다. 고친다면 spec.md·plan.md·acceptance.md의 산출물 해시가 바뀌므로, run 단계의 감사 건너뛰기 조건(해시 불변)이 깨져 Phase 1이 다시 돈다. 그러니 고치려면 run 진입 전에 한꺼번에 하는 편이 낫다. E2는 progress.md만 바꾸며, progress.md는 해시 대상이 아니다.
+3. run 단계가 처음 실제로 확인할 것: depends_on 사전 점검이 DISPLAY-UNIFY-001(`completed`)로 통과하는지, 라우트 수준 `NaN` RED(AC-003), 대표종목 칸 폭(R6).
+
+## 감사 전 과정 요약
+
+| 회차 | SPEC 버전 | 엄격 판정 | 점수 | 차단 결함 |
+|---|---|---|---|---|
+| 1 | 0.1.0 | FAIL | 0.84 | D1(MP-7, 의도된 사용자 결정), D2(문자열 열 `NaN`) |
+| 2 | 0.1.1 | FAIL(MP-7 단독) / 조건부 PASS-WITH-DEBT | 0.90 | N1(AC-003 Given 조립법) |
+| 3 | 0.2.0 | **PASS** | 0.96 | 없음 |
+
+이 회차에 한 일도 모두 읽기 전용이었다. 실행한 것은 SPEC 파일과 인용 줄 읽기, `moai spec lint`, MP-7 grep, 참조 SPEC 상태 조회, §C(3) 명령, 그리고 허용 목록 정규식 시험이다. 정규식 시험의 입력 목록은 세션 임시 폴더에만 두었다. 코드 수정·커밋·서버·네트워크 호출은 없었다.
