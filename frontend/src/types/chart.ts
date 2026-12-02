@@ -33,12 +33,24 @@ export interface MAOverlay {
   sma40?: MAPoint[]
 }
 
+// SPEC-RS-READABILITY-001 (REQ-RSRD-001/008): 차트 응답에 더해진 RS 요약 숫자 묶음.
+// 필드 이름은 backend RsSummary와 정확히 같아야 하며, 등급을 가리키는 rs_1m·rs_12m 같은
+// 이름을 쓰지 않는다. 자료가 모자라면 0·false가 아니라 null이다(REQ-RSRD-006).
+export interface RsSummary {
+  rs_line_change_1m_pct: number | null
+  rs_new_high_52w: boolean | null
+  rs_vs_52w_max: number | null
+  high_52w_price: number | null
+}
+
 export interface ChartResponse {
   timeframe: string
   candles: CandleBar[]
   volume: VolumeBar[]
   ma: MAOverlay
   rs_line: MAPoint[]
+  // 구버전 백엔드 응답에는 없을 수 있다(REQ-RSRD-015 방어 대상).
+  rs_summary?: RsSummary | null
 }
 
 // DB update types (mirroring backend schemas/db.py)

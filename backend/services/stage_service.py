@@ -166,8 +166,14 @@ def _load_extended_weekly_fields(
     """
     conn = sqlite3.connect(weekly_db_path, check_same_thread=False)
     try:
+        # SPEC-NEW-LISTING-GAP-001 REQ-NLG-004 — 사유 판정에 쓸 Volume·RS_12M
+        # 원시값을 더해 읽는다. 최소 열 픽스처(기존 시험)는 두 열이 없으므로
+        # meta_service 의 sma5_select 선례처럼 열 존재를 확인해 조건부로 읽는다.
+        price_cols = {r[1] for r in conn.execute("PRAGMA table_info(stock_prices)").fetchall()}
+        volume_select = ", Volume" if "Volume" in price_cols else ""
+        rs12m_select = ", RS_12M" if "RS_12M" in price_cols else ""
         rows = conn.execute(
-            """SELECT Name, CHG_1W, CHG_3M, Close, MAX52
+            f"""SELECT Name, CHG_1W, CHG_3M, Close, MAX52{volume_select}{rs12m_select}
                FROM stock_prices WHERE Date = ?""",
             (date,),
         ).fetchall()
@@ -183,16 +189,33 @@ def _load_extended_weekly_fields(
             daily_db_path, {"1w": anchor_date}, date)
         tv_by_name = tv_by_period.get("1w", {})
 
+    # REQ-NLG-004 — 열이 있는 픽스처에서만 확장 키를 둔다(키 부재 = 열 부재 신호).
+    has_volume_col = "Volume" in price_cols
+    has_rs12m_col = "RS_12M" in price_cols
     out: dict[str, dict] = {}
-    for name, chg_1w, chg_3m, close, max52 in rows:
+    for row in rows:
+        name, chg_1w, chg_3m, close, max52 = row[0], row[1], row[2], row[3], row[4]
+        volume = row[5] if has_volume_col else None
+        rs_12m_raw = row[5 + (1 if has_volume_col else 0)] if has_rs12m_col else None
         near_52w_high = None
         if close is not None and max52 is not None and float(max52) > 0:
             near_52w_high = float(close) >= float(max52) * (1 - _NEAR_52W_THRESHOLD)
-        out[name] = {
+        # SPEC-SECTOR-EXPLORE-001 REQ-SEX-011 — 52주 최고 종가(MAX52) 대비 낙폭(%).
+        # 분류가 읽는 같은 주봉 행에서 계산한다. Close·MAX52 결측 또는 MAX52 비양수면 None.
+        dd_52w_pct = None
+        if close is not None and max52 is not None and float(max52) > 0:
+            dd_52w_pct = round((float(close) / float(max52) - 1) * 100, 2)
+        entry = {
             "chg_1w": chg_1w, "chg_3m": chg_3m,
             "trading_value": tv_by_name.get(name),
             "near_52w_high": near_52w_high,
+            "dd_52w_pct": dd_52w_pct,
         }
+        if has_volume_col:
+            entry["volume"] = volume
+        if has_rs12m_col:
+            entry["rs_12m_raw"] = rs_12m_raw
+        out[name] = entry
     return out
 
 
@@ -376,6 +399,10 @@ def get_stage_overview(
             weight_in_sector=weight_map.get(c["name"]),
             trading_value=extended.get(c["name"], {}).get("trading_value"),
             near_52w_high=extended.get(c["name"], {}).get("near_52w_high"),
+            dd_52w_pct=extended.get(c["name"], {}).get("dd_52w_pct"),
+            # SPEC-NEW-LISTING-GAP-001 REQ-NLG-007 — 후보는 RS 임계(RS>=70)를 넘어야
+            # 하므로 같은 규칙으로 판정하면 항상 None 이다(AC-NLG-001 단언 대상).
+            rs_missing_reason=None,
         )
         for c in candidates_raw
     ]
@@ -421,6 +448,14 @@ def get_stage_overview(
             weight_in_sector=weight_map.get(sname),
             trading_value=ext.get("trading_value"),
             near_52w_high=ext.get("near_52w_high"),
+            dd_52w_pct=ext.get("dd_52w_pct"),
+            # SPEC-NEW-LISTING-GAP-001 REQ-NLG-002·003 — RS 등급 행이 없는 종목의
+            # 결측 사유. 등급이 있으면(0.0 이어도) None 이다.
+            rs_missing_reason=_missing_reason(
+                stock.get("RS_12M_Rating"),
+                ext.get("volume"), "volume" in ext,
+                ext.get("rs_12m_raw"), "rs_12m_raw" in ext,
+            ),
         ))
 
     response = StageOverviewResponse(
@@ -444,3 +479,33 @@ def get_stage_overview(
         response, raw_stocks, weekly_db_path=weekly_db_path,
         daily_db_path=daily_db_path, date=date)
     return response
+
+
+def _missing_reason(
+    rs_rating: float | None,
+    volume: float | None,
+    has_volume_col: bool,
+    rs_12m_raw: float | None,
+    has_rs_12m_col: bool,
+) -> str | None:
+    """RS 등급 행이 없는 종목의 결측 사유 3분류(SPEC-NEW-LISTING-GAP-001 REQ-NLG-003).
+
+    판정 순서(한 종목에 정확히 하나): (1) ``Volume == 0`` → ``halted`` (거래정지),
+    (2) ``RS_12M`` 원시값 NULL → ``insufficient_history`` (이력 부족), (3) 그 밖의
+    RS 행 없는 종목 → ``excluded`` (순위 분모 제외 — 우선주·스팩·``1+RS<=0`` 행·
+    원시 열 NULL 등 ``weekly.py`` ``_filter_rs_universe`` 가 빼는 나머지 전부).
+
+    REQ-NLG-002 — RS 등급이 있으면(값이 0.0 이어도) ``None`` 이다. NULL(행 없음)과
+    0.0(행 있음)을 구별한다.
+
+    REQ-NLG-004 — 최소 열 픽스처를 위한 열 부재 분기: ``Volume`` 열이 없으면
+    ``halted`` 를, ``RS_12M`` 열이 없으면 ``insufficient_history`` 를 내지 않고,
+    남는 결측은 ``excluded`` 로 떨어진다.
+    """
+    if rs_rating is not None:
+        return None
+    if has_volume_col and volume is not None and float(volume) == 0:
+        return "halted"
+    if has_rs_12m_col and rs_12m_raw is None:
+        return "insufficient_history"
+    return "excluded"

@@ -2956,3 +2956,125 @@ html, body, #root {
   cursor: help;
 }
 .def-tooltip { cursor: help; text-decoration: underline dotted rgba(148, 163, 184, 0.7); text-underline-offset: 2px; }
+/* SPEC-SECTOR-EXPLORE-001 — 섹터 띠·점프·비교 모드(카드 t40). 파일 끝 덧붙이기
+   전용(공유 파일 규칙)이고, 선택자는 sector-explore- 접두만 쓴다(t39 묶음과 겹치지 않는다). */
+.sector-explore-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+  font-size: 12px;
+}
+
+.sector-explore-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 10px;
+  background: var(--bg-secondary, #f9fafb);
+}
+
+.sector-explore-chip-name {
+  white-space: nowrap;
+}
+
+.sector-explore-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary, #6b7280);
+}
+
+.sector-explore-metric {
+  white-space: nowrap;
+}
+
+.sector-explore-only-btn,
+.sector-explore-reset-btn {
+  padding: 1px 6px;
+  font-size: 11px;
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sector-explore-only-btn:hover,
+.sector-explore-reset-btn:hover {
+  background: var(--bg-tertiary, #f3f4f6);
+}
+
+.sector-explore-active {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--bg-accent-soft, #eef2ff);
+}
+
+.sector-explore-basis {
+  margin-left: auto;
+  color: var(--text-secondary, #6b7280);
+}
+
+.sector-explore-basis-mismatch {
+  margin-left: 6px;
+  color: var(--color-warning, #d97706);
+}
+
+.sector-explore-jump-select,
+.sector-explore-compare-toggle {
+  font-size: 12px;
+  padding: 2px 6px;
+}
+
+.sector-explore-jump-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sector-explore-compare {
+  max-height: 240px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+}
+
+.sector-explore-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.sector-explore-compare-table th,
+.sector-explore-compare-table td {
+  padding: 3px 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sector-explore-compare-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-secondary, #f9fafb);
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+}
+
+.sector-explore-compare-caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 4px 10px;
+}
+
+.sector-explore-compare-name {
+  font-weight: 500;
+}
+/* SPEC-RS-READABILITY-001 (카드 t39): 차트 셀 RS 요약 머리글 글자.
+   공유 파일 규칙 — 파일 끝에 추가만 하고 기존 규칙(.chart-cell-rs 포함)은 고치지 않는다.
+   선택자는 .chart-cell-rs-summary 접두만 쓴다. */
+.chart-cell-rs-summary-change { font-size: 15px; font-weight: 600; color: #7be635; white-space: nowrap; margin-left: 4px; }
+.chart-cell-rs-summary-newhigh { font-size: 13px; font-weight: 700; color: #7be635; white-space: nowrap; margin-left: 4px; }

@@ -26,6 +26,14 @@ import { chartBadgeFromStock } from '../../utils/priceBadges'
 import { ChartCell } from './ChartCell'
 import { ChartPagination } from './ChartPagination'
 import { StockSearchBox } from './StockSearchBox'
+// SPEC-SECTOR-EXPLORE-001 — 섹터 띠·점프·비교 모드. 같은 stage overview 응답과
+// 목록 배열에서만 계산한다(새 요청 없음 — REQ-SEX-014).
+import { SectorStrip } from './SectorStrip'
+import type { SectorMetricBasis } from './SectorStrip'
+import { SectorComparePanel } from './SectorComparePanel'
+import type { SectorCompareRow } from './SectorComparePanel'
+import { deriveSectorSegments, deriveSectorJumpOptions, jumpPageOf, sectorKeyOf } from './sectorSegments'
+import type { SectorRankingResponse } from '../../types/market'
 import './cellHighlight.css'
 
 // ────────────────────────────────────────────────────────────
@@ -39,6 +47,17 @@ export interface ChartGridProps {
   injectedStock?: StockMasterItem | null
   /** StockSearchBox onSelect 콜백 — AppContent searchedStock state 업데이트 */
   onSelectStock: (stock: StockMasterItem) => void
+  // ── SPEC-SECTOR-EXPLORE-001 선택(optional) prop ──
+  // 없이 렌더하면(구 호출자) REQ-SEX-015 기본 동작: 띠 이름·개수·점프는 나오고
+  // 지표는 "—", "이 섹터만 보기" 컨트롤은 그려지지 않는다.
+  /** S1 섹터 순위 응답 — AppContent가 useMarket()으로 내려준다. null = 도착 전. */
+  sectorRanking?: SectorRankingResponse | null
+  /** 지표 기준(시장·기간)과 화면 시장 필터 불일치 판정 — AppContent가 만들어 내린다. */
+  sectorMetricBasis?: SectorMetricBasis | null
+  /** "이 섹터만 보기"/"전체 보기" — AppContent의 applyFilters 콜백(REQ-SEX-007·008). */
+  onSectorFilter?: (sector: string | null) => void
+  /** 현재 적용된 단일 섹터 조건(filters.sectors가 정확히 하나일 때 그 값, 아니면 null). */
+  activeSectorFilter?: string | null
 }
 
 // ────────────────────────────────────────────────────────────
@@ -74,6 +93,10 @@ function ChartGridInner({
   filterResults,
   injectedStock = null,
   onSelectStock,
+  sectorRanking,
+  sectorMetricBasis = null,
+  onSectorFilter,
+  activeSectorFilter = null,
 }: ChartGridProps): React.ReactElement {
   const { activeTab } = useTab()
   const { intent } = useNavIntent()
@@ -84,6 +107,9 @@ function ChartGridInner({
   // SPEC-PRICE-BADGES-001 — 차트 셀 머리글 배지(code → 묶음)와 임계값 메타.
   const [badgeMap, setBadgeMap] = useState<Map<string, NonNullable<StockItem['price_badge']>>>(new Map())
   const [pbgThresholds, setPbgThresholds] = useState<Record<string, number> | null>(null)
+  // SPEC-SECTOR-EXPLORE-001 — 비교 모드(기본 꺼짐, REQ-SEX-009)와 비교 표 값 map.
+  const [compareOn, setCompareOn] = useState(false)
+  const [compareMap, setCompareMap] = useState<Map<string, Omit<SectorCompareRow, 'name'>>>(new Map())
 
   // highlight 관련 ref
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -105,14 +131,26 @@ function ChartGridInner({
       .then((data) => {
         const map = new Map<string, number>()
         const badges = new Map<string, NonNullable<StockItem['price_badge']>>()
+        // SPEC-SECTOR-EXPLORE-001 — 같은 응답에서 비교 표 map(이름 → 여섯 값)을
+        // 함께 만든다(REQ-SEX-014: 새 요청 없음). 구 백엔드면 dd_52w_pct가 없다(undefined).
+        const compare = new Map<string, Omit<SectorCompareRow, 'name'>>()
         for (const stock of data.all_stocks) {
           map.set(stock.code, stock.stage)
+          compare.set(stock.name, {
+            stage: stock.stage ?? null,
+            chg1w: stock.chg_1w ?? null,
+            chg3m: stock.chg_3m ?? null,
+            rs1m: stock.rs_1m ?? null,
+            rs12m: stock.rs_12m ?? null,
+            dd52w: stock.dd_52w_pct ?? null,
+          })
           if (stock.overheat != null || stock.weekly30 != null) {
             badges.set(stock.code, chartBadgeFromStock(stock))
           }
         }
         setStageMap(map)
         setBadgeMap(badges)
+        setCompareMap(compare)
         setPbgThresholds(data.pbg_thresholds ?? null)
       })
       .catch(() => {
@@ -147,6 +185,88 @@ function ChartGridInner({
 
   const { currentPage, gridSize, totalPages, visibleStocks, goToPage, toggleGridSize } =
     useChartGrid(displayedStocks)
+
+  // ────────────────────────────────────────────────────────
+  // SPEC-SECTOR-EXPLORE-001 — 구간·칩·점프·비교 계산
+  //
+  // 구간 입력은 검색 주입 종목을 뺀 enrichedFilterResults(REQ-SEX-013)이고
+  // 구간 위치는 이 목록 기준이라 밀리지 않는다. 오프셋(0 또는 1)은 점프 도착
+  // 쪽 계산에서만 더한다(REQ-SEX-006 참고). 모든 값은 이미 받은 배열과 응답에서
+  // 나오고 새 요청은 없다(REQ-SEX-014).
+  // ────────────────────────────────────────────────────────
+  const offset = displayedStocks.length - enrichedFilterResults.length
+  const segments = useMemo(() => deriveSectorSegments(enrichedFilterResults), [enrichedFilterResults])
+  const jumpOptions = useMemo(() => deriveSectorJumpOptions(enrichedFilterResults), [enrichedFilterResults])
+
+  const pageChips = useMemo(() => {
+    const start = currentPage * gridSize
+    const end = start + gridSize - 1
+    const order: string[] = []
+    const onPageBySector = new Map<string, number>()
+    for (const seg of segments) {
+      const lo = Math.max(seg.first + offset, start)
+      const hi = Math.min(seg.last + offset, end)
+      if (hi < lo) continue
+      if (!onPageBySector.has(seg.sector)) {
+        onPageBySector.set(seg.sector, 0)
+        order.push(seg.sector)
+      }
+      onPageBySector.set(seg.sector, (onPageBySector.get(seg.sector) ?? 0) + (hi - lo + 1))
+    }
+    const totalBySector = new Map(jumpOptions.map((o) => [o.sector, o.total]))
+    return order.map((sector) => ({
+      sector,
+      onPage: onPageBySector.get(sector) ?? 0,
+      total: totalBySector.get(sector) ?? 0,
+    }))
+  }, [segments, jumpOptions, currentPage, gridSize, offset])
+
+  const handleSectorJump = useCallback(
+    (sector: string) => {
+      const option = jumpOptions.find((o) => o.sector === sector)
+      if (!option) return
+      goToPage(jumpPageOf(option.firstIndex, offset, gridSize))
+    },
+    [jumpOptions, offset, gridSize, goToPage],
+  )
+
+  // 섹터만 보기 적용·복원 뒤 첫 쪽(REQ-SEX-007·008, plan §B11 — 0은 항상 유효).
+  const lastSectorFilterRef = useRef(activeSectorFilter)
+  useEffect(() => {
+    if (lastSectorFilterRef.current === activeSectorFilter) return
+    lastSectorFilterRef.current = activeSectorFilter
+    goToPage(0)
+  }, [activeSectorFilter, goToPage])
+
+  // 비교 대상 섹터 — 현재 쪽 첫 (주입 아님) 종목의 대분류(REQ-SEX-009).
+  const compareSector = useMemo(() => {
+    const start = currentPage * gridSize
+    const end = start + gridSize - 1
+    for (const seg of segments) {
+      const lo = Math.max(seg.first + offset, start)
+      const hi = Math.min(seg.last + offset, end)
+      if (hi >= lo) return seg.sector
+    }
+    return null
+  }, [segments, currentPage, gridSize, offset])
+
+  const compareRows = useMemo<SectorCompareRow[]>(() => {
+    if (!compareOn || compareSector == null) return []
+    return enrichedFilterResults
+      .filter((stock) => sectorKeyOf(stock) === compareSector)
+      .map((stock) => {
+        const v = compareMap.get(stock.name)
+        return {
+          name: stock.name,
+          stage: v?.stage ?? null,
+          chg1w: v?.chg1w ?? null,
+          chg3m: v?.chg3m ?? null,
+          rs1m: v?.rs1m ?? null,
+          rs12m: v?.rs12m ?? null,
+          dd52w: v?.dd52w ?? null,
+        }
+      })
+  }, [compareOn, compareSector, enrichedFilterResults, compareMap])
 
   // NavIntent focusStock consumer — 3-condition guard (target / activeTab / lastHandledId).
   useEffect(() => {
@@ -330,7 +450,54 @@ function ChartGridInner({
           totalPages={totalPages}
           onPageChange={handlePageChange}
         />
+        {/* SPEC-SECTOR-EXPLORE-001 REQ-SEX-005(확정 Q2=A·Q9=A) — 도구줄 섹터 점프 선택.
+            섹터가 2개 미만이면 비활성. 옵션은 목록 순서대로 "이름 (개수)". */}
+        <select
+          className="sector-explore-jump-select"
+          data-testid="sector-jump-select"
+          aria-label="섹터로 이동"
+          disabled={jumpOptions.length < 2}
+          defaultValue=""
+          onChange={(e) => {
+            const sector = e.target.value
+            if (sector !== '') handleSectorJump(sector)
+            // 선택 뒤 초기화 — 같은 섹터를 다시 골라도 change가 다시 발화한다.
+            e.target.value = ''
+          }}
+        >
+          {jumpOptions.map((option) => (
+            <option key={option.sector} value={option.sector}>
+              {`${option.sector} (${option.total})`}
+            </option>
+          ))}
+        </select>
+        {/* REQ-SEX-009(확정 Q3=A) — 비교 토글(기본 꺼짐). 새 탭이 아니라 그리드 모드다. */}
+        <button
+          type="button"
+          className="sector-explore-compare-toggle"
+          data-testid="sector-compare-toggle"
+          aria-pressed={compareOn}
+          onClick={() => setCompareOn((prev) => !prev)}
+        >
+          비교 보기
+        </button>
       </div>
+
+      {/* SPEC-SECTOR-EXPLORE-001 REQ-SEX-002(확정 Q1=A) — 도구줄과 셀 영역 사이의
+          섹터 띠. 빈 목록은 위 early return에서 걸러 띠도 그려지지 않는다. */}
+      <SectorStrip
+        chips={pageChips}
+        ranking={sectorRanking}
+        basis={sectorMetricBasis}
+        onSectorFilter={onSectorFilter}
+        activeSectorFilter={activeSectorFilter}
+      />
+
+      {/* REQ-SEX-009(확정 Q3=A) — 토글이 켜졌을 때만 띠와 셀 사이에 비교 표.
+          대상은 현재 쪽 첫 (주입 아님) 종목의 대분류 전체(확정 Q4=A)다. */}
+      {compareOn && compareSector != null && (
+        <SectorComparePanel sector={compareSector} rows={compareRows} />
+      )}
 
       <div
         className="chart-grid-cells"
