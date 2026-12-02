@@ -212,3 +212,67 @@ def test_parse_theme_detail_live_schema():
     assert first["volume"] == 675737
     assert first["trade_value"] == 136811000000
     assert first["stock_description"].startswith("전자파 차폐")
+
+
+# ---------------------------------------------------------------------------
+# SPEC-THEME-TABLE-FIX-001 — t14(3일등락률 가짜 0 제거)·t15(대표종목 topItems 매핑)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+def test_parse_theme_list_no_fake_zero_3d():
+    """AC-TTF-001 (REQ-TTF-001): 3일 필드가 없는 원천에서 change_pct_3d는 None이고 0.0 같은 가짜 수가 아니다."""
+    result = parse_theme_list(_load("list_live.json"))
+
+    assert len(result) == 5
+    for theme in result:
+        assert theme["change_pct_3d"] is None, (
+            f"theme {theme['theme_id']}: change_pct_3d가 가짜 값이다: {theme['change_pct_3d']!r}"
+        )
+
+
+@pytest.mark.unit
+def test_parse_theme_list_top_stocks_preview_from_top_items():
+    """AC-TTF-007 (REQ-TTF-007): topItems의 name을 원본 순서 그대로 ', '로 잇는다."""
+    data = _load("list_live.json")
+    result = parse_theme_list(data)
+
+    by_id = {t["theme_id"]: t for t in result}
+    assert by_id[18]["top_stocks_preview"] == "한미반도체, 아모텍, 프로텍"
+    assert by_id[149]["top_stocks_preview"] == "다이나믹솔루션, 씨어스, 인바디"
+
+    source_by_id = {int(s["code"]): s for s in data["result"]["sectors"]}
+    for theme in result:
+        preview = theme["top_stocks_preview"]
+        assert isinstance(preview, str)
+        expected_names = [x["name"] for x in source_by_id[theme["theme_id"]]["topItems"]]
+        assert preview.split(", ") == expected_names, (
+            f"theme {theme['theme_id']}: 미리보기가 원본 topItems의 개수·순서와 다르다"
+        )
+
+
+@pytest.mark.unit
+def test_parse_theme_list_empty_top_or_missing_top_is_none():
+    """AC-TTF-008 (REQ-TTF-008): topItems가 빈 배열·키 없음·null이면 None — 빈 문자열 금지."""
+    import copy
+
+    data = _load("list_synthetic.json")
+
+    # (1) topItems: [] — 테마 402
+    result = parse_theme_list(data)
+    by_id = {t["theme_id"]: t for t in result}
+    assert by_id[402]["top_stocks_preview"] is None
+
+    # (2) 키 자체가 없는 사본
+    no_key = copy.deepcopy(data)
+    for sec in no_key["result"]["sectors"]:
+        sec.pop("topItems", None)
+    for theme in parse_theme_list(no_key):
+        assert theme["top_stocks_preview"] is None
+
+    # (3) topItems: null 사본
+    null_items = copy.deepcopy(data)
+    for sec in null_items["result"]["sectors"]:
+        sec["topItems"] = None
+    for theme in parse_theme_list(null_items):
+        assert theme["top_stocks_preview"] is None

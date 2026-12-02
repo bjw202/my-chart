@@ -179,7 +179,8 @@ describe('ThemeAnalysis — retry 버튼 V2 재호출 (AC-12)', () => {
 
 // localStorage 캐시 fixture 빌더
 const buildCacheEntry = (themeName: string, savedAt = '2026-05-06T10:00:00+00:00') => ({
-  cache_version: 'v1',
+  // SPEC-THEME-TABLE-FIX-001 (AC-TTF-012): CACHE_VERSION이 'v2'로 올라 현재 버전 항목은 'v2'다.
+  cache_version: 'v2',
   saved_at: savedAt,
   data: {
     themes: [{
@@ -322,7 +323,7 @@ describe('ThemeAnalysis — refresh button invalidates cache + new fetch (AC-23,
 
     // localStorage가 새 응답으로 덮어쓰여짐
     const updated = JSON.parse(localStorage.getItem('theme-analysis-cache-full')!)
-    expect(updated.cache_version).toBe('v1')
+    expect(updated.cache_version).toBe('v2')
     expect(updated.data.themes[0].theme_name).toBe('RefreshedData')
   })
 })
@@ -371,6 +372,111 @@ describe('ThemeAnalysis — quick/full 모드별 캐시 key 분리 (AC-24, REQ-N
     // quick cache hit → QuickCached 표시, 여전히 fetch 0
     await waitFor(() => {
       expect(screen.getAllByText('QuickCached').length).toBeGreaterThan(0)
+    })
+    expect(vi.mocked(client.get)).not.toHaveBeenCalled()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// SPEC-THEME-TABLE-FIX-001 — AC-TTF-005 (정렬에서 결측은 항상 뒤), AC-TTF-012 (CACHE_VERSION v2)
+// ---------------------------------------------------------------------------
+
+// AC-TTF-005 Given: 테마 4개 — A(+2, 0.6), B(+1, 1.2), C(−1, −0.6), D(결측, 결측)
+const fourSortThemes = [
+  { theme_id: 1, theme_name: 'A', change_pct: 2, change_pct_3d: 2 as number | null, momentum_score: 0.6, breadth_ratio: null },
+  { theme_id: 2, theme_name: 'B', change_pct: 1, change_pct_3d: 1 as number | null, momentum_score: 1.2, breadth_ratio: null },
+  { theme_id: 3, theme_name: 'C', change_pct: -1, change_pct_3d: -1 as number | null, momentum_score: -0.6, breadth_ratio: null },
+  { theme_id: 4, theme_name: 'D', change_pct: 0, change_pct_3d: null, momentum_score: null, breadth_ratio: null },
+]
+
+const sortMockResponse = {
+  data: {
+    themes: fourSortThemes,
+    strong_themes: fourSortThemes,
+    stocks: [],
+    leaders: [],
+    multi_theme_stocks: [],
+    metadata: {
+      collected_at: '2026-12-02T00:00:00+00:00',
+      theme_count: 4,
+      stock_count: 0,
+      elapsed_sec: 0.5,
+      errors: [],
+    },
+  },
+}
+
+// tbody 행의 첫 칸(theme_name)들을 표시 순서대로 읽는다
+const rowNames = (container: HTMLElement): string[] =>
+  Array.from(container.querySelectorAll('tbody tr td:first-child')).map(
+    td => (td as HTMLElement).textContent ?? ''
+  )
+
+describe('ThemeAnalysis — 정렬에서 결측은 항상 뒤 (AC-TTF-005, REQ-TTF-006)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+
+  it('3일등락률 내림차순 [A,B,C,D], 오름차순 [C,B,A,D] — 결측 D는 항상 맨 뒤', async () => {
+    vi.mocked(client.get).mockResolvedValue(sortMockResponse)
+    const { container } = render(<ThemeAnalysis />)
+
+    await waitFor(() => {
+      expect(container.querySelector('tbody tr')).not.toBeNull()
+    })
+
+    fireEvent.click(screen.getByText('3일등락률'))
+    expect(rowNames(container)).toEqual(['A', 'B', 'C', 'D'])
+
+    fireEvent.click(screen.getByText('3일등락률'))
+    expect(rowNames(container)).toEqual(['C', 'B', 'A', 'D'])
+  })
+
+  it('모멘텀점수 내림차순 [B,A,C,D], 오름차순 [C,A,B,D] — 결측 D는 항상 맨 뒤', async () => {
+    vi.mocked(client.get).mockResolvedValue(sortMockResponse)
+    const { container } = render(<ThemeAnalysis />)
+
+    await waitFor(() => {
+      expect(container.querySelector('tbody tr')).not.toBeNull()
+    })
+
+    fireEvent.click(screen.getByText('모멘텀점수'))
+    expect(rowNames(container)).toEqual(['B', 'A', 'C', 'D'])
+
+    fireEvent.click(screen.getByText('모멘텀점수'))
+    expect(rowNames(container)).toEqual(['C', 'A', 'B', 'D'])
+  })
+})
+
+describe('ThemeAnalysis — CACHE_VERSION v2로 올라 옛 캐시는 미스 (AC-TTF-012, REQ-TTF-010)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+
+  it("'v1' 항목은 미스라 마운트 때 fetch가 불린다", async () => {
+    const stale = { ...buildCacheEntry('OldV1'), cache_version: 'v1' }
+    localStorage.setItem('theme-analysis-cache-full', JSON.stringify(stale))
+    vi.mocked(client.get).mockResolvedValue(mockOkResponse)
+
+    render(<ThemeAnalysis />)
+
+    await waitFor(() => {
+      const calls = vi.mocked(client.get).mock.calls
+      expect(calls.some(([url]) => url === '/themes/v2/snapshot')).toBe(true)
+    })
+  })
+
+  it("'v2' 항목은 히트라 fetch가 불리지 않는다", async () => {
+    const fresh = { ...buildCacheEntry('FreshV2'), cache_version: 'v2' }
+    localStorage.setItem('theme-analysis-cache-full', JSON.stringify(fresh))
+    vi.mocked(client.get).mockResolvedValue(mockOkResponse)
+
+    render(<ThemeAnalysis />)
+
+    await waitFor(() => {
+      expect(screen.getAllByText('FreshV2').length).toBeGreaterThan(0)
     })
     expect(vi.mocked(client.get)).not.toHaveBeenCalled()
   })

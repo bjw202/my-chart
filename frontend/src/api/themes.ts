@@ -7,10 +7,12 @@ export interface ThemeItem {
   theme_id: number
   theme_name: string
   change_pct: number
-  change_pct_3d: number
-  momentum_score?: number
+  // 모바일 API가 3일 값을 주지 않아 결측(null)이 정상값이다 (REQ-TTF-001·005)
+  change_pct_3d: number | null
+  momentum_score?: number | null
   breadth_ratio?: number
-  top_stocks_preview?: string
+  // 빈 topItems는 결측(null)으로 온다 — 빈 문자열이 아니다 (REQ-TTF-008·009)
+  top_stocks_preview?: string | null
   theme_description?: string | null // V2 추가 (REQ-NT3-002): 테마 설명 — sectorDescription 매핑
 }
 

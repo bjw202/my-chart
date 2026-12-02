@@ -22,7 +22,9 @@ const COLUMNS: { label: string; field: string; align: 'left' | 'right' }[] = [
   { label: '대표종목', field: 'top_stocks_preview', align: 'left' },
 ]
 
-function getChangePctColor(value: number): string {
+function getChangePctColor(value: number | null | undefined): string {
+  // 결측(null·undefined)은 배경을 입히지 않는다 — 런타임 비교 전에 명시적으로 걸러낸다 (REQ-TTF-005)
+  if (value == null) return 'transparent'
   if (value > 0) return `rgba(38, 166, 154, ${Math.min(Math.abs(value) / 10, 0.4)})`
   if (value < 0) return `rgba(239, 83, 80, ${Math.min(Math.abs(value) / 10, 0.4)})`
   return 'transparent'

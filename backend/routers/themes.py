@@ -8,8 +8,11 @@ router = APIRouter()
 
 
 def _records(df) -> list:
-    # 빈 DataFrame 안전 처리
-    return df.to_dict(orient="records") if not df.empty else []
+    # pandas 3는 숫자 열뿐 아니라 문자열 열의 None도 NaN으로 만든다 — 모든 열을 NaN→None으로
+    # 정규화해야 응답 직렬화(ValueError: Out of range float values are not JSON compliant)를 막는다 (REQ-TTF-004)
+    if df.empty:
+        return []
+    return df.astype(object).where(df.notna(), None).to_dict(orient="records")
 
 
 @router.get("/themes/snapshot")

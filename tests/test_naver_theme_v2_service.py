@@ -551,3 +551,56 @@ def test_collect_and_analyze_v2_live():
     assert len(result.themes_df) >= 1
     assert result.themes_df["theme_description"].notna().sum() >= 1
     assert result.stocks_df["stock_description"].notna().sum() >= 1
+
+
+# ---------------------------------------------------------------------------
+# SPEC-THEME-TABLE-FIX-001 — AC-TTF-002(상위 N 불변·3일/모멘텀 결측), AC-TTF-009(1)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+def test_strong_themes_order_and_missing_3d_momentum():
+    """AC-TTF-002 (REQ-TTF-002·003): 상위 N 순서·집합 불변, 3일·모멘텀은 결측.
+
+    결측 판정은 DataFrame 단계에서 pd.isna로 한다 — is None 금지(숫자 열도 구현에 따라 NaN).
+    """
+    with _make_service_mock():
+        result = collect_and_analyze_v2(top_n_themes=5, skip_details=True)
+
+    st = result.strong_themes_df
+
+    # (1) [불변] 상위 N 순서: change_pct 내림차순 그대로
+    assert st["theme_name"].tolist() == ["전선", "AI 로봇", "2차전지", "보합테마", "하락테마"], (
+        f"상위 N 순서가 바뀌었다: {st['theme_name'].tolist()}"
+    )
+
+    # (2) 3일 등락률 결측 — 0.0 가짜 값 금지
+    assert st["change_pct_3d"].isna().all(), (
+        f"change_pct_3d에 결측 아닌 값이 남았다: {st['change_pct_3d'].tolist()}"
+    )
+
+    # (3) [대조] 모멘텀점수 결측 — V1 식(analyzer 무수정)이 None 열에서 NaN을 만든다
+    assert st["momentum_score"].isna().all(), (
+        f"momentum_score에 숫자가 남았다: {st['momentum_score'].tolist()}"
+    )
+
+
+@pytest.mark.unit
+def test_strong_themes_carries_top_stocks_preview():
+    """AC-TTF-009(1) (REQ-TTF-009): 파서가 만든 top_stocks_preview가 strong_themes에 실린다.
+
+    빈 topItems(402)의 결측 판정은 pd.isna — pandas 3는 문자열 열의 None을 NaN으로 바꾼다.
+    """
+    with _make_service_mock():
+        result = collect_and_analyze_v2(top_n_themes=5, skip_details=True)
+
+    st = result.strong_themes_df
+    preview_by_id = st.set_index("theme_id")["top_stocks_preview"]
+
+    assert preview_by_id[178] == "KBI메탈"
+    assert preview_by_id[200] == "로봇테크"
+    assert preview_by_id[301] == "SK하이닉스"
+    assert preview_by_id[503] == "하락종목A"
+    assert pd.isna(preview_by_id[402]), (
+        f"402의 결측이 아니다: {preview_by_id[402]!r} — pandas가 만든 NaN도 결측으로 판정해야 한다"
+    )
