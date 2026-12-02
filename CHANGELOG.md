@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (신규 상장 결측 — 52주 고점·RS 등급이 비어 있는 종목에 값이 없는 사유를 종목 표에 보여 준다 — SPEC-NEW-LISTING-GAP-001, 카드 t41, 2026-12-03)
+
+- **RS 칸과 52W고 칸이 "값이 없는 이유"를 보여 준다** — 지금까지 거래정지·신규 상장 종목의 RS 칸은 서비스가 결측을 0.0으로 바꿔 내보내 "RS 0"으로 보였고, 52W고 칸은 값 없음과 근접 아님을 똑같은 `–`로 그렸다. `/api/stage/overview` 응답의 모든 종목에 선택 필드 `rs_missing_reason`(`halted` / `insufficient_history` / `excluded` / null)이 붙고(REQ-NLG-005), 종목 표의 RS 칸은 사유가 있으면 값을 그리지 않고 사유를 그린다: 이력 부족은 "계산 불가"(53주 미만 툴팁), 거래정지·집계 제외는 `–`와 각각의 툴팁(REQ-NLG-008). 52W고 칸은 `near_52w_high`가 명시적 null일 때만 "계산 불가"(52주 이력 부족 툴팁)이고 false·true·필드 없음은 지금처럼 `–`·`●`·`–`다(REQ-NLG-009). 값을 억지로 계산해 채우는 안은 2026-12-03에 기각했다
+- **사유는 3분류고 한 종목에 정확히 하나다** — 사전 확인(research.md, 운영 DB 읽기 전용 재집계)에서 결측은 "상장 1년 미만" 하나가 아니라 거래정지 105 · 이력 부족(53주 미만) 37 · 적재 코드 부수효과(`SMA40_Trend_4M` NULL로 `dropna`에 걸림) 9의 세 원인임이 드러났다(합 151, 2026-12-03 측정). 서비스 계층의 순수 함수가 판정 순서(`Volume=0` → halted, `RS_12M` 원시값 NULL → insufficient_history, 그 밖 → excluded)로 하나만 붙인다(REQ-NLG-003). "상장 1년 미만" 문구는 쓰지 않는다 — 상장일 열이 어느 DB에도 없고 결측의 69%는 거래정지다
+- **기존 값과 기존 화면은 그대로다** — 결측 종목의 `rs_12m`은 지금처럼 0.0으로 나간다(REQ-NLG-006, SPEC-RS-REBALANCE-001 REQ-RSR-014 이름·의미 불변). RS 등급이 있는 종목(등급 0.0이어도)은 사유가 null이고 응답은 `rs_missing_reason: null` 추가 외에 바뀌지 않는다(REQ-NLG-013 — 동결 기준선 비교 시험의 제외 키 집합(`PBG_STRIP_KEYS`·`TV_STRIP_KEYS`)에 새 키를 더해 전 RED → 후 GREEN 실증). 열기 배지는 `rs_1m`으로만 정해지고 사유 필드를 끌어들이지 않는다(REQ-NLG-010). 정렬·필터·Stage 판정·차트 셀은 바뀌지 않는다(REQ-NLG-014, 사용자 결정 Q4)
+- **적재 코드·운영 DB 불변** — `my_chart/db/daily.py`·`weekly.py`·`backend/services/meta_service.py`·`my_chart/analysis/stage_classifier.py`는 바꾸지 않았고(REQ-NLG-001) 운영 DB 해시·수정 시각이 run 시작·끝에서 동일하다(AC-NLG-009). 확장 쿼리는 `Volume`·`RS_12M` 열을 열 존재 확인 후 조건부로 더해 읽는다(`meta_service` `sma5_select` 선례) — 최소 열 픽스처(기존 시험)에서 `no such column`이 나지 않는다(REQ-NLG-004, AC-NLG-011)
+- **검증**: 사유 판정 RED(구현 전 관측) → GREEN, 되돌림 RED 6건 실측(halted 분기 제거·스키마 선언 제거·RS 칸 분기 제거·52W고 3항 복원·배지 조건 추가·컨테이너 전달 필드 제거 — 마지막은 컨테이너 RED + 자식 단위 GREEN 공존으로 [HARD §A.4] 규칙 실증). 라이브 대조(운영 DB `mode=ro`): 독립 SQL 기대 집합과 서비스 판정의 집합 동치(105/37/9, 교집합 ∅, 합집합 = M 151) + insufficient_history 분기 제거 시 I 0/37·E 46/9 DIFF로 되돌림 RED 관측. 프런트 대상 18파일 111통과(신규 10 포함), `tsc` app·test 오류 0건, 전체 회귀는 progress.md §E.2 참조
+- **알려진 제약**: 섹터 평균 RS·버블·테마 표는 사유 필드를 읽지 않아 결측 종목의 RS를 여전히 0으로 계산에 넣는다(spec.md §6 — 후속 SPEC). 화면 연결 시험(AC-NLG-014)은 병합 뒤 리더가 dev 서버 재시작 후 ego-browser로 한다(작업자 서버 기동 금지)
+
 ### Added (데이터 신선도와 1주 수익률 정의 — DB 업데이트 후 재조회·테마 기준 시각·1W 정의 통일·주봉 잔존 행 점검 — SPEC-DATA-FRESHNESS-001, 카드 t37, 2026-12-02)
 
 - **DB 업데이트가 끝나면 새로고침 없이 화면 숫자가 새 기준일로 바뀐다** — 업데이트 상태 스트림에 종결 상태(`status`·`error_message`)가 추가돼 프론트가 진행률 100% 추정 대신 명시적 성공·실패로 완료를 판정한다(REQ-DFR-001·002). 성공 종결마다 전용 데이터 갱신 신호(`dataVersion`)를 정확히 한 번 올리고, 테마 탭을 뺀 마운트된 화면이 이 신호로 TTL 캐시를 건너뛰고 1회씩 재조회한다(사용자 결정 D5=A, REQ-DFR-003). 스크린은 마지막 적용 필터로만 재실행하고(REQ-DFR-004), 차트 셀은 보이는 셀만 신호 때 1회·숨어 탑재만 된 셀은 탭이 다시 보일 때 1회이다(D5-셀=(a), REQ-DFR-016). 백엔드는 성공 종결 직전에 종목 분석 캐시를 비운다(REQ-DFR-005). 실패는 백엔드 오류 문구를, 종결 없이 닫힌 스트림은 "상태 확인 불가"를 버튼 근처에 보인다

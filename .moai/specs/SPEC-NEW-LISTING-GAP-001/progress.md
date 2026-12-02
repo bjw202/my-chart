@@ -64,6 +64,12 @@ run 단계(2026-12-03). 작업 위치: 워크트리 `t41`, 브랜치 `WT-new-lis
 - Gaps: AC-NLG-014(라이브 화면) 미관측 — 병합 뒤 리더 몫. 커버리지 수치 미측정 — acceptance가 요구하지 않음. AC-NLG-003의 관측 기준선은 캡처 스크립트로 새로 만들고 strip 전처리를 했음(동결 디렉터에 캡처 JSON 부재 — 위 M0 기록).
 - Residual-risk: `_missing_reason`의 Volume NULL(열은 있고 값이 NULL) 종목은 halted를 내지 않고 insufficient_history로 떨어지는데, 독립 SQL 기대 집합의 3치 논리에서는 어느 집합에도 속하지 않는다 — 현재 운영 DB에는 그런 종목이 없음(합 151 = M 실증). DB에 NULL Volume이 생기면 재확인 필요.
 
+## §E.4 Sync-phase Audit-Ready Signal
+
+sync_commit_sha: pending-backfill (이 커밋은 자기 SHA를 모른다 — 다음 커밋에서 되돌려 적는다)
+sync_complete_at: 2026-12-03
+sync_scope: CHANGELOG.md [Unreleased] 항목 추가(t37 항목 보존), spec.md frontmatter status in-progress→completed(3-phase close), progress.md §E.4. plan.md·acceptance.md 본문은 고치지 않았다. PR 없음(공통 규칙 4 — push·main 병합은 리더 몫).
+
 ## 사전 확인 요약 (research.md)
 
 | 항목 | 카드(11-30) | 측정(12-03, 데이터 12-01) |
