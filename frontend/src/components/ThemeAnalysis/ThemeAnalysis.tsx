@@ -3,15 +3,62 @@
 // @MX:SPEC: SPEC-NAVER-THEME-001 REQ-NT-R-001, REQ-NT-R-002, SPEC-NAVER-THEME-003 REQ-NT3-007 / REQ-NT3-015 / REQ-NT3-016
 // @MX:NOTE: [AUTO] retry 패턴은 race-safe — useEffect cleanup(cancelled flag, ba3f20c) + retryNonce trigger
 // @MX:NOTE: [AUTO] localStorage 캐시는 cache_version='v2' 매칭 시에만 사용. mount/mode 변경 시 cache 우선 → cache miss이면 fetch + 결과를 cache에 write. 갱신은 명시적 🔄 버튼만 트리거 (자동 만료 없음, REQ-NT3-015/016, v1.0.5)
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import type { ReactElement } from 'react'
 import { ThemeRankingTable } from './ThemeRankingTable'
 import { ThemeDetailPanel } from './ThemeDetailPanel'
 import type { ThemesSnapshotResponse, ThemeItem } from '../../api/themes'
 import { fetchThemesSnapshot, fetchThemesQuick } from '../../api/themes'
+import { fetchLastUpdated } from '../../api/db'
+import { useDataVersion } from '../../contexts/DataLoadContext'
 import { useEffect } from 'react'
 
 type LoadMode = 'quick' | 'full'
+
+// ── SPEC-DATA-FRESHNESS-001 REQ-DFR-007/008 도우미 ──────────────────────────
+// 이 파일 안에 두는 이유: run 허용 목록에 새 util 파일이 없다(계획 §E 확정 표).
+
+/** 시간대 없는 서버 지역 시각(YYYY-MM-DDTHH:MM:SS[.f{1,6}])을 지역 벽시 시각으로 읽는다.
+ * 밀리초 아래 자릿수는 버린다(REQ-DFR-008 — 엔진 의존 해석 차단). 오프셋이 붙은 값은
+ * 표준 Date 파싱에 맡긴다. 파싱 불가는 null(읽기 실패와 같은 취급). */
+export function parseDbUpdateTime(raw: string | null | undefined): Date | null {
+  if (!raw) return null
+  const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?$/.exec(raw)
+  if (m) {
+    const ms = m[2] ? Number(m[2].slice(0, 3).padEnd(3, '0')) : 0
+    const d = new Date(m[1]) // 'Z' 없음 — 브라우저 지역 시각(=서버 지역 시각 전제)
+    if (Number.isNaN(d.getTime())) return null
+    return new Date(d.getTime() + ms)
+  }
+  const d = new Date(raw)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+/** 테마 수집 시각(UTC 오프셋 포함 ISO)을 시점으로 읽는다. 파싱 불가는 null. */
+export function parseCollectedAt(raw: string | null | undefined): Date | null {
+  if (!raw) return null
+  const d = new Date(raw)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+/** 경과 시간 문구 — 내림, 1분 미만·음수(기기 시계 차이)는 "방금"(REQ-DFR-008). */
+export function formatElapsed(collectedAt: Date, now: Date): string {
+  const elapsedMs = now.getTime() - collectedAt.getTime()
+  if (elapsedMs < 60_000) return '방금'
+  const minutes = Math.floor(elapsedMs / 60_000)
+  if (minutes < 60) return `${minutes}분 전`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}시간 전`
+  const days = Math.floor(hours / 24)
+  return `${days}일 전`
+}
+
+/** 지역 시각 HH:mm 표기(REQ-DFR-007). */
+export function formatLocalClock(d: Date): string {
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  return `${hh}:${mm}`
+}
 
 // REQ-NT3-015 (v1.0.5): localStorage 캐시 schema 버전. backend 응답 schema 변경 시 올려서 자동 무효화.
 // SPEC-THEME-TABLE-FIX-001 (REQ-TTF-010): 응답이 change_pct_3d=null(결측)·top_stocks_preview를 실어 보내므로
@@ -28,14 +75,14 @@ interface CacheEntry {
   data: ThemesSnapshotResponse
 }
 
-function readCache(mode: LoadMode): ThemesSnapshotResponse | null {
+function readCacheEntry(mode: LoadMode): { data: ThemesSnapshotResponse; savedAt: string | null } | null {
   try {
     const raw = localStorage.getItem(getCacheKey(mode))
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<CacheEntry>
     if (parsed?.cache_version !== CACHE_VERSION) return null
     if (!parsed.data) return null
-    return parsed.data as ThemesSnapshotResponse
+    return { data: parsed.data as ThemesSnapshotResponse, savedAt: parsed.saved_at ?? null }
   } catch {
     // 손상된 JSON, localStorage 접근 불가 등 → silent miss
     return null
@@ -85,6 +132,33 @@ export function ThemeAnalysis(): ReactElement {
   const [selectedThemeId, setSelectedThemeId] = useState<number | null>(null)
   const [sortField, setSortField] = useState('change_pct')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
+  // REQ-DFR-007 — 응답 출처(캐시 여부)와 캐시 저장 시각. 네트워크 조회면 source가
+  // 'network'가 되고 캐시 표시·저장 시각은 보이지 않는다.
+  const [sourceInfo, setSourceInfo] = useState<{ source: 'cache' | 'network'; savedAt: string | null }>({ source: 'network', savedAt: null })
+  // REQ-DFR-008 — DB 마지막 업데이트 시각 원문(/api/db/last-updated). 읽기 실패는 null.
+  const [dbUpdatedRaw, setDbUpdatedRaw] = useState<string | null>(null)
+
+  // REQ-DFR-008 — 데이터 갱신 신호 때 테마 조회 없이 DB 업데이트 시각만 한 번 다시 읽고
+  // 재판정한다(메타데이터 읽기 — REQ-DFR-003 재조회 범위 밖, AC-DFR-003에서 별도 계수).
+  // 첫 값 0은 마운트 때의 초기 읽기와 겹친다. 테마 캐시·테마 조회는 건드리지 않는다(REQ-DFR-006).
+  const dataVersion = useDataVersion()
+  const seenVersionRef = useRef(0)
+  useEffect(() => {
+    if (dataVersion !== seenVersionRef.current) {
+      seenVersionRef.current = dataVersion
+    }
+    let cancelled = false
+    fetchLastUpdated()
+      .then((d) => {
+        if (!cancelled) setDbUpdatedRaw(d.last_updated)
+      })
+      .catch(() => {
+        if (!cancelled) setDbUpdatedRaw(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [dataVersion])
 
   useEffect(() => {
     // race condition 방지: 이전 fetch가 진행 중일 때 mode가 변경되면
@@ -94,12 +168,13 @@ export function ThemeAnalysis(): ReactElement {
     let cancelled = false
 
     // REQ-NT3-015 (v1.0.5): localStorage 캐시 우선 읽기. cache hit이면 fetch skip + 즉시 표시.
-    const cached = readCache(mode)
+    const cached = readCacheEntry(mode)
     if (cached) {
-      setData(cached)
+      setData(cached.data)
+      setSourceInfo({ source: 'cache', savedAt: cached.savedAt })
       setLoading(false)
       setError(null)
-      const list = cached.strong_themes ?? cached.themes
+      const list = cached.data.strong_themes ?? cached.data.themes
       if (selectedThemeId == null && list.length > 0) {
         setSelectedThemeId(list[0].theme_id)
       }
@@ -110,6 +185,7 @@ export function ThemeAnalysis(): ReactElement {
 
     setLoading(true)
     setError(null)
+    setSourceInfo({ source: 'network', savedAt: null })
     const promise = mode === 'quick'
       ? fetchThemesQuick()
       : fetchThemesSnapshot()
@@ -196,6 +272,25 @@ export function ThemeAnalysis(): ReactElement {
 
   const multiThemeStocks = data?.multi_theme_stocks ?? []
 
+  // REQ-DFR-007/008 — 표시용 파생 값. 수집 시각은 지역 시각 형식으로, 출처가 캐시면
+  // 저장 시각과 캐시 표시를 더한다. 경과 시간과 오래됨 판정은 수집 시각만 쓰고
+  // saved_at 은 쓰지 않는다. 파싱 불가면 경과·배지를 모두 내지 않는다(REQ-DFR-008).
+  const collectedAtRaw = data?.metadata?.collected_at ?? null
+  const collectedDate = parseCollectedAt(collectedAtRaw)
+  const lastUpdatedDate = parseDbUpdateTime(dbUpdatedRaw)
+  // 시점 비교(REQ-DFR-008) — 문자열 비교가 아니다. DB 업데이트가 수집보다 늦으면 오래됨(규칙 (i)).
+  const stale = collectedDate != null && lastUpdatedDate != null
+    && lastUpdatedDate.getTime() > collectedDate.getTime()
+  const elapsedText = collectedDate != null ? formatElapsed(collectedDate, new Date()) : null
+  const collectedDisplay = collectedAtRaw
+    ? (collectedDate ? formatLocalClock(collectedDate) : collectedAtRaw)
+    : null
+  const savedDate = parseCollectedAt(sourceInfo.savedAt)
+  const savedDisplay = sourceInfo.savedAt
+    ? (savedDate ? formatLocalClock(savedDate) : sourceInfo.savedAt)
+    : null
+  const fromCache = sourceInfo.source === 'cache'
+
   return (
     <div className="sector-analysis">
       {/* 툴바: 로딩 모드 선택 + 갱신 버튼 */}
@@ -236,8 +331,23 @@ export function ThemeAnalysis(): ReactElement {
           🔄 갱신
         </button>
         {data?.metadata && (
-          <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 12 }}>
-            {data.metadata.collected_at} | 테마 {data.metadata.theme_count}개 | {data.metadata.elapsed_sec}초
+          <span className="theme-time-info" style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 12 }}>
+            {collectedDisplay && <span className="theme-collected-time">{collectedDisplay}</span>}
+            {' | '}테마 {data.metadata.theme_count}개 | {data.metadata.elapsed_sec}초
+            {fromCache && savedDisplay && (
+              <span className="theme-saved-time"> | 저장 {savedDisplay}</span>
+            )}
+            {fromCache && (
+              <span className="theme-cache-indicator" data-testid="theme-cache-indicator"> | 캐시</span>
+            )}
+            {elapsedText && (
+              <span className="theme-elapsed-time" data-testid="theme-elapsed-time"> · {elapsedText}</span>
+            )}
+            {stale && (
+              <span className="theme-stale-badge" data-testid="theme-stale-badge" title="DB가 이 테마 데이터보다 나중에 업데이트됐습니다">
+                오래됨
+              </span>
+            )}
           </span>
         )}
       </div>

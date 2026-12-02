@@ -2935,3 +2935,24 @@ html, body, #root {
 .pbg-badge--overheated { background: rgba(244,114,182,0.2); color: #f472b6; }
 .pbg-badge--missing { background: transparent; color: #6b7280; }
 .pbg-weekly30-marker { margin-left: 3px; font-size: 10px; color: #94a3b8; }
+
+/* ── SPEC-DATA-FRESHNESS-001 (M3/M4): 테마 신선도 문구·배지, 1W 정의·구간 툴팁 ──
+   기존 규칙 무변경 — 이 카드의 새 클래스 묶음만 파일 끝에 둔다(plan §F2 위치 규칙). */
+.theme-time-info { display: inline-flex; align-items: center; gap: 0; white-space: nowrap; }
+.theme-collected-time { color: var(--text-secondary); }
+.theme-saved-time { color: var(--text-muted); }
+.theme-cache-indicator { color: var(--text-secondary); font-weight: 600; }
+.theme-elapsed-time { color: var(--text-muted); }
+.theme-stale-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.16);
+  cursor: help;
+}
+.def-tooltip { cursor: help; text-decoration: underline dotted rgba(148, 163, 184, 0.7); text-underline-offset: 2px; }
