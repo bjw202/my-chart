@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
+import threading
 import time
 import unittest.mock as mock
 
@@ -212,3 +213,91 @@ def test_fetch_theme_list_sends_cursor():
     sent = mocked_get.call_args.kwargs["params"]
     assert sent["cursor"] == "Mzc5LDQuMDM"
     assert "page" not in sent
+
+
+# ---------------------------------------------------------------------------
+# SPEC-THEME-TAGS-001 — 상세 호출의 cursor 인자 (REQ-TTG-001·007)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+def test_fetch_theme_detail_without_cursor_sends_base_params():
+    """cursor를 주지 않으면 BASE 시점과 같은 파라미터다(REQ-TTG-007 무변경)."""
+    with mock.patch(
+        "backend.services.naver_theme_v2.crawler.requests.Session.get",
+        return_value=_ok_detail_response(),
+    ) as mocked_get:
+        crawler.fetch_theme_detail(theme_id=178)
+
+    sent = mocked_get.call_args.kwargs["params"]
+    assert "cursor" not in sent
+    assert sent["page"] == 1
+    assert sent["pageSize"] == config.DETAIL_PAGE_SIZE
+    assert sent["sectorType"] == "theme"
+    assert sent["sectorCode"] == "178"
+
+
+@pytest.mark.unit
+def test_fetch_theme_detail_sends_cursor_keeps_page():
+    """다음 쪽 요청은 cursor를 되돌려 보내고, page 값은 바꾸지 않는다."""
+    with mock.patch(
+        "backend.services.naver_theme_v2.crawler.requests.Session.get",
+        return_value=_ok_detail_response(),
+    ) as mocked_get:
+        crawler.fetch_theme_detail(theme_id=178, cursor="MTIzNzAw")
+
+    sent = mocked_get.call_args.kwargs["params"]
+    assert sent["cursor"] == "MTIzNzAw"
+    assert sent["page"] == 1
+
+
+@pytest.mark.unit
+def test_detail_requests_keep_process_wide_interval_under_two_threads():
+    """AC-TTG-006 (가): 두 스레드가 동시에 요청해도 연속 두 요청 간격이 설정 값 이상이다.
+
+    판정 전에 설정 값 > 0을 단언하고 기준값은 그 시점 설정에서 읽는다(§A AC-TTG-006).
+    """
+    monkey_sleep = 0.05
+    import backend.services.naver_theme_v2.config as nt2_config
+
+    old_sleep, old_backoff = nt2_config.REQUEST_SLEEP_SECONDS, nt2_config.RETRY_BACKOFF_SECONDS
+    nt2_config.REQUEST_SLEEP_SECONDS = monkey_sleep
+    nt2_config.RETRY_BACKOFF_SECONDS = 0
+    try:
+        assert nt2_config.REQUEST_SLEEP_SECONDS > 0
+        threshold = nt2_config.REQUEST_SLEEP_SECONDS
+
+        call_times: list[float] = []
+        times_lock = threading.Lock()
+
+        def fake_get(*args, **kwargs):
+            with times_lock:
+                call_times.append(time.monotonic())
+            resp = mock.MagicMock()
+            resp.status_code = 200
+            resp.headers = {"Content-Type": "application/json"}
+            resp.json.return_value = _load("detail_synthetic.json")
+            return resp
+
+        def worker() -> None:
+            for i in range(5):
+                crawler.fetch_theme_detail(theme_id=100 + i)
+
+        with mock.patch(
+            "backend.services.naver_theme_v2.crawler.requests.Session.get",
+            side_effect=fake_get,
+        ):
+            threads = [threading.Thread(target=worker) for _ in range(2)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+
+        assert len(call_times) == 10
+        ordered = sorted(call_times)
+        gaps = [b - a for a, b in zip(ordered, ordered[1:])]
+        shortest = min(gaps)
+        assert shortest >= threshold, f"최단 간격 {shortest:.4f}s < {threshold}s"
+    finally:
+        nt2_config.REQUEST_SLEEP_SECONDS = old_sleep
+        nt2_config.RETRY_BACKOFF_SECONDS = old_backoff

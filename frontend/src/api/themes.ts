@@ -81,3 +81,48 @@ export async function fetchThemesQuick(topN?: number): Promise<ThemesQuickRespon
   const response = await client.get('/themes/v2/quick', { params: { top_n: topN } })
   return response.data as ThemesQuickResponse
 }
+
+// ---------------------------------------------------------------------------
+// 종목→테마 태그 (SPEC-THEME-TAGS-001 REQ-TTG-011·015)
+// stage 응답과 합치지 않는 별도 엔드포인트다(사용자 결정 Q5).
+// ---------------------------------------------------------------------------
+
+// 하나의 연결 — 종목이 속한 테마 하나. members는 소속 종목 수(표시 순서를 정한다, Q4).
+export interface ThemeTagEntry {
+  theme_id: number
+  theme_name: string
+  members: number
+}
+
+// 수집 상태 — spec.md §3.0의 필드 그대로다.
+export interface ThemeTagsStatus {
+  state: 'idle' | 'running' | 'done' | 'failed'
+  started_at: string | null
+  finished_at: string | null
+  themes_read: number
+  link_count: number
+  error_count: number
+  failure_reason: string | null
+}
+
+export interface StockThemeTagsResponse {
+  status: ThemeTagsStatus
+  completed_at: string | null
+  tags: Record<string, ThemeTagEntry[]>
+}
+
+export async function fetchStockThemeTags(): Promise<StockThemeTagsResponse> {
+  const response = await client.get('/themes/v2/stock-tags')
+  return response.data as StockThemeTagsResponse
+}
+
+export async function startStockThemeTagsCollect(): Promise<{ status: ThemeTagsStatus }> {
+  // 202 — 이미 수집 중이어도 409가 아니라 202·running이 온다(R7: client.ts의 409 문구 변환 회피)
+  const response = await client.post('/themes/v2/stock-tags/collect')
+  return response.data as { status: ThemeTagsStatus }
+}
+
+export async function fetchStockThemeTagsStatus(): Promise<{ status: ThemeTagsStatus }> {
+  const response = await client.get('/themes/v2/stock-tags/status')
+  return response.data as { status: ThemeTagsStatus }
+}

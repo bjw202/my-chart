@@ -65,6 +65,20 @@ def parse_list_next_cursor(response_json: dict) -> Optional[str]:
     return result.get("cursor") or None
 
 
+def parse_detail_next_cursor(response_json: dict) -> Optional[str]:
+    """상세 응답의 다음 페이지 cursor. 목록과 같은 규칙(isSuccess·hasNext·cursor).
+
+    SPEC-THEME-TAGS-001 REQ-TTG-001·003. hasNext=True인데 cursor가 없거나
+    빈 문자열이면 None을 돌려주고, 수집기가 그것을 끊긴 cursor로 판정한다.
+    """
+    if not response_json.get("isSuccess"):
+        return None
+    result = response_json.get("result") or {}
+    if not result.get("hasNext"):
+        return None
+    return result.get("cursor") or None
+
+
 def parse_theme_detail(response_json: dict, theme_id: int) -> Optional[dict]:
     """Detail endpoint 응답을 V1 stocks_df row dict 리스트로 변환."""
     if not response_json.get("isSuccess"):

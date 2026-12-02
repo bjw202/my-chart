@@ -13,6 +13,8 @@ import { DataStatusBar } from '../common/DataStatusBar'
 import { EmptyStateWithCause } from '../common/EmptyStateWithCause'
 import { filterCandidates } from './stockFilter'
 import { usePublishVisibleCount } from '../../contexts/ScreenContext'
+import { useThemeTags } from './useThemeTags'
+import { ThemeTagsCollectBar } from './ThemeTagsCollectBar'
 
 // 백엔드 미응답 시 재시도 설정 (2초, 4초, 8초) — §1.2 보존 8. M6 부터 실제 백오프는
 // DataLoadContext.RETRY_DELAYS_MS 가 수행하며, 이 상수는 같은 값을 유지한다(계약 공유).
@@ -51,6 +53,8 @@ export function StockExplorer(): ReactElement {
   // sectorFilter 는 지역 상태가 아니다 — 스코프 추종 토글이 true 일 때만 전역 selectedSector 로 필터 (AC-SUX-007).
   const sectorFilter = sectorScopeFollow ? selectedSector : null
   const [selectedStocks, setSelectedStocks] = useState<Set<string>>(new Set())
+  // @MX:NOTE: 행이 아니라 컨테이너가 태그를 넘긴다 — 웨이브 3 전례(pbg_thresholds 미전달), AC-TTG-010
+  const themeTags = useThemeTags(activeTab === 'stock-explorer')
 
   // TR-16 (REQ-SUX-013 / AC-SUX-015): 모집단(selectedSector) 변경 시 selectedStocks 초기화.
   //   render-time adjustment 패턴(React 권장) — effect 내 setState lint 회피.
@@ -241,6 +245,8 @@ export function StockExplorer(): ReactElement {
         </div>
       </div>
 
+      <ThemeTagsCollectBar themeTags={themeTags} />
+
       {/* Stage distribution bar — AC-SUX-029: sectorScopeFollow 시 선택 섹터 분포(by_sector) 사용 */}
       <StageDistributionBar
         distribution={sectorDistribution ?? data.distribution}
@@ -285,6 +291,7 @@ export function StockExplorer(): ReactElement {
           selectedStocks={selectedStocks}
           collapseLevel={collapseLevel}
           pbgThresholds={data.pbg_thresholds ?? null}
+          themeTags={themeTags}
         />
       </div>
     </div>

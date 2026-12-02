@@ -304,3 +304,164 @@ def test_v2_responses_carry_top_stocks_preview(monkeypatch):
                 assert got is None, f"{path}: theme {theme_id}의 결측이 null이 아니다: {got!r}"
             else:
                 assert got == want, f"{path}: theme {theme_id}: {got!r} != {want!r}"
+
+
+# ---------------------------------------------------------------------------
+# SPEC-THEME-TAGS-001 AC-TTG-009 [대조] — 태그·수집 엔드포인트 (REQ-TTG-011·015)
+#
+# §A-5: 라우터만 붙인 FastAPI() 앱 + with 없는 TestClient(lifespan 미기동),
+# 수집 함수는 호출 기록 대역으로 바꿔 시험 중 진짜 수집 스레드가 돌지 않게 한다.
+# ---------------------------------------------------------------------------
+
+
+def _tags_status(state: str = "done") -> dict:
+    return {
+        "state": state,
+        "started_at": "2026-12-02T15:00:00+09:00" if state != "idle" else None,
+        "finished_at": "2026-12-02T15:30:00+09:00" if state in ("done", "failed") else None,
+        "themes_read": 265 if state == "done" else 0,
+        "link_count": 6559 if state == "done" else 0,
+        "error_count": 2 if state == "done" else 0,
+        "failure_reason": None,
+    }
+
+
+def _stored_result() -> dict:
+    return {
+        "completed_at": "2026-12-02T15:30:00+09:00",
+        "themes_read": 2,
+        "link_count": 4,
+        "errors": [],
+        "links": [
+            {"stock_code": "311690", "theme_id": 178, "theme_name": "가테마", "members": 30},
+            {"stock_code": "311690", "theme_id": 200, "theme_name": "나테마", "members": 12},
+            {"stock_code": "311690", "theme_id": 301, "theme_name": "다테마", "members": 90},
+            {"stock_code": "005930", "theme_id": 178, "theme_name": "가테마", "members": 30},
+        ],
+    }
+
+
+def _tags_app(monkeypatch, *, stored, status):
+    from fastapi import FastAPI
+
+    from backend.routers import themes as themes_router
+    from backend.services.naver_theme_v2 import stock_tags
+
+    monkeypatch.setattr(stock_tags, "read_tags", lambda: stored)
+    monkeypatch.setattr(stock_tags, "get_status", lambda: dict(status))
+    app = FastAPI()
+    app.include_router(themes_router.router)
+    return app
+
+
+@pytest.mark.unit
+def test_stock_tags_endpoint_returns_grouped_tags_with_status(monkeypatch):
+    """AC-TTG-009 (가): 저장된 결과를 종목 코드별로 묶고 상태를 함께 돌려준다."""
+    from fastapi.testclient import TestClient
+
+    app = _tags_app(monkeypatch, stored=_stored_result(), status=_tags_status("done"))
+    client = TestClient(app)
+
+    resp = client.get("/themes/v2/stock-tags")
+    assert resp.status_code == 200
+    payload = _strict_json_loads(resp.text)  # NaN 토큰 없음
+
+    tags = payload["tags"]
+    assert set(tags) == {"311690", "005930"}
+    assert len(tags["311690"]) == 3
+    entry = tags["311690"][0]
+    assert set(entry) == {"theme_id", "theme_name", "members"}
+    assert entry["members"] == 30
+    assert payload["completed_at"] == "2026-12-02T15:30:00+09:00"
+    status = payload["status"]
+    assert status["state"] == "done"
+    assert status["finished_at"] == "2026-12-02T15:30:00+09:00"
+    assert status["error_count"] == 2
+
+
+@pytest.mark.unit
+def test_stock_tags_endpoint_empty_when_nothing_stored(monkeypatch):
+    """AC-TTG-009 (나): 저장이 없으면 오류 응답이 아니라 200 빈 결과다."""
+    from fastapi.testclient import TestClient
+
+    app = _tags_app(monkeypatch, stored=None, status=_tags_status("idle"))
+    client = TestClient(app)
+
+    resp = client.get("/themes/v2/stock-tags")
+    assert resp.status_code == 200
+    payload = _strict_json_loads(resp.text)
+    assert payload["tags"] == {}
+    assert payload["completed_at"] is None
+    assert payload["status"]["state"] == "idle"
+
+
+def _collect_app(monkeypatch, *, status):
+    from fastapi import FastAPI
+
+    from backend.routers import themes as themes_router
+    from backend.services.naver_theme_v2 import stock_tags
+
+    calls: list[int] = []
+
+    def fake_run_collection():
+        calls.append(1)
+
+    monkeypatch.setattr(stock_tags, "run_collection", fake_run_collection)
+    monkeypatch.setattr(stock_tags, "get_status", lambda: dict(status))
+    monkeypatch.setattr(stock_tags, "read_tags", lambda: None)
+    app = FastAPI()
+    app.include_router(themes_router.router)
+    return app, calls
+
+
+@pytest.mark.unit
+def test_collect_start_returns_202_and_runs_once(monkeypatch):
+    """AC-TTG-009 (다): idle에서 시작 요청은 202·본문 상태 running·수집 1회다."""
+    from fastapi.testclient import TestClient
+
+    app, calls = _collect_app(monkeypatch, status=_tags_status("idle"))
+    client = TestClient(app)
+
+    resp = client.post("/themes/v2/stock-tags/collect")
+    assert resp.status_code == 202  # 409가 아니다
+    payload = _strict_json_loads(resp.text)
+    assert payload["status"]["state"] == "running"
+    assert len(calls) == 1
+
+    status_resp = client.get("/themes/v2/stock-tags/status")
+    assert status_resp.status_code == 200
+    status_payload = _strict_json_loads(status_resp.text)
+    assert "links" not in status_payload  # 상태 엔드포인트는 연결 목록 없이 필드만
+    for key in ("state", "started_at", "finished_at", "themes_read", "link_count", "error_count", "failure_reason"):
+        assert key in status_payload["status"]
+
+
+@pytest.mark.unit
+def test_collect_start_while_running_does_not_start_second(monkeypatch):
+    """AC-TTG-009 (라): 이미 수집 중이면 새 수집을 만들지 않고 202·running을 돌려준다."""
+    from fastapi.testclient import TestClient
+
+    app, calls = _collect_app(monkeypatch, status=_tags_status("running"))
+    client = TestClient(app)
+
+    resp = client.post("/themes/v2/stock-tags/collect")
+    assert resp.status_code == 202  # 409가 아니다
+    payload = _strict_json_loads(resp.text)
+    assert payload["status"]["state"] == "running"
+    assert len(calls) == 0  # 수집 함수 호출 기록이 늘지 않는다
+
+
+@pytest.mark.unit
+def test_stock_tags_routes_registered_in_main_app():
+    """새 엔드포인트 3개가 main 앱에 /api 접두로 등록된다."""
+    from backend.main import app
+
+    routes = [(r.path, getattr(r, "methods", None)) for r in app.routes if hasattr(r, "path")]
+    for path, method in (
+        ("/api/themes/v2/stock-tags", "GET"),
+        ("/api/themes/v2/stock-tags/collect", "POST"),
+        ("/api/themes/v2/stock-tags/status", "GET"),
+    ):
+        assert any(
+            p == path and method in (m or set()) for p, m in routes
+        ), f"{method} {path} 라우트 없음"
