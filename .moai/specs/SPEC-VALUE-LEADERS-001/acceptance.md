@@ -1,10 +1,10 @@
 # SPEC-VALUE-LEADERS-001 수용 기준
 
-> Tier L SPEC(0.2.1)이며 이 파일이 수용 기준의 기준 문서다.
+> Tier L SPEC(0.3.0)이며 이 파일이 수용 기준의 기준 문서다.
 > - 요구사항은 `spec.md` §3(REQ-VLD-001~016)을 따른다.
 > - 기준값 기호(θr5·θb·θx·θc·L·Nud)와 화면 유니버스 U(m)은 `spec.md` §1.4·§1.5를 따른다.
-> - plan.md D-1·D-6에서 기준값이 바뀌면, 아래 기대값 중 기준값에 의존하는 것만 고친다.
-> - AC-VLD-014·015는 plan.md D-13 권장안 A 기준이다. 다른 안이 선택되면 개정한다.
+> - 기준값과 이름·화면 배치는 plan.md §G의 확정된 결정(2026-12-02, D-1~D-13)을 따른다. 아래 기대값은 그 확정값으로 계산했다.
+> - AC-VLD-014·015는 plan.md D-13 확정안(직전 4주 일평균 대비, 일봉 `VolumeWon`, 섹터 표 소속)을 검증한다.
 >
 > 모든 테스트는 임시 SQLite 픽스처 또는 동결 픽스처 `tests/fixtures/frozen/aggregation-2026-08-11/`만 쓴다. 운영 DB(`Output/stock_data_daily.db`)는 열지 않는다.
 
@@ -91,7 +91,7 @@
   grep -nE "^\s+[^#]*compute_sector_bubble\(" my_chart/analysis/sector_advanced.py
   ```
 
-- **Then** 두 출력이 모두 0줄이다. 새 모듈에 종가×거래량 표현이 없고, 전환 알림이 주봉 `Close*Volume` 함수를 더 이상 호출하지 않는다는 뜻이다. 두 번째 grep은 행 시작이 `def`인 정의 줄을 잡지 않는다. plan.md D-13에서 D안이 선택되면 두 번째 grep은 적용하지 않는다.
+- **Then** 두 출력이 모두 0줄이다. 새 모듈에 종가×거래량 표현이 없고, 전환 알림이 주봉 `Close*Volume` 함수를 더 이상 호출하지 않는다는 뜻이다. 두 번째 grep은 행 시작이 `def`인 정의 줄을 잡지 않는다.
 
 ### AC-VLD-004 — 거래대금 비중과 대장 (REQ-VLD-005)
 
@@ -350,11 +350,16 @@
 - **Then** 다음이 모두 성립한다.
   - (1) 새 값 필드는 모두 `{value, reason}` 객체이고, 플래그는 `true`/`false`/`null`이다.
   - (2) 응답 메타에 적용 기준값(θr5·θb·θx·θc·L), 창 길이(5·60·Nud), 실제 기준일 t가 있다.
-  - (3) plan.md D-8에서 확정한 위치에 새 열이 보인다. 결측 값 칸은 "—"이고 `title`(툴팁)에 이유가 들어 있다.
-  - (4) 대장 종목에 대장 표시가 있다.
-  - (5) 표시 단위: 거래대금은 억, 비중은 %, 배수는 ×, 주간 변화는 %p다.
+  - (3) plan.md D-8의 확정 위치에 새 열과 입력이 보인다. 결측 값 칸은 "—"이고 `title`(툴팁)에 이유가 들어 있다.
+    - 섹터 순위 표: 머리글 "그룹액션"·"쏠림"·"대금비중Δ" 열 3개
+    - 종목 표: 머리글 "5일대금(억)"·"거래대금비중"·"상승/하락 대금비" 열 3개
+    - 차트 그리드 탭 필터 막대(`FilterBar`): 라벨 "5일 평균 거래대금 하한(억)" 입력 1개
+  - (4) 대장 종목의 "거래대금비중" 칸에 ★ 표시가 있다.
+  - (5) 표시 단위: 거래대금은 억, 비중은 %, 배수는 ×, 비중 변화("대금비중Δ")는 %p다.
   - (6) 하한 입력에 50을 넣으면 스크린 요청의 하한 필드가 50이다.
-- **AC-VLD-016a (이름 구분)**: 새 거래대금 비중 열의 머리글은 기존 "섹터비중"과 다르다(D-7 확정 이름).
+  - (7) "대금비중Δ" 열의 툴팁 또는 보조 라벨은 "5거래일 변화"이며 "주간"이라는 낱말을 쓰지 않는다(D-11).
+  - (8) 하한 입력의 첫 렌더 상태는 꺼짐이고 이때 스크린 요청의 하한 필드는 `null`이다. 켜면 입력 기본값은 50이다(D-9).
+- **AC-VLD-016a (이름 구분)**: 새 거래대금 비중 열의 머리글은 "거래대금비중"이며 기존 "섹터비중"과 다르다(D-7). 응답 필드 이름은 `tv_share_in_group`이다.
 - 검증: `.venv/bin/pytest backend/tests/test_value_leaders_api.py -q`, `npm --prefix frontend run test -- SectorRankingTableTv StockTableTv LiquidityFilter`
 
 ## 3. 엣지 케이스
@@ -432,8 +437,6 @@ git status --short -- . ':!.moai/specs/SPEC-VALUE-LEADERS-001' ':!.moai/logs' ':
 - `frontend/src/components/StockExplorer/__tests__/StockTableTv.test.tsx` (신규)
 - `frontend/src/components/FilterBar/__tests__/LiquidityFilter.test.tsx` (신규)
 
-조건부 허용 (plan.md D-2가 "하위 업종도 이번 SPEC"일 때만): `backend/services/sector_detail_service.py`, `frontend/src/components/SectorAnalysis/SectorDetailPanel.tsx`와 그 테스트 1개. 이 경우 이 목록을 개정한다.
-
 반드시 나타나면 안 되는 경로:
 - `my_chart/db/daily.py`
 - `tests/conftest.py`
@@ -441,12 +444,13 @@ git status --short -- . ':!.moai/specs/SPEC-VALUE-LEADERS-001' ':!.moai/logs' ':
 - `backend/services/market_service.py`, `backend/schemas/market.py`
 - `frontend/package-lock.json`, `frontend/pnpm-lock.yaml`
 - `frontend/src/components/ChartGrid/ChartCell.tsx`
+- `backend/services/sector_detail_service.py`, `frontend/src/components/SectorAnalysis/SectorDetailPanel.tsx` (하위 업종 수준은 후속 SPEC, plan.md D-2)
 
 이 중 하나를 고쳐야 할 필요가 생기면 run 단계에서 차단 보고를 하고 SPEC을 개정한다.
 
 ## 6. 완료 정의 (Definition of Done)
 
-- [ ] plan.md §G의 결정(D-1~D-13)이 모두 해소되어 spec.md §1.4·§1.5·§3과 이 파일의 기대값에 반영되어 있다
+- [x] plan.md §G의 결정(D-1~D-13)이 확정되어(2026-12-02, 사용자 답변(리더 경유)) spec.md §1.4·§1.5·§3과 이 파일의 기대값에 반영되어 있다 (plan-phase 0.3.0에서 완료)
 - [ ] 사전 단계 기록이 `progress.md` §E.2에 원문으로 있다
   - 가상환경·프론트 의존성 준비
   - 기준 SHA

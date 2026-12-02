@@ -1,7 +1,7 @@
 ---
 id: SPEC-VALUE-LEADERS-001
 title: "거래대금으로 대장·그룹 판단 — 5일·60일 거래대금 지표, 그룹 액션, 쏠림, 유동성 하한, 전환 알림 결함 수정"
-version: "0.2.1"
+version: "0.3.0"
 status: draft
 created: 2026-12-02
 updated: 2026-12-02
@@ -25,6 +25,7 @@ related_specs: [SPEC-SECTOR-AGGREGATION-001, SPEC-SECTOR-METRIC-UNIFY-001, SPEC-
 | 0.1.0 | 2026-12-02 | jw | 초기 SPEC 작성 (Tier M). 칸반 카드 t34, 묶음 S1 대응. development_mode: tdd. issue_number: 0 (GitHub integration OFF). 기준값·이름·화면 배치는 잠정치이며 plan.md "결정이 필요한 질문"에서 확정한다. |
 | 0.2.0 | 2026-12-02 | jw | plan-audit 1회차(FAIL 0.80, `plan-audit.md`) 반영. D2: 전환 알림 기준 설계를 결정 D-13으로 분리. D3: 종목 단위 지표는 행 결측 → 결측, 그룹 합계 지표는 행 결측 → 0 기여로 구분. D4: §1.4에 화면 유니버스 정의, 섹터 표 대장과 종목 표 ★ 일치 요구(REQ-VLD-005). D5: AC-VLD-013 요청 목록·스냅숏 경로·비교 테스트 명시. D6: 프론트 테스트 명령 정정. D7: `frontend/src/presets/utils.ts` 범위 편입(REQ-VLD-013). D8: Tier L로 상향하고 design.md·research.md 추가. D9: 재현 테스트 구조 재설계와 예외 삼킴 금지(REQ-VLD-015). 선택 결함 D10·D11·D12·D13·D14·D16·D17 반영. D1(미해결 결정 표지)은 사용자 결정 대기로 유지. |
 | 0.2.1 | 2026-12-02 | jw | plan-audit 2회차(FAIL 0.86, `plan-audit.md`) 반영. 고친 곳은 acceptance.md(plan.md·design.md 동기화). N1: AC-VLD-013에 경로 고정 목록(라우터 모듈 속성 `sectors`·`stage`·`screen`의 DB 경로, `sector_advanced.DEFAULT_DB_DAILY`, 레지스트리)과 운영 경로 차단·HTTP 200 단언 추가. N2: 기준선 캡처를 별도 스크립트 `scripts/spec_checks/capture_value_leaders_baseline.py`로 분리(덮어쓰기 거부), 비교 테스트는 `VLD_BASELINE_DIR` 미설정 시 이유와 함께 건너뛰고 DoD에 환경 변수를 넣은 명시 실행 1회 추가, 허용 목록 28개. N3: AC-VLD-012 픽스처 F3를 섹터마다 시장별 5종목 이상으로 바꾸고 기대값 재계산. N4: AC-VLD-014d에 종목 x의 주봉 행과 스냅숏 포함 명시. 요구사항 본문은 바뀌지 않았다. D-1~D-13은 사용자 결정 대기로 유지. |
+| 0.3.0 | 2026-12-02 | jw | 사용자 결정 13건(D-1~D-13)을 모두 A안으로 확정(2026-12-02, 출처: 사용자 답변(리더 경유)). plan.md §G를 "확정된 결정"으로 다시 쓰고 미해결 결정 표지를 모두 없앴다. 조건부 문안을 확정안으로 정리했다: §1.4 "그룹"·"거래대금 비중", §1.5 확정값, 가정 A4, REQ-VLD-013·014·016, §4 Out of Scope. acceptance.md: AC-VLD-003의 D안 예외 문장 삭제, AC-VLD-016 (3)에 확정 배치(섹터 표 3열, 종목 표 3열, `FilterBar` 하한 입력 1개)와 (7)·(8) 추가, AC-VLD-016a에 이름 "거래대금비중" 명시, §5의 D-2 조건부 허용 파일을 금지 경로로 이동, DoD 첫 항목 완료. plan.md M1·M2를 확정됨으로 표시하고 §F를 단일 Tier L로 정리. design.md 권장안 표현을 확정안으로 바꾸고 D-13 대안 표를 기각안으로 표시. 수정 예정 파일 28개는 변동 없음. REQ 16개, AC 16개 유지 |
 
 ---
 
@@ -34,7 +35,7 @@ related_specs: [SPEC-SECTOR-AGGREGATION-001, SPEC-SECTOR-METRIC-UNIFY-001, SPEC-
 
 카드 원문: "[S1] 거래대금으로 대장·그룹 판단 — 일봉 VolumeWon 구간 계산으로 섹터·그룹 안 5일 평균 거래대금 비중(대장)과 1위 종목 쏠림(I15), 그룹 액션(5일 +5% 종목 비율·그룹 5일 거래대금 ÷ 60일 평균, I02), 섹터 거래대금 비중의 주간 변화(I10), 종목별 상승일/하락일 거래대금 비(I07), 5일 평균 거래대금 하한 필터(I01)를 계산해 보여 준다. 섹터 전환 알림의 거래대금 급증 조건이 절대 성립하지 않는 결함(sector_advanced.py:1027-1029, prev_tv_by_name = current_tv_by_name)도 고친다. 기준값은 스캔 보고서 잠정치(그룹 액션 50%·1.3배, 유동성 하한 50억, 쏠림 80%)를 출발점으로 SPEC에서 확정한다."
 
-출처: `/Users/byunjungwon/Dev/my-project-01/my_chart/.moai/reports/swing-scan-feedback-2026-12-01.md` (이 워크트리 밖, 읽기 전용으로 확인). 같은 보고서의 "12-01 스캔 보고서가 준 판정 기준" 표가 이 SPEC의 잠정 기준값 출처다.
+출처: `/Users/byunjungwon/Dev/my-project-01/my_chart/.moai/reports/swing-scan-feedback-2026-12-01.md` (이 워크트리 밖, 읽기 전용으로 확인). 같은 보고서의 "12-01 스캔 보고서가 준 판정 기준" 표가 이 SPEC 기준값의 출처이며, 값은 2026-12-02 사용자 결정으로 확정됐다(plan.md D-1).
 
 스윙 투자 루틴의 핵심 판단(어느 종목이 그룹의 대장인가, 그룹 전체에 돈이 들어오는가, 한 종목만 튀는가)은 지금 앱에서 볼 수 없다. 거래대금 원천(`VolumeWon`)은 이미 일봉 DB에 있으나 5일·60일 구간 계산과 그룹 단위 판정, 화면 표시가 없다. 또한 섹터 전환 알림의 거래대금 조건은 이전 값을 현재 값으로 채워 넣어 절대 참이 될 수 없다.
 
@@ -90,24 +91,24 @@ related_specs: [SPEC-SECTOR-AGGREGATION-001, SPEC-SECTOR-METRIC-UNIFY-001, SPEC-
 | 5일 평균 거래대금 `avg5(s)` | W(t, 5)의 `VolumeWon` 합 ÷ 5 (억원) |
 | 60일 평균 거래대금 `avg60(s)` | W(t, 60)의 `VolumeWon` 합 ÷ 60 (억원) |
 | 5일 수익률 `r5(s)` | 종가(t) ÷ 종가(t5) − 1. t5는 거래일 달력에서 t보다 5칸 앞의 거래일 |
-| 그룹 | 섹터 표·종목 표가 이미 쓰는 섹터 소속 단위 — 섹터 레지스트리의 대분류(`산업명(대)`, 비어 있으면 "기타")이다(`sector_metrics.py:686`, `stage_service.py:159-165`). 그룹 구성원은 그 섹터에 속한 U(m)의 종목이다. 하위 업종 수준은 plan.md D-2에서 정한다 |
-| 거래대금 비중 | 그룹 안에서 한 종목의 `avg5`가 차지하는 비율. 기존 "섹터비중"(시가총액 기준)과 다른 지표다. 화면 이름은 plan.md D-7에서 확정한다 |
+| 그룹 | 섹터 표·종목 표가 이미 쓰는 섹터 소속 단위 — 섹터 레지스트리의 대분류(`산업명(대)`, 비어 있으면 "기타")이다(`sector_metrics.py:686`, `stage_service.py:159-165`). 그룹 구성원은 그 섹터에 속한 U(m)의 종목이다. 하위 업종 수준은 후속 SPEC이다 (plan.md D-2) |
+| 거래대금 비중 | 그룹 안에서 한 종목의 `avg5`가 차지하는 비율. 기존 "섹터비중"(시가총액 기준)과 다른 지표다. 화면 이름은 "거래대금비중", 응답 필드는 `tv_share_in_group`이다 (plan.md D-7) |
 | 대장 | 그룹 안 거래대금 비중 1위 종목 |
 | 쏠림 | 그룹의 대장 거래대금 비중 |
 | 그룹 액션 | 동반 상승 비율과 거래대금 배수가 모두 기준 이상인 상태 |
 
-### 1.5 기준값 (잠정치 — plan.md D-1에서 확정)
+### 1.5 기준값 (2026-12-02 확정 — plan.md D-1·D-6)
 
-| 기호 | 의미 | 잠정치 | 출처 |
+| 기호 | 의미 | 확정값 | 출처 |
 | --- | --- | --- | --- |
 | θr5 | 동반 상승으로 세는 5일 수익률 하한 | +5% (이상) | 스캔 보고서 |
 | θb | 그룹 액션 동반 상승 비율 하한 | 50% (이상) | 스캔 보고서 |
 | θx | 그룹 액션 거래대금 배수 하한 | 1.3배 (이상) | 스캔 보고서 |
 | θc | 쏠림 경고 하한 | 80% (이상) | 스캔 보고서 ("80% 안팎") |
-| L | 유동성 하한 (5일 평균 거래대금) | 50억원 = DB 값 50.0 (이상) | 스캔 보고서 ("잠정") |
-| Nud | 상승일/하락일 거래대금 비 창 길이 | 50거래일 | 이 SPEC의 제안 (plan.md D-6) |
+| L | 유동성 하한 (5일 평균 거래대금) | 50억원 = DB 값 50.0 (이상) | 스캔 보고서, 사용자 확정 |
+| Nud | 상승일/하락일 거래대금 비 창 길이 | 50거래일 | 사용자 확정 (plan.md D-6) |
 
-모든 비교는 "이상"(경계값 포함)이다. 요구사항과 수용 기준은 기호로 쓰며, 값이 바뀌어도 기호의 의미는 바뀌지 않는다.
+모든 비교는 "이상"(경계값 포함)이다. 요구사항과 수용 기준은 기호로 쓰고, 수용 기준의 기대값은 위 확정값으로 계산한다. 기준값을 사용자가 화면에서 바꾸는 기능은 없다(§4).
 
 ---
 
@@ -116,7 +117,7 @@ related_specs: [SPEC-SECTOR-AGGREGATION-001, SPEC-SECTOR-METRIC-UNIFY-001, SPEC-
 - A1. 거래대금 원천은 일봉 `stock_prices.VolumeWon`(억원) 하나다. 종가×거래량 재계산은 하지 않는다 (`sector_metrics.py:222-225` 규약 계승).
 - A2. 새 값은 읽을 때 계산한다. 일봉 DB에 새 열을 저장하지 않으며 `my_chart/db/daily.py`는 바꾸지 않는다 (카드 t35와의 겹침 회피).
 - A3. 거래정지일(`VolumeWon = 0`)은 실제로 거래가 없던 날이므로 평균에 0으로 들어간다. 행이 아예 없는 날(신규 상장 전, 상장폐지 후, 수집 누락)은 종목 단위 지표에서 0이 아니라 결측이다. 그룹 합계 지표에서는 구성원 집합을 현재 구성원으로 고정하므로, 행이 없는 날은 0을 기여한다 (plan.md D-3, §1.4 "행 결측").
-- A4. 그룹 기본값은 섹터 레지스트리 대분류(섹터 표·종목 표 소속)이다. 하위 업종 수준은 plan.md D-2의 결정에 따라 이 SPEC 또는 후속 SPEC에서 다룬다. §1.3의 쏠림 측정은 `stock_meta.sector_major`로 계산한 미리보기이며, 레지스트리 소속과의 차이는 측정하지 않았다(research.md §3).
+- A4. 그룹은 섹터 레지스트리 대분류(섹터 표·종목 표 소속)이다. 하위 업종 수준은 후속 SPEC에서 다룬다 (plan.md D-2). §1.3의 쏠림 측정은 `stock_meta.sector_major`로 계산한 미리보기이며, 레지스트리 소속과의 차이는 측정하지 않았다(research.md §3).
 - A4-1. 섹터 표와 종목 표는 같은 그룹 지표 계산 결과를 공유한다. 따라서 같은 시장 필터와 같은 기준일에서 섹터 표의 대장 이름과 종목 표의 대장 표시는 같은 종목을 가리킨다. 종목 표에만 있고 U(m)에 없는 종목(예: 유효 유니버스 밖)은 비중이 결측이며 이유는 `not_in_group_universe`다.
 - A5. 60일 평균의 창은 W(t, 60)으로 5일 창과 겹친다 (plan.md D-5). 거래대금 배수 = Σ`avg5` ÷ Σ`avg60` = (5일 합 ÷ 5) ÷ (60일 합 ÷ 60)이며, "그룹 5일 거래대금 ÷ 직전 60일 동안의 5일 거래대금 평균"(= 60일 합 ÷ 12)과 같은 값이다.
 - A6. 섹터 거래대금 비중의 주간 변화(I10)는 일봉 5거래일 창 두 개 W(t, 5)와 W(t5, 5)로 계산한다. 섹터 표의 기간 토글(1W/1M/3M)과 무관한 고정 창이다 (plan.md D-11).
@@ -218,7 +219,7 @@ The sector ranking response for every combination of period (`1w`, `1m`, `3m`) a
 
 Where the liquidity floor filter is enabled with a floor value L, the stock screen shall return only stocks whose `avg5` is present and at least L, and where the filter is disabled, the stock screen shall return exactly the same result as before this SPEC; the preset-equality comparison that derives the active preset shall treat two screen requests that differ only in the floor value as different requests.
 
-- 기본 상태와 입력 기본값은 plan.md D-9에서 확정한다(잠정: 기본 꺼짐, 켜면 50억 입력).
+- 기본 상태는 꺼짐이고, 켜면 입력 기본값은 50억(50.0)이다 (plan.md D-9).
 - 프리셋 동등성 비교는 `frontend/src/presets/utils.ts`의 `isEqualScreenRequest`(112-130행)다. 이 함수는 필드를 하나씩 나열해 비교하므로, 하한 필드를 넣지 않으면 하한이 켜져 있어도 프리셋이 활성으로 보인다.
 
 ### 3.4 섹터 전환 알림 결함
@@ -227,7 +228,7 @@ Where the liquidity floor filter is enabled with a floor value L, the stock scre
 
 The sector transition detector shall evaluate trading-value condition 4 by comparing each sector's average daily `VolumeWon` sum over the latest weekly-grid window with the arithmetic mean of the same quantity over the four immediately preceding weekly-grid windows, using the same sector membership for all five windows, and shall raise the strength signal at a ratio of at least 1.5 and the weakness signal at a ratio of at most 0.5.
 
-- 이 문안은 plan.md 결정 D-13의 권장안 A 기준이다. 사용자가 다른 안을 고르면 이 REQ와 AC-VLD-014·015를 개정한다.
+- 기준은 plan.md D-13 확정안(직전 4주 평균, 일봉 `VolumeWon`, 섹터 표 소속)이다.
 - 주 창 k는 주봉 정규 격자 날짜 G에 대해 거래일 달력의 (G[−k−1], G[−k]] 구간이다. 현재 = k=1, 기준 = k=2..5.
 - 일평균 = 창 안 `VolumeWon` 합 ÷ 창 안 거래일 수. 짧은 주(공휴일)가 가짜 급감을 만들지 않게 한다.
 - 구성원은 순위 조건과 같은 섹터 표 소속 U(all)이며 다섯 창 모두 현재 구성원으로 고정한다. 창 안에서 행이 없는 구성원·날짜는 0을 기여한다(§1.4 "행 결측").
@@ -244,10 +245,11 @@ When fewer than six weekly-grid dates exist, when any baseline window contains n
 
 #### REQ-VLD-016 (Ubiquitous) — 응답 필드와 화면 표시
 
-The sector ranking response, the stock table response, and the screen request shall expose every metric of REQ-VLD-001 to REQ-VLD-013 as a `{value, reason}` pair together with the applied thresholds and window lengths, and the frontend shall display each present value and show "—" with the reason as a tooltip for each absent value, in the screen locations fixed by plan.md D-8.
+The sector ranking response, the stock table response, and the screen request shall expose every metric of REQ-VLD-001 to REQ-VLD-013 as a `{value, reason}` pair together with the applied thresholds and window lengths, and the frontend shall display each present value and show "—" with the reason as a tooltip for each absent value, in the screen locations fixed by plan.md D-8 (three new columns in the sector ranking table, three new columns in the stock table, and one floor input in the chart-grid filter bar).
 
-- 거래대금 단위는 억원으로 표시한다. 비중·비율은 %, 배수는 "×", 주간 변화는 %p로 표시한다.
-- 새 거래대금 비중 지표의 화면 이름은 기존 "섹터비중"(시가총액)과 달라야 한다 (plan.md D-7).
+- 거래대금 단위는 억원으로 표시한다. 비중·비율은 %, 배수는 "×", 섹터 거래대금 비중 변화는 %p로 표시한다.
+- 새 거래대금 비중 지표의 화면 이름은 "거래대금비중"이며 기존 "섹터비중"(시가총액)과 다르다 (plan.md D-7).
+- 섹터 거래대금 비중 변화의 화면 라벨은 "5거래일 변화"이며 "주간"이라고 쓰지 않는다 (plan.md D-11).
 
 ### 3.6 요구사항-수용 기준 대응
 
@@ -300,10 +302,10 @@ The sector ranking response, the stock table response, and the screen request sh
 - 기준값을 사용자가 화면에서 바꾸는 설정 UI는 만들지 않는다(유동성 하한 입력값 제외).
 - 새 탭이나 새 차트는 만들지 않는다. 기존 표와 필터 막대에 열·입력만 더한다.
 - 차트 셀(`ChartCell.tsx`) 머리글에 거래대금을 표시하지 않는다. 같은 파일을 여러 묶음(S2·S5·S9)이 건드리므로 이 SPEC에서 제외한다.
-- `sector_minor` 수준 그룹 지표는 plan.md D-2가 "이 SPEC 포함"으로 결정될 때만 다룬다. 기본은 후속 SPEC이다.
+- `sector_minor`(하위 업종) 수준 그룹 지표는 다루지 않는다. 후속 SPEC 소관이다 (plan.md D-2).
 
 ---
 
 ## 5. 참조
 
-구현 계획·수정 예정 파일·위험·결정이 필요한 질문은 `plan.md`, 코드·DB 조사 근거와 측정 명령은 `research.md`, 계산 흐름·응답 필드 배치·전환 알림 기준 설계는 `design.md`, 상세 Given/When/Then·엣지 케이스·범위 점검·완료 정의는 `acceptance.md`, 진행 기록은 `progress.md`를 본다. Tier L 산출물 5개(spec·plan·acceptance·design·research)와 progress.md로 구성된다. 실행(run) 단계는 이 SPEC의 작성 범위 밖이며 plan-audit와 Implementation Kickoff Approval 뒤에 진행한다.
+구현 계획·수정 예정 파일·위험·확정된 결정은 `plan.md`, 코드·DB 조사 근거와 측정 명령은 `research.md`, 계산 흐름·응답 필드 배치·전환 알림 기준 설계는 `design.md`, 상세 Given/When/Then·엣지 케이스·범위 점검·완료 정의는 `acceptance.md`, 진행 기록은 `progress.md`를 본다. Tier L 산출물 5개(spec·plan·acceptance·design·research)와 progress.md로 구성된다. 실행(run) 단계는 이 SPEC의 작성 범위 밖이며 plan-audit와 Implementation Kickoff Approval 뒤에 진행한다.

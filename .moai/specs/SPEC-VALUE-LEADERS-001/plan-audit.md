@@ -264,3 +264,122 @@ N4. AC-VLD-014d 픽스처 세부 누락 — acceptance.md:L262-L267 — 종목 x
 5. 선택: AC-VLD-014d에 x의 주봉 행을 명시한다(N4).
 
 3회차 재감사는 N1~N3의 해소와, 사용자 결정이 반영된 부분(바뀐 기준값에 따른 기대값, D-13이 A가 아닐 때의 REQ-VLD-014·015와 AC-VLD-014·015 개정, D-12 결과)만 범위로 하면 된다. 3회차가 상한이므로, 결정 반영과 N1~N3 수정을 한 번에 묶어 보내는 편이 좋다.
+
+---
+
+# 3회차 재감사 (iter-3)
+
+Iteration: 3/3
+Verdict: PASS
+Overall Score: 0.92 (네 차원 조화평균 0.924, Tier L 통과 기준 0.85)
+STOP 신호: 없음 (0.80 → 0.86 → 0.92, 점수가 계속 올랐다)
+
+> 작성자 추론 맥락(오케스트레이터의 수정 요약 포함)은 M1 맥락 격리 원칙에 따라 무시했다. 입력은 `spec.md`(v0.3.0), `plan.md`, `acceptance.md`, `design.md`, `research.md`, `progress.md`, 그리고 코드의 읽기 전용 관측뿐이다. Tier L이므로 다섯 산출물을 모두 읽었다.
+> 감사일 2026-12-02, 워크트리 HEAD `ce1c46f`(브랜치 `WT-value-leaders`). 0.2.1 문안은 이 커밋에 들어 있고, 0.3.0 변경은 미커밋 작업 트리 상태다(`git diff HEAD`로 변경분을 직접 읽었다). 이 절을 덧붙인 것 외에는 아무 파일도 고치지 않았고 커밋하지 않았다.
+
+## 요약
+
+판정은 **PASS**다. 2회차의 차단 결함 N1~N3과 선택 결함 N4가 모두 해소되었고, 1회차부터 남아 있던 명확화 게이트(MP-7)도 사용자 결정 13건이 반영되어 닫혔다. 결정이 여섯 문서에 일관되게 들어갔는지, 조건부 문안이 남았는지, 기대값 계산이 맞는지, 인용된 코드 위치가 실재하는지를 모두 직접 확인했다.
+
+새로 찾은 결함은 선택(optional) 4건뿐이다. 판정을 바꾸지 않으며, run 단계 전에 고쳐도 되고 그대로 진행해도 된다. 3회차가 상한이지만 PASS이므로 상한 도달에 따른 사용자 에스컬레이션은 필요 없다.
+
+## Must-Pass 결과 (3회차)
+
+- [PASS] **MP-1 REQ 번호 일관성**: `grep -c "^#### REQ-VLD-" spec.md` → 16, 중복 검사(`sort | uniq -d`) 출력 0줄. REQ-VLD-001(spec.md:L133)부터 REQ-VLD-016(L246)까지 빈 번호가 없다.
+- [PASS] **MP-2 GEARS 형식** (요구사항 층 `REQ-XXX`에만 적용): 0.3.0에서 바뀐 REQ는 REQ-VLD-013·014·016의 보조 항목과 REQ-VLD-016 본문의 괄호 보충뿐이다. REQ-VLD-016(L248)은 여전히 "The … response … shall expose …, and the frontend shall display …" 형태의 Ubiquitous 문장이다. 나머지 REQ 문장은 2회차와 같다. 수용 기준 층의 Given-When-Then은 정상 형식이므로 감점하지 않았다.
+- [PASS] **MP-3 YAML 머리말**: spec.md:L2-L13에 필수 12필드가 있다. `version: "0.3.0"`(따옴표), `created`·`updated` 2026-12-02, `priority: P1`, `phase: "v0.6.0 target"`(생명주기 단계명 아님), `lifecycle: spec-anchored`, `tags` 쉼표 문자열. 거부 별칭은 없다. 선택 필드 `tier: L`(L15).
+- [N/A] **MP-4 언어 중립성**: 이 저장소 전용(Python + TypeScript) 기능 SPEC이며 템플릿 대상이 아니다.
+- [PASS] **MP-5 D7 교차 SPEC 조정**: 다섯 문서에서 뽑은 SPEC ID는 SECTOR-AGGREGATION-001, SECTOR-METRIC-UNIFY-001, SECTOR-UX-001(모두 `status: completed`)과 자기 자신(`draft`)뿐이다. 2회차의 미래 SPEC `SPEC-VALUE-LEADERS-002` 언급은 D-12 확정(단일 SPEC)으로 사라졌다. BLOCKING 없음.
+- [PASS] **MP-6 D8 플랫폼 규율**: 다섯 문서의 `syscall` 등장 수 0/0/0/0/0.
+- [PASS] **MP-7 명확화 게이트**: `grep -rn '\[NEEDS CLARIFICATION' plan.md research.md` → 0건. 같은 검사를 spec.md·acceptance.md·design.md·progress.md에도 돌려 0건이다. progress.md §E.1은 `open_decisions: []`, `resolved_decisions.ids` D-1~D-13(L14-L20)이다.
+
+## 회귀 점검 (이전 회차 결함)
+
+| 결함 | 판정 | 근거 |
+| --- | --- | --- |
+| D1 미해결 결정 표지 (1회차) | 해소 | 위 MP-7. plan.md §G(L165-L253)가 "확정된 결정"으로 바뀌었고, 13건 모두 결정일·출처·반영 위치를 가진다 |
+| N1 기준선 픽스처 패치 누락 | 해소 | acceptance.md:L258-L272 경로 고정 표에 `backend.routers.stage.DAILY_DB_PATH`·`backend.routers.screen.DAILY_DB_PATH`·`sector_advanced.DEFAULT_DB_DAILY`가 들어갔다. 인용 행을 코드와 대조했다: `sectors.py:13`(import), `:63`(호출), `stage.py:7`, `:25`, `screen.py:9`, `:27`, `sector_advanced.py:166`(`daily_fallback = f"{DEFAULT_DB_DAILY}.db"`). HTTP 200 단언(L277)과 `sqlite3.connect` 감싸기 단언(L272)도 있다. `my_chart`·`backend`에 `from sqlite3 import` 형태가 없다는 주장은 grep 0줄로 확인했다. `my_chart.config.OUTPUT_DIR`(config.py:36)와 `stock_data_` 접두(config.py:43-44)도 실재한다 |
+| N2 환경 변수와 전체 회귀 게이트의 모순 | 해소 | 캡처는 별도 스크립트로 분리되었다(acceptance.md:L278-L284, plan.md:L54). 덮어쓰기 거부(L282). 비교 테스트는 `VLD_BASELINE_DIR` 미설정 시 `pytest.skip`, 설정했는데 파일이 없으면 실패(L291-L292). 게이트 표(L392-L394)와 DoD(L466)의 명시 실행은 "건너뛴 수 0, 통과 수 1 이상"을 요구한다. 건너뛰기 방식이라 새 marker와 `pyproject.toml` 변경이 필요 없으므로 허용 목록 문제도 생기지 않는다 |
+| N3 AC-VLD-012가 섹터 표에서 관측 불가 | 해소 | F3가 섹터마다 KOSPI 5 + KOSDAQ 5다(acceptance.md:L215-L216). `MIN_SECTOR_MEMBERS = 5`(`sector_metrics.py:58`)이고 제외 조건이 `len(members) < MIN_SECTOR_MEMBERS`(`:824`)이므로 5종목 섹터는 남는다. 기대값 표(L232-L242)는 아래 "검증한 사실" 2에서 전부 재계산해 일치했다 |
+| N4 AC-VLD-014d 픽스처 세부 누락 | 해소 | acceptance.md:L321-L328에 x의 G1~G6 주봉 행·기준일 스냅숏 포함, T 쪽 비율 4.0과 3신호 미달 관측이 들어갔다. `sector_advanced.py:604`의 `if name not in price_data` 조건도 확인했다 |
+
+세 회차에 걸쳐 그대로 남은 결함은 없다(정체 없음).
+
+## 결정 반영의 일관성 (D-1~D-13)
+
+조건부·선택지 의존 문안이 남았는지 다섯 문서와 progress.md를 `권장|잠정|조건부|다른 안이면|A안이면|D안|결정 대기|확정되면|확정 후|결정되면|선택지|미정|TBD|TODO`로 검색했다. 걸린 줄은 HISTORY 표의 과거 판 기록(spec.md:L25-L28), 카드 원문 인용(spec.md:L36), progress.md의 이력 서술(L34)뿐이다. 모두 과거 사실의 기록이라 정상이다. 규범 문안에는 조건부 표현이 남아 있지 않다.
+
+결정별로 반영 위치를 대조했다.
+
+- **D-1·D-6 기준값**: spec.md §1.5(L100-L111)가 "확정값" 열로 바뀌었다. acceptance.md 기대값(L230 "L = 50, θb = 50%, θx = 1.3")과 일치한다.
+- **D-2 그룹 수준**: spec.md §1.4 "그룹"(L94), 가정 A4(L120), §4(L305)가 모두 "하위 업종은 후속 SPEC"이다. acceptance.md §5의 조건부 허용 경로가 금지 경로(L447)로 옮겨졌다. plan.md §B.2에 하위 업종 파일이 없다(L65).
+- **D-7 이름**: spec.md §1.4(L95), REQ-VLD-016(L251), design.md §3(L54), acceptance.md AC-VLD-016a(L362)가 모두 "거래대금비중"·`tv_share_in_group`이다.
+- **D-8 화면 배치**: plan.md:L215-L218, design.md §3.1(L56-L66), acceptance.md AC-VLD-016 (3)(L353-L356), plan.md §B.2 프론트 파일(L46-L50)이 같은 열 3 + 열 3 + 입력 1을 가리킨다.
+- **D-9 필터 기본값**: spec.md REQ-VLD-013 보조 항목(L222), acceptance.md AC-VLD-016 (8)(L361).
+- **D-11 창과 라벨**: spec.md 가정 A6(L123), REQ-VLD-016(L252), acceptance.md AC-VLD-016 (7)(L360).
+- **D-12 분할**: spec.md `tier: L`, plan.md §F(L156-L163).
+- **D-13 전환 알림 기준**: spec.md REQ-VLD-014(L229-L235), design.md §4.1-§4.2, acceptance.md 머리말(L7)과 AC-VLD-014·015. design.md §4.3(L91-L99)은 B·C·D안을 "기각안"으로 표시하고 "run 단계에서 구현하지 않는다"고 적었다. AC-VLD-003의 D안 예외 문장은 삭제되었다(acceptance.md:L94).
+
+## 수량과 Tier
+
+- REQ 16, AC 16(`grep -o "^### AC-VLD-0[0-9][0-9]" acceptance.md | sort -u | wc -l` → 16). spec.md §3.6(L256-L273)에서 REQ 16개가 모두 AC에 대응하고, 모든 AC가 실재 REQ를 가리킨다.
+- 허용 목록 28줄(acceptance.md §5, awk로 계수)이고 첫 줄이 `CHANGELOG.md`(L411)다. plan.md §B.2 표 28행(awk로 계수)과 경로가 하나씩 일치한다. 서술(plan.md:L61 "코드 19 + 테스트 7 + 캡처 스크립트 1 + sync 문서 1 = 28")과도 맞는다.
+- 파일 28개는 Tier L 안내(15개 초과)에 해당하고, REQ·AC 16개는 Tier L 상한 25 안이다. 산출물 5개가 모두 있다.
+
+## 새로 발견한 결함 (모두 선택 사항)
+
+O1. REQ와 확정 배치의 표시 범위 차이 — spec.md:L248(REQ-VLD-016) vs plan.md:L215-L218(D-8), design.md:L42-L43 — REQ-VLD-016은 REQ-VLD-001~013의 "모든" 지표를 프런트가 표시한다고 쓴다(display each present value). 그런데 확정된 D-8 배치에는 `avg_tv_60d`와 `tv_rank_in_group`을 보여 줄 자리가 없다. AC-VLD-016은 D-8의 열·입력만 검사하므로 검증 자체는 한 가지로 정해지지만, sync 감사에서 REQ 문면을 근거로 "60일 평균이 화면에 없다"는 논쟁이 생길 수 있다. 합리적인 구현자는 괄호 안의 배치를 따를 것이므로 명확성 0.75 구간의 경미한 모호성으로 본다. — Severity: minor — Class: optional — Required fix: REQ-VLD-016의 프런트 절을 "the frontend shall display, in the locations fixed by plan.md D-8, each metric assigned a location there"처럼 D-8에 자리가 있는 지표로 한정한다. 또는 `avg_tv_60d`를 "5일대금(억)" 칸 툴팁에 넣는다고 D-8 반영 문안에 적는다.
+
+O2. 레지스트리 경로 패치가 한 곳만 덮음 — acceptance.md:L268(AC-VLD-013 경로 고정 표), `my_chart/analysis/sector_metrics.py:38`, `:709`, `:790` — 표는 `my_chart.registry.SECTORMAP_PATH`만 패치한다. 그러나 `_valid_universe`는 `registry_path`가 `None`일 때 `sector_metrics` 모듈이 import 시점에 복사한 자기 `SECTORMAP_PATH`를 쓴다(`:709`). 섹터 표 경로는 `registry_path`를 넘기지 않으므로(`:790`, 기본값 `None`) 동결 `daily.db`가 존재하는 한 유효 유니버스는 워크트리의 `Input/sectormap-original.xlsx`를 읽는다. 이 판단은 코드 판독에 근거한 추론이며 실행해 보지는 않았다. 이 파일은 git 추적 대상(마지막 변경 `43022e1`, 2026-11-19)이고 운영 DB가 아니므로 "운영 DB를 열지 않는다"는 약속은 깨지지 않는다. 또 캡처와 비교가 같은 트리에서 돌면 결과는 같다. 다만 캡처와 비교 사이에 main을 병합해 이 xlsx가 바뀌면 비교가 거짓 실패하고, `sqlite3.connect` 감싸기로는 이 읽기를 잡지 못한다. 기존 관용(`test_bubble_ranking_parity.py:51-58`)도 같은 상태라 새로 생긴 위험은 아니다. — Severity: minor — Class: optional — Required fix: 경로 고정 표에 `my_chart.analysis.sector_metrics.SECTORMAP_PATH` → 픽스처 `registry.xlsx`를 추가하고, 캡처 스크립트와 비교 테스트를 함께 고친다. 또는 "캡처와 비교 사이에 `Input/sectormap-original.xlsx`가 바뀌지 않았음을 `git diff --quiet <기준 SHA> -- Input/sectormap-original.xlsx`로 확인한다"를 DoD에 한 줄 더한다.
+
+O3. 화면 결정 일부가 AC에 없음 — plan.md:L216(D-8), acceptance.md:L353-L361(AC-VLD-016) — D-8은 "그룹액션" 툴팁에 동반 상승 %와 배수 ×를, "쏠림" 칸에 θc 이상일 때 ⚠를 넣기로 확정했다. AC-VLD-016은 머리글·"—" 툴팁·★·단위만 검사하고 이 두 표시는 검사하지 않는다. — Severity: minor — Class: optional — Required fix: AC-VLD-016에 "(9) 그룹액션 칸의 `title`에 동반 상승 %와 배수 ×가 있다", "(10) `tv_concentrated`가 참인 섹터의 쏠림 칸에 ⚠가 있다"를 더한다.
+
+O4. 인용 행 번호의 작은 어긋남 — acceptance.md:L328, spec.md:L89, research.md:L47-L49 — 동작에는 영향이 없다.
+   - AC-VLD-014d가 3신호 규칙으로 인용한 `sector_advanced.py:1089`는 주석 줄이고, 조건문은 1090행(`if len(strength_signals) >= 3:`)이다.
+   - spec.md §1.4가 구성원 조건으로 인용한 `sector_metrics.py:806-816`의 실제 위치는 807-818행(조건은 815-818행)이다.
+   - research.md §1.4의 `all_members` 추가 "817행"은 실제 820행이다.
+
+   — Severity: minor — Class: optional — Required fix: 다음 개정 때 행 번호를 고친다. 함수 이름이 함께 적혀 있어 run 단계의 추적에는 지장이 없다.
+
+## 차원별 점수 (3회차)
+
+| 차원 | 점수 | 기준 구간 | 근거 |
+|------|------|-----------|------|
+| 명확성 | 0.90 | 0.75~1.0 | 확정값(spec.md §1.5 L100-L111)과 확정 배치(design.md §3.1)로 조건부 해석이 사라졌다. REQ-VLD-014(L229)는 단일 기준안만 서술한다. 감점: O1(REQ-VLD-016의 표시 범위 문면) |
+| 완전성 | 0.95 | 0.75~1.0 | Tier L 산출물 5개와 progress.md, HISTORY 0.3.0 행(L28), 가정, 제외 범위(`### Out of Scope — …` H3 4개, L279-L305), 엣지 케이스 E1~E16, 품질 게이트, 허용 목록 28개(CHANGELOG 포함), 금지 경로, DoD가 모두 있다. 감점: O2(경로 고정 표의 레지스트리 한 곳 누락) |
+| 검증 가능성 | 0.90 | 0.75~1.0 | 2회차의 N1~N3이 모두 해소되어 AC가 적힌 대로 실행 가능하다. 손 계산 기대값(F1·F3)을 전부 재계산해 일치했다. RED 모양(AC-VLD-014)과 건너뛰기 규칙(AC-VLD-013)이 이분 판정 가능하다. 감점: O3(확정 표시 2개 미검사), O2(비교의 비밀폐 입력 1개) |
+| 추적성 | 0.95 | 0.75~1.0 | REQ 16 ↔ AC 16 양방향 대응(spec.md §3.6). 결정 13건마다 "반영" 위치가 적혀 있고 실제 문안과 일치한다. 감점: AC-VLD-013이 REQ-VLD-013 쪽 스크린 기준선(AC-VLD-011a)까지 한 실행에 묶어 대응이 간접적인 점(2회차와 같음, 의도된 묶음) |
+
+조화평균은 4 ÷ (1/0.90 + 1/0.95 + 1/0.90 + 1/0.95) = 0.924다. Tier L 기준 0.85를 넘고 must-pass 일곱 항목이 모두 통과(또는 N/A)이며 차단 결함이 없으므로 판정은 PASS다.
+
+## 검증한 사실 (3회차, 직접 실행·판독)
+
+1. **결정 반영 범위**: `git diff HEAD -- spec.md acceptance.md research.md`로 0.3.0 변경분만 따로 읽었다. HISTORY 0.3.0 행이 주장하는 변경 목록(§1.4, §1.5, A4, REQ-VLD-013·014·016, §4, AC-VLD-003·016·016a, §5, DoD)과 실제 diff가 일치한다. REQ 문장 자체의 변경은 REQ-VLD-016 본문의 괄호 보충 하나뿐이다.
+2. **F3 기대값 재계산** (`python3`): `kospi` 분모 200, 1위 50.0000%, 대장 pa1, 동반 상승 0.4, 배수 1.0000, 액션 거짓. `kosdaq` 분모 100, 1위 40.0000%, 대장 없음, 동반 상승 0.6, 배수 1.8462, 액션 참. `all` 분모 300, 1위 33.3333%, 대장 pa1, 동반 상승 0.5, 배수 1.1803, 액션 거짓. P·KOSDAQ `avg60` 합 54.1667. 비중 변화 0.0000 / +16.6667 / +4.4444. 모두 acceptance.md:L232-L250과 일치한다.
+3. **F1 기대값 재확인**: 섹터A 배수 1.1530과 오답 1.3805, AC-VLD-009의 −8.3221 / −5.5331 / +13.8552, AC-VLD-009b의 −15.1099 / −7.7708 / +22.8807이 문서와 일치한다.
+4. **코드 대조**: `detect_sector_transitions(db_path, daily_db_path=None)`(969행), 거래대금 블록 1024-1032행, 결함 줄 1029·1050·1053·1082·1111행, 예외 삼킴 1007-1011·1017-1021·1030-1032행, `grid.dates[-5:]`(998행), `logging` import 없음(grep 0줄), docstring "삭제 금지" 문구 561-562행이 모두 문서 인용과 같다. `my_chart.registry`의 `_load_sectormap`(79행)·`_df_sector`(23행)·`_df_stock`(22행)·`get_sector_registry`(122행, `_df_sector` 캐시 경유)가 실재하므로 F2·F3의 레지스트리 고정 방식이 종목 표 경로에도 먹는다. 기존 픽스처 관용 `tests/test_sector_history_rank_alignment.py:114-119`도 문서 인용과 같다.
+5. **API·프런트 경로**: `POST /screen`(screen.py:16), `GET /stage/overview`(stage.py:14, `market`만 받음). `FilterBar`는 `AppContent.tsx`에서 `chart-grid` 탭 영역에 있다(L11, L78-L79). `DEFAULT_SCREEN_REQUEST`(filter.ts:74-87)와 `isEqualScreenRequest`(utils.ts:112-130)의 필드 나열 구조가 문서 설명과 같다. 새 테스트가 들어갈 `__tests__` 디렉터리 3곳과 `filter-presets.test.ts`가 있다. `LiquidityFilter.tsx`와 캡처 스크립트는 아직 없다(신규 예정, 정상).
+6. **pytest 설정**: `pyproject.toml`의 `testpaths = ["tests"]`(L57), `addopts = '-m "not live and not slow"'`(L60). N2 해소안(건너뛰기)은 이 설정을 바꿀 필요가 없다.
+
+## 미검증 사항 (Gaps)
+
+- pytest·vitest·tsc·eslint는 실행하지 않았다. `.venv`와 `frontend/node_modules`가 여전히 없다. O2의 "유효 유니버스가 `Input/sectormap-original.xlsx`를 읽는다"는 코드 판독에 근거한 추론이다.
+- 레지스트리 기준 실제 U(m)과 쏠림 분포는 측정하지 않았다(research.md §3이 같은 미검증을 밝히고 있다).
+- 교차 모델 감사(codex·GLM)는 하지 않았다. `.moai/config/` 아래에 `audit_model` 설정이 없다(grep 0건). 이 판정은 Claude 단독 감사다.
+- research.md §2의 운영 DB 측정 20건은 이번 회차에 다시 실행하지 않았다(1회차에 3건 재현).
+
+## 잔여 위험
+
+- 결함 수정(REQ-VLD-014)은 시장 개요의 전환 알림 개수를 실제로 바꾼다(plan.md R3). 이는 의도된 변화지만, 수동 화면 확인(acceptance.md DoD L475-L479)은 병합 뒤에만 가능하다.
+- θb 50%는 강세장에서 포화된다(plan.md R4, 12-01 기준 57%). 확정된 사용자 결정이므로 결함이 아니라 운영 관찰 대상이다.
+
+## 권고
+
+PASS이므로 Implementation Kickoff Approval로 넘어갈 수 있다. 선택 결함 O1~O4는 판정에 영향을 주지 않는다. 고친다면 우선순위는 다음과 같다.
+
+1. O2: 경로 고정 표에 `my_chart.analysis.sector_metrics.SECTORMAP_PATH`를 더한다. run 단계 첫 파일인 캡처 스크립트가 이 표를 따르므로, 캡처 전에 고쳐야 효과가 있다.
+2. O1: REQ-VLD-016의 프런트 표시 범위를 D-8에 자리가 있는 지표로 한정한다.
+3. O3: AC-VLD-016에 그룹액션 툴팁과 쏠림 ⚠ 단언을 더한다.
+4. O4: 다음 개정 때 행 번호를 고친다.
+
+O1~O3를 반영하면 spec.md·acceptance.md가 바뀌어 plan-audit 캐시 해시가 달라진다. 그 경우 이번 판정은 0.3.0 문안에 대한 것임을 progress.md에 적고, 변경분만 범위로 하는 확인을 거치는 편이 안전하다.
