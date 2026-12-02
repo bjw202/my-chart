@@ -19,6 +19,9 @@ import { useScrollSync } from '../../hooks/useScrollSync'
 import type { StockItem } from '../../types/stock'
 import type { StockMasterItem } from '../../api/stocks'
 import { fetchStageOverview } from '../../api/stage'
+// SPEC-PRICE-BADGES-001: stageMap 확장 — 같은 응답 한 번에서 배지 묶음·임계값 메타를
+// 함께 꺼낸다. 셀마다 추가 요청은 없다(REQ-PBG-014·AC-PBG-013).
+import { chartBadgeFromStock } from '../../utils/priceBadges'
 import { ChartCell } from './ChartCell'
 import { ChartPagination } from './ChartPagination'
 import { StockSearchBox } from './StockSearchBox'
@@ -77,6 +80,9 @@ function ChartGridInner({
   const listRef = useRef<VariableSizeList | null>(null)
   const [timeframe, setTimeframe] = useState<'daily' | 'weekly'>('daily')
   const [stageMap, setStageMap] = useState<Map<string, number>>(new Map())
+  // SPEC-PRICE-BADGES-001 — 차트 셀 머리글 배지(code → 묶음)와 임계값 메타.
+  const [badgeMap, setBadgeMap] = useState<Map<string, NonNullable<StockItem['price_badge']>>>(new Map())
+  const [pbgThresholds, setPbgThresholds] = useState<Record<string, number> | null>(null)
 
   // highlight 관련 ref
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -89,15 +95,22 @@ function ChartGridInner({
   const [focusCode, setFocusCode] = useState<string | null>(null)
   void selectedIndex // 향후 selection 동기화 예비 (현재 미사용)
 
-  // Stage 데이터 1회 페치 (useScreen과 독립적 — REQ-PERF-001 위반 없음)
+  // Stage 데이터 1회 페치 (useScreen과 독립적 — REQ-PERF-001 위반 없음).
+  // SPEC-PRICE-BADGES-001: 같은 응답에서 배지·메타도 함께 꺼낸다(페치 1회 불변).
   useEffect(() => {
     fetchStageOverview()
       .then((data) => {
         const map = new Map<string, number>()
+        const badges = new Map<string, NonNullable<StockItem['price_badge']>>()
         for (const stock of data.all_stocks) {
           map.set(stock.code, stock.stage)
+          if (stock.overheat != null || stock.weekly30 != null) {
+            badges.set(stock.code, chartBadgeFromStock(stock))
+          }
         }
         setStageMap(map)
+        setBadgeMap(badges)
+        setPbgThresholds(data.pbg_thresholds ?? null)
       })
       .catch(() => {
         // Stage data is optional; chart grid works without it
@@ -110,8 +123,9 @@ function ChartGridInner({
       filterResults.map((stock) => ({
         ...stock,
         stage: stageMap.get(stock.code) ?? stock.stage ?? null,
+        price_badge: badgeMap.get(stock.code) ?? stock.price_badge,
       })),
-    [filterResults, stageMap],
+    [filterResults, stageMap, badgeMap],
   )
 
   // ────────────────────────────────────────────────────────
@@ -364,6 +378,7 @@ function ChartGridInner({
                   /* StockList click navigates; chart click just highlights */
                 }}
                 timeframe={timeframe}
+                pbgThresholds={pbgThresholds}
               />
             </div>
           )

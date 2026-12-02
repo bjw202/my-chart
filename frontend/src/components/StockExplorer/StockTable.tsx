@@ -16,6 +16,14 @@ import {
   rsHeatTitle,
 } from '../../utils/rsMetrics'
 import { filterCandidates } from './stockFilter'
+// SPEC-PRICE-BADGES-001: 배지 라벨·툴팁 문구와 결측 이유 문구는 priceBadges 한 곳.
+// 임계값은 응답 메타(pbg_thresholds)를 prop 으로 받는다 — 판정은 백엔드 단계 값.
+import {
+  overheatBadgeLabel,
+  overheatBadgeTitle,
+  reasonText,
+  stageCellTitle,
+} from '../../utils/priceBadges'
 
 interface StockTableProps {
   candidates: Stage2Candidate[]
@@ -29,6 +37,9 @@ interface StockTableProps {
   selectedStocks: Set<string>
   // AC-SUX-061 (REQ-SUX-058): 좁은 화면 열 접기 단계(0..3). 기본 0(전체 표시 — AC-SUX-032 default 가시성).
   collapseLevel?: number
+  // SPEC-PRICE-BADGES-001 (REQ-PBG-012): 과열 임계값 메타 — 응답의 pbg_thresholds.
+  // 표시 문구에만 쓰인다(배지 판정은 백엔드 단계 값). 없으면 기준 줄을 생략한다.
+  pbgThresholds?: Record<string, number> | null
 }
 
 type SortKey = 'name' | 'market' | 'stage' | 'rs_12m' | 'chg_1m' | 'volume_ratio'
@@ -114,6 +125,7 @@ export function StockTable({
   onSelectAll,
   selectedStocks,
   collapseLevel = 0,
+  pbgThresholds = null,
 }: StockTableProps): ReactElement {
   const [sortKey, setSortKey] = useState<SortKey>('rs_12m')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
@@ -267,7 +279,7 @@ export function StockTable({
                   <span className="stock-code"> {c.code}</span>
                 </td>
                 <td data-col-key="market">{c.market}</td>
-                <td data-col-key="stage">
+                <td data-col-key="stage" title={stageCellTitle(c, pbgThresholds)}>
                   <span
                     className={`stage-badge ${badgeClass}`}
                     // REQ-SDU-003: s2-strong 은 RS>60 판정 — 상수 유래 title 로 근거 노출.
@@ -276,6 +288,37 @@ export function StockTable({
                     S{c.stage}
                   </span>
                   {isEntry && <span className="entry-star">★</span>}
+                  {/* SPEC-PRICE-BADGES-001 (D4·D8): Stage 칸 옆 과열 배지 — 새 열 없음.
+                      없음(none)은 배지가 없고, 결측(null)은 "—"와 이유 툴팁이다(REQ-PBG-012·013).
+                      Stage 칸 안에 있으므로 어떤 접기 단계에서도 사라지지 않는다(교훈 #3). */}
+                  {(() => {
+                    const levelValue = c.overheat?.level?.value
+                    const label = overheatBadgeLabel(levelValue)
+                    if (c.overheat == null) return null
+                    if (label) {
+                      return (
+                        <span
+                          className={`pbg-badge pbg-badge--${levelValue}`}
+                          data-testid="pbg-overheat-badge"
+                          title={overheatBadgeTitle(pbgThresholds)}
+                        >
+                          {label}
+                        </span>
+                      )
+                    }
+                    if (levelValue === null) {
+                      return (
+                        <span
+                          className="pbg-badge pbg-badge--missing"
+                          data-testid="pbg-overheat-badge"
+                          title={`과열 단계 결측 — ${reasonText(c.overheat.level?.reason)}`}
+                        >
+                          —
+                        </span>
+                      )
+                    }
+                    return null  // 'none' — 배지 없음
+                  })()}
                 </td>
                 <td data-col-key="rs_12m">
                   <MetricCell value={c.rs_12m} format={rating0} />
