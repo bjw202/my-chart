@@ -198,3 +198,76 @@ N4. TERM-EXCEED-VS-AT-LEAST — `spec.md:65` — 용어 정의가 "임계값을 
 - 1회차 보고서의 미검증 항목에 적은 "142 + 4 = 147"은 오기이며, 바른 식은 교차표의 143 + 4 = 147이다(`research.md:49-50`). 결론은 바뀌지 않는다.
 - 범위 정규식과 프로브 정규식 시험에 쓴 임시 파일은 세션 스크래치 디렉터리에 만들었다. 명령 하나가 실수로 `/tmp/allowed.txt`도 만들었는데, 즉시 지웠고 지워진 것을 확인했다. 프로젝트 파일은 이 보고서 외에 아무것도 쓰지 않았다.
 - `audit_model` 설정이 없어 이번에도 codex·GLM 교차 감사는 호출하지 않았다.
+
+---
+
+# SPEC Review Report: SPEC-PRICE-BADGES-001 — Iteration 3
+Iteration: 3/3
+Verdict: PASS
+Overall Score: 0.95 (Tier M 통과 기준 0.80. 2회차 0.94보다 높아 STOP 신호 없음)
+
+> 작성자 맥락은 근거로 쓰지 않았다(M1 맥락 격리). 감사 범위는 2회차 결함 D15·N1~N4의 해소 여부와, 사용자 결정 반영으로 바뀐 부분(`git diff HEAD -- .moai/specs/SPEC-PRICE-BADGES-001/`, HEAD `6e52ae9`)이다. 나머지 필수 기준은 평소대로 다시 확인했다. 결정 내용 자체는 다시 따지지 않았다.
+
+## 요약
+
+2회차의 유일한 차단 결함이던 `[NEEDS CLARIFICATION]` 표시 8개가 모두 닫혔다. `plan.md`와 `research.md`에 대해 규정된 grep을 돌린 결과 일치가 없다(종료 코드 1). 확정된 D1~D8은 네 문서에서 같은 값으로 적혀 있다. 기각된 선택지의 조건 가지("정해지면…", "다른 선택 시 영향" 표, 저장안 되돌리기 절차, `stockTableColumns.ts` 조건부 수정)도 지워졌다. 범위 정규식은 허용 파일 19개를 모두 통과시키고, 이제 금지 대상이 된 `stockTableColumns.ts`를 포함한 금지 파일 6개를 모두 잡는다(직접 실행). REQ 16개와 AC 16개의 대응도 그대로 완전하다. 이번 수정 때문에 생긴 사소한 흔적이 세 건 있지만, 모두 구현 결과에 영향이 없는 선택 사항이다.
+
+## Must-Pass Results (3회차)
+
+- [PASS] MP-1 REQ 번호 일관성: `spec.md:84-126`에 REQ-PBG-001~016이 빈 번호와 중복 없이 있다(`grep -oE 'REQ-PBG-[0-9]+' spec.md | sort | uniq -c`에서 각 1회, 007만 본문 참조 포함 3회). `acceptance.md:17-166`의 AC 머리글은 001~016, 16개로 Tier M 상한 안이다.
+- [PASS] MP-2 GEARS 형식 (요구사항 층에서 판정): REQ 본문은 이번에 바뀌지 않았다. 16개 모두 "When …, the system shall …"(001·003·004·007·008·013·014·015) 또는 "The system shall …"(002·005·006·009·010·011·012·016)으로 시작한다(`spec.md:84-126`). Given/When/Then은 `acceptance.md`의 AC 층에만 있다.
+- [PASS] MP-3 머리말: `spec.md:2-13`에 필수 12개 필드가 모두 있다. `version: "0.2.0"`(따옴표 있는 semver), `status: draft`, `created`·`updated: 2026-12-02`, `priority: P1`, `phase: "v0.6.0 target"`(릴리스 대상 표기), `lifecycle: spec-anchored`, `tags`는 쉼표 문자열이다. 금지 별칭(`created_at` 등)은 없다. `HISTORY`에 0.2.0 행이 추가되었다(`spec.md:27`).
+- [N/A] MP-4 언어 중립성: 이 저장소 전용 SPEC이다.
+- [PASS] MP-5 D7 교차 SPEC 대조: 참조 SPEC은 2회차와 같다. 완료 상태 4건(VALUE-LEADERS, RS-REBALANCE, SECTOR-AGGREGATION, WEB), `Implemented` 1건(SMA5-FILTER), 상태 줄이 없는 옛 문서 2건(RS-LINE, TOPDOWN — `research.md:19`의 문서 목록에서만 언급), 다른 브랜치에만 있는 1건(THEME-TABLE-FIX, SHOULD, `plan.md:122`와 `research.md:111`에 설명됨)이다. 폐기·대체·보관 상태는 없으므로 차단 결함이 없다.
+- [PASS] MP-6 D8: 네 문서에서 `syscall` 등장 0건(`grep -c syscall` → 모두 0).
+- [PASS] MP-7 결정 관문: `grep -rn '\[NEEDS CLARIFICATION' plan.md research.md` → 출력 없음, 종료 코드 1. 2회차의 `plan.md` 8곳과 `research.md:119-122`는 각각 확정 기록(`plan.md:134-156`)과 "확정(2026-12-02)" 문장(`research.md:117-122`)으로 바뀌었다. `progress.md:8`도 `open_decisions`가 `decisions_resolved`로 바뀌었다.
+
+## 2회차 결함 회귀 점검
+
+- D15 (MP-7 결정 표시 8개) — **해소.** 근거는 위 MP-7.
+- N1 (D5 대응 불일치) — **해소.** §2.2 표가 없어졌고, AC-PBG-005의 근거 결정 줄이 "D2(요청 시 계산), D5(창 길이 4주)"다(`acceptance.md:62`).
+- N2 (AC-016 `total` 모집단) — **해소.** `acceptance.md:175`가 `total`을 "기준일 주봉 `stock_prices`의 지수 제외 전체 종목 수"로 정하고, `all_stocks`를 분모로 쓰지 않는 이유를 적었다.
+- N3 (FromSMA50 문서 개수) — **해소.** `spec.md:46`이 "문서·과거 SPEC 10개 파일(`.moai/project/tech.md`, `stock-rl-plan/db-enhance-requirement.md` 포함)"로 고쳤다.
+- N4 (넘은 대 이상) — **해소.** `spec.md:66`이 "임계값에 도달한(≥, 경계 포함) 성분"으로 고쳤다.
+
+## 지정 점검 항목
+
+1. **표시 제거와 조건 가지**: `[NEEDS CLARIFICATION]`은 `plan.md`·`research.md`에서 0건이다. "권장안을 가정", "§2.2", "의존 결정", "정해지면", "조건부" 같은 조건 표현을 네 문서에서 찾았다. 남은 "조건부"는 `acceptance.md:193,197`의 `tests/test_consumer_dates.py`(리더 승인 조건, 결정과 무관한 기존 장치)뿐이다. 남은 흔적 두 건은 아래 결함 E1·E2다.
+2. **결정 일관성**: D3 임계값 30/15/50이 `spec.md:56,74`, `plan.md:142,154`, `acceptance.md:13,111-112`에서 같다. D8의 2단 정의(정확히 1개 = 연장, 2개 이상 = 과열)가 `spec.md:66,76,109`, `plan.md:147,156`, `acceptance.md:111,114,175`에서 같다. D4의 "Stage 칸 옆 배지, 새 열 없음"이 `spec.md:75,116,164`, `plan.md:34,78,143`, `acceptance.md:131,134`와 허용 목록에서 같다. D5의 4주 창이 `spec.md:76,94`, `acceptance.md:53,62`에서 같다. D6의 경계 포함이 `spec.md:76,94`, `acceptance.md:56`에서 같다. D7의 같은 날짜 일봉 행·없으면 결측이 `spec.md:76,105-106`, `plan.md:146,155`, `acceptance.md:92-95`에서 같다. `research.md:117-122`도 같은 확정 내용을 가리킨다.
+3. **범위 정규식**: `acceptance.md:200`의 정규식을 문서에서 그대로 뽑아 시험했다(세션 스크래치 디렉터리의 임시 파일). 허용 경로 19개(`CHANGELOG.md`, 조건부 `tests/test_consumer_dates.py` 포함)는 하나도 걸러지지 않았다(grep 종료 코드 1). 금지 경로 6개(`stockTableColumns.ts`, `stage_classifier.py`, `weekly.py`, `price.py`, `screen_service.py`, `CHANGELOG.md.bak`)는 모두 출력에 남았다. 정규식에는 `CHANGELOG\.md$`가 그대로 있다. `plan.md` §E의 계획 파일(M0~M6)은 모두 허용 목록 표(`acceptance.md:188-193`)와 정규식 안에 있고, 금지 목록(`acceptance.md:195`)이나 PRESERVE(`plan.md:20-23`)에 걸리는 계획 파일은 없다. 수정 대상 기존 파일 8개가 트리에 실제로 있는지도 `ls`로 확인했다. 신규 파일 두 개(`price_badges.py`, `priceBadges.ts`)는 예상대로 아직 없다.
+4. **REQ↔AC 추적성**: `spec.md:130-147`의 대응표가 REQ 16개를 모두 AC에 연결한다. AC 머리글이 가리키는 REQ도 모두 존재한다(REQ-PBG-010은 AC-PBG-009 머리글 "(REQ-PBG-009, 010)"). AC 16개 모두에 "근거 결정" 줄이 있다(`grep -c '^- 근거 결정:'` → 16).
+5. **수정이 들여온 결함**: 아래 E1~E3. 모두 MINOR이고 선택 사항이다.
+
+## Category Scores (3회차)
+
+| Dimension | Score | Rubric Band | Evidence |
+|-----------|-------|-------------|----------|
+| Clarity | 0.90 | 0.75~1.0 사이 | 결정이 한 가지 해석으로 고정되었다(`spec.md:72-76`, `plan.md:138-148`). N4가 해소되었다(`spec.md:66`). 남은 것은 새 열이 없는데 남아 있는 접힘 문장(E2)과 지워진 절차를 가리키는 표 칸(E1) |
+| Completeness | 0.95 | 1.0에 근접 | 필수 절이 모두 있다(HISTORY `spec.md:22-27`, 문제 §1, 확정 결정 §2, 요구사항 §3, 제외 항목 §4의 `### Out of Scope —` 하위 제목 4개와 항목). 기각된 안이 기록으로 남았다(`plan.md:138-147`) |
+| Testability | 0.95 | 1.0에 근접 | AC 16개 모두 실행 명령과 이진 판정을 갖는다. AC-016 (나)의 `total`이 정해졌다(`acceptance.md:175`). AC-PBG-012의 대조 단언이 새 열이 없는 설계에 맞게 바뀌었다(`acceptance.md:136`) |
+| Traceability | 1.00 | 1.0 | REQ 16개 모두 AC가 있고, 모든 AC가 존재하는 REQ를 가리킨다(`spec.md:130-147`). 근거 결정 줄 16개가 `spec.md` §2의 결정과 맞는다 |
+
+산술 평균 0.95로 Tier M 기준 0.80을 넘는다. 필수 기준 7개는 모두 통과(MP-4는 해당 없음)다.
+
+## Defects Found (3회차)
+
+E1. PLAN-DANGLING-B-ROLLBACK — `plan.md:52` — §D 표의 B안 "되돌리기" 칸이 아직 "아래 "B 되돌리기 절차" 4단계가 필요하다"라고 쓴다. 그 절차는 이번 수정에서 지워졌고, 바로 아래 `plan.md:58`은 "B 되돌리기 절차는 필요 없다"고 말한다. 두 문장이 서로 어긋난다. 구현 대상이 아닌 기각안 칸이라 결과에는 영향이 없다. — Severity: MINOR — Class: optional — Required fix: 칸을 "스키마 변경·재수집 되돌림이 필요하다(기각되어 절차 생략)"로 바꾼다.
+
+E2. REQ013-STALE-FOLD-CLAUSE — `spec.md:117` (함께 `acceptance.md:134`) — "새 표시가 폭 부족 때문에 접히면 행 제목의 접힘 요약으로 이어진다"는 새 열을 둘 수 있던 때의 문장이다. D4에서 배지는 불변 열인 Stage 칸 안에 두기로 했으므로 새 표시는 접히지 않는다. 같은 줄 앞 문장과도 겹친다. — Severity: MINOR — Class: optional — Required fix: 뒤 문장을 "배지는 Stage 칸 안에 있으므로 접기 단계와 무관하게 보이며, 기존 접힘 요약 동작은 바뀌지 않는다"로 바꾼다.
+
+E3. HISTORY-LITERAL-MARKER — `spec.md:27` — HISTORY 0.2.0 행이 `[NEEDS CLARIFICATION]` 문자열을 그대로 쓴다. MP-7은 `plan.md`·`research.md`만 보므로 위반은 아니다. 다만 SPEC 디렉터리 전체를 대상으로 하는 grep(예: `grep -rn '\[NEEDS CLARIFICATION' .moai/specs/SPEC-PRICE-BADGES-001/`)에서는 거짓 일치가 생긴다(이 감사 기록 파일도 같은 이유로 걸린다). — Severity: MINOR — Class: optional — Required fix: "결정 질문 표시(NEEDS CLARIFICATION)"처럼 대괄호를 빼고 쓴다.
+
+차단(BLOCKING)이나 수정 권고(SHOULD-FIX) 결함은 없다.
+
+## Recommendation
+
+1. 판정은 PASS다. 필수 기준이 모두 통과했고, 점수 0.95가 Tier M 기준 0.80을 넘는다. 근거는 위 MP-1~MP-7 줄의 파일:행 인용이다.
+2. E1~E3은 선택 사항이다. 구현 결과를 바꾸지 않으므로 다시 감사할 필요는 없다. 고친다면 run 착수 전 SPEC 커밋에 함께 넣으면 된다.
+3. 다음 사람 관문은 구현 착수 승인(Implementation Kickoff Approval)이다. 이 PASS는 그 관문을 대신하지 않는다. 서브에이전트를 띄우기 전에 SPEC 파일의 현재 미커밋 수정분을 먼저 커밋해야 한다(`plan.md:132`).
+
+## 미검증 (3회차 Gaps)
+
+- 테스트, 린트, 타입 검사는 실행하지 않았다(계획 단계, 코드 변경 없음).
+- 운영 DB는 열지 않았다. 결정 근거 수치는 2회차에 검산한 값이 바뀌지 않았는지만 문서끼리 대조했다.
+- `audit_model` 설정이 없어 codex·GLM 교차 감사는 호출하지 않았다(Claude 단독 감사).
+- 범위 정규식 시험용 임시 파일은 세션 스크래치 디렉터리에만 만들었다. 프로젝트 파일은 이 보고서 추가분 외에 쓰지 않았다.

@@ -1,7 +1,7 @@
 ---
 id: SPEC-PRICE-BADGES-001
 title: "가격 구조 배지 — 주봉 Stage 판정 근거 노출·30주 성분 병기·과열(연장) 배지"
-version: "0.1.0"
+version: "0.2.0"
 status: draft
 created: 2026-12-02
 updated: 2026-12-02
@@ -17,13 +17,14 @@ related_specs: [SPEC-VALUE-LEADERS-001, SPEC-RS-REBALANCE-001, SPEC-SECTOR-AGGRE
 
 # SPEC-PRICE-BADGES-001 — 가격 구조 배지
 
-> 이 SPEC은 칸반 카드 t36 `[S2] 가격 구조 배지`의 plan 산출물이다. **코드는 변경하지 않았다.** 사용자 결정이 필요한 항목(D1~D8)은 `plan.md` §G에 번호 선택지·권장안·근거 데이터와 함께 있고, 이 문서는 그 권장안을 가정으로 쓴다. 가정이 바뀌면 영향받는 요구사항은 §2.2 표에 있다. 조사 명령과 측정 결과 원문은 `research.md`에 있다.
+> 이 SPEC은 칸반 카드 t36 `[S2] 가격 구조 배지`의 plan 산출물이다. **코드는 변경하지 않았다.** 설계 결정 D1~D8은 2026-12-02에 사용자가 확정했고(§2, 근거 데이터는 `plan.md` §G), 이 문서의 요구사항은 그 확정안만 반영한다. 조사 명령과 측정 결과 원문은 `research.md`에 있다.
 
 ## HISTORY
 
 | 버전 | 날짜 | 작성 | 내용 |
 |------|------|------|------|
 | 0.1.0 | 2026-12-02 | manager-spec | 최초 작성(draft). 카드 t36, 근거 장부 swing-scan-feedback-2026-12-01의 F07(=I04)·I14. |
+| 0.2.0 | 2026-12-02 | manager-spec | 사용자 결정 D1~D8 확정 반영(전부 작업자 권장안). NEEDS CLARIFICATION 표시와 "다른 선택 시 영향" 표 등 기각된 선택지의 조건 가지를 삭제. 종목 표는 새 열 없이 Stage 칸 옆 배지로 확정(`stockTableColumns.ts` 수정 대상에서 제외). |
 
 ## 1. 환경과 문제
 
@@ -64,28 +65,15 @@ related_specs: [SPEC-VALUE-LEADERS-001, SPEC-RS-REBALANCE-001, SPEC-SECTOR-AGGRE
 - **과열 성분 3개**: 일봉 `FromSMA50`(%), 주봉 SMA10 이격(`(종가-SMA10)/SMA10*100`, %), 3개월 등락률 `chg_3m`(%).
 - **연장·과열 단계**: 임계값에 도달한(≥, 경계 포함) 성분이 1개면 `extended`(연장), 2개 이상이면 `overheated`(과열), 없으면 `none`.
 
-## 2. 가정
+## 2. 확정 결정 (2026-12-02)
 
-### 2.1 설계 가정 (plan.md §G 권장안 기준)
+카드 t36의 설계 결정 8건은 2026-12-02에 사용자가 확정했다(리더가 전달, 8건 모두 작업자 권장안). 기각된 선택지와 근거 데이터는 `plan.md` §G에 기록으로만 남긴다.
 
-1. (D1) 40주 분류는 바꾸지 않고, 30주 성분을 **병기**한다. `stage`·`stage_detail`·분포 집계는 그대로다.
-2. (D2) SMA30 기울기는 DB에 저장하지 않고 **요청 시 계산**한다. 주봉·일봉 DB 쓰기와 스키마 변경은 없다.
-3. (D3) 과열 임계값은 FromSMA50 ≥30%, 주봉 SMA10 이격 ≥15%, `chg_3m` ≥50%이고 백엔드 한 곳에 둔다.
-4. (D4) 표시 면은 종목 표와 차트 셀 머리글이다.
-5. (D5) 기울기 창은 카드대로 4주 하나다. (D6) 3상태 경계는 ±1%를 포함한다(≥+1% 상승, ≤-1% 하락). (D7) 일봉 값은 주봉 기준일과 같은 날짜의 일봉 행을 쓴다. (D8) 단계는 2단(연장·과열)이다.
-
-### 2.2 가정이 바뀔 때 영향받는 요구사항
-
-| 결정 | 다른 선택 시 영향 |
-|------|------------------|
-| D1 기준 변경 선택 | REQ-PBG-002·006 재작성, AC-PBG-002·003·006 폐기·재작성. 분포·섹터 집계·Stage 2 후보 목록의 골든 값 전면 변경(별도 SPEC 권장) |
-| D2 저장 선택 | REQ-PBG-005 재작성, AC-PBG-005·007·014·016 재작성. 주봉 DB 필수 열 변경으로 전체 재수집 위험(plan.md §D) |
-| D3 임계값 변경 | REQ-PBG-011·012의 수치, AC-PBG-010 경계값, AC-PBG-011 프로브 리터럴, AC-PBG-016 범위 (마)의 상한만 바뀐다 |
-| D4 표시 면 변경 | REQ-PBG-013·014 가감, AC-PBG-006·012·013 가감 |
-| D5 기울기 창 | REQ-PBG-004 창 길이(4주 외에 16주 추가 시 REQ·AC 1쌍 추가), AC-PBG-004·005 |
-| D6 ±1% 경계 | REQ-PBG-004 경계(≥ 대 >), AC-PBG-004 경계 사례 |
-| D7 FromSMA50 기준일 | REQ-PBG-008(같은 날짜 행 대 최신 행), AC-PBG-007·008·014의 결측 사례 |
-| D8 단계 집계 | REQ-PBG-011 단계 정의(2단 대 성분별 대 1단), AC-PBG-010·012·013·016 (나) 단계 이름과 합 불변식 |
+1. (D1) 40주 분류는 바꾸지 않고, 30주 성분(30주선 위·같음·아래, 4주 기울기 3상태)을 판정 근거로 **병기**한다. `stage`·`stage_detail`·분포 집계와 기존 골든 기준값은 그대로다.
+2. (D2) SMA30 기울기는 DB에 저장하지 않고 **요청 시 계산**한다. `my_chart/db/weekly.py`는 바꾸지 않으며 운영 DB 재수집과 스키마 변경은 없다.
+3. (D3) 과열 임계값은 FromSMA50 ≥30%, 주봉 SMA10 이격 ≥15%, `chg_3m` ≥50%이고 백엔드 상수 한 곳에 둔다.
+4. (D4) 표시 면은 종목 표(Stage 칸 옆 배지, 새 열 없음)와 차트 셀 머리글이다.
+5. (D5) 기울기 창은 4주 하나다. (D6) 3상태 경계는 ±1%를 포함한다(≥+1% 상승, ≤-1% 하락). (D7) FromSMA50은 주봉 기준일과 같은 날짜의 일봉 행을 쓰고, 그 행이 없으면 결측이다. (D8) 단계는 2단이다: 정확히 1개 도달은 연장, 2개 이상은 과열.
 
 ## 3. 요구사항 (GEARS)
 
@@ -126,7 +114,7 @@ REQ 16개(Tier M 상한 16). 구현 방법(함수명·클래스·API 스키마)�
 ### 3.4 표시 면
 
 - **REQ-PBG-013** — When a stock row is displayed in the stock explorer table, the system shall show the overheat stage as a badge next to the existing stage badge, and shall show the stage basis and the 30-week components in a per-row detail (tooltip or expandable) with the missing-value reason when applicable.
-  - 표의 열 접기 규칙에서 Stage 칸과 새 배지는 사라지지 않는다(불변 열 규칙, 교훈 #3). 새 표시가 폭 부족 때문에 접히면 행 제목의 접힘 요약으로 이어진다.
+  - 표의 열 접기 규칙에서 Stage 칸과 새 배지는 사라지지 않는다(불변 열 규칙, 교훈 #3). 배지는 Stage 칸 안에 있으므로 모든 접기 단계에서 보이고, 다른 열의 기존 접힘 요약 동작은 바뀌지 않는다.
 - **REQ-PBG-014** — When a stock is displayed in a chart cell header and badge data is available for it, the system shall show the overheat stage badge and the 30-week position/slope marker in the header without breaking the existing header elements.
   - 차트 셀이 Stage를 받는 기존 경로를 확장해 같은 응답 한 번으로 받는다. 차트 셀마다 추가 요청을 만들지 않는다.
 
@@ -162,18 +150,18 @@ REQ 16개(Tier M 상한 16). 구현 방법(함수명·클래스·API 스키마)�
 
 ### Out of Scope — 분류 기준 변경
 
-- 40주 분류 자체(임계값 상수, 우선순위, `classify_stage`)를 바꾸지 않는다. 30주선으로 분류 기준을 교체하는 안(D1 선택지 2)은 이 SPEC 범위 밖이며, 선택될 경우 별도 SPEC으로 다룬다.
+- 40주 분류 자체(임계값 상수, 우선순위, `classify_stage`)를 바꾸지 않는다. 30주선으로 분류 기준을 교체하는 안은 D1에서 기각되었다(2026-12-02).
 - 섹터 집계, Stage 분포, Stage 2 진입 후보(`screen_stage2_entry`), Minervini 템플릿 스크린의 판정 기준은 바뀌지 않는다.
 
 ### Out of Scope — 데이터 저장 계층
 
 - 주봉·일봉 DB의 열 추가, 필수 열 목록 변경, 재수집, 운영 DB 쓰기를 하지 않는다. `my_chart/price.py`, `my_chart/db/weekly.py`, `my_chart/db/daily.py`는 수정하지 않는다.
-- SMA30 기울기를 저장하는 안(D2 선택지 B)은 선택되지 않는 한 구현하지 않는다.
+- SMA30 기울기를 저장하는 안은 D2에서 기각되었다(2026-12-02).
 
 ### Out of Scope — 필터·정렬·스크린
 
 - 과열 단계·30주 성분으로 종목을 걸러내는 필터, 프리셋, 정렬 열, 스크린 API 조건은 추가하지 않는다(표시만 한다). 필요하면 후속 카드로 올린다.
-- 섹터 상세 패널·트리맵·버블 차트의 배지 표시는 D4에서 선택하지 않는 한 포함하지 않는다.
+- 섹터 상세 패널·트리맵·버블 차트의 배지 표시는 포함하지 않는다(D4 확정 범위 밖). 종목 표에 새 열을 추가하지 않는다.
 
 ### Out of Scope — 알림·매매 판단
 
@@ -184,4 +172,4 @@ REQ 16개(Tier M 상한 16). 구현 방법(함수명·클래스·API 스키마)�
 
 - 카드 t36 원문과 근거 장부 `swing-scan-feedback-2026-12-01.md`(F07=I04, I14).
 - 구조 템플릿: `.moai/specs/SPEC-VALUE-LEADERS-001/`(결측 3상태, 응답 메타, 열 접기·행 제목 요약 패턴).
-- 조사 근거와 측정 원문: `research.md`. 결정 질문: `plan.md` §G. 검증 시나리오: `acceptance.md`.
+- 조사 근거와 측정 원문: `research.md`. 확정 결정 기록과 근거 데이터: `plan.md` §G. 검증 시나리오: `acceptance.md`.
