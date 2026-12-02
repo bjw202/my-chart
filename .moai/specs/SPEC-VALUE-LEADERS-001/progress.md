@@ -76,6 +76,48 @@ base_sha: afdb611bca573e266dcee86e190bc8d803b904d7
 
 - 스크립트는 운영 경로 차단(`sqlite3.connect` 기록 중 `Output`·`stock_data_` 0건, 기록 1건 이상)과 레지스트리 고정(`pandas.read_excel` 기록 중 운영 섹터맵 0건, 픽스처 1건 이상)을 통과해야만 파일을 쓴다. 비교 테스트는 이 모듈을 파일 경로로 불러와 같은 경로 고정 목록·요청 목록·단언을 그대로 쓴다.
 
+### M3 — 전환 알림 거래대금 조건 RED (AC-VLD-014·015, 수정 전 코드)
+
+- 상태: HEAD `9f9bfd8`, 운영 코드 변경 0줄(`git status --short`에 새 테스트 파일 `tests/test_sector_transition_tv_baseline.py`만 추가).
+- 명령: `HOME=$(mktemp -d) AI_REPORT_GOOSE_HARNESS_DIR=$(mktemp -d) PY -m pytest tests/test_sector_transition_tv_baseline.py -q -rA -p no:cacheprovider` → 종료 코드 1 (`m3-red.txt`)
+- 재현 테스트 실패 원문 — 단언 (1)은 통과하고 (2)에서 실패한다. S는 다른 신호 3개로 목록에 있으나 거래대금 신호가 없다:
+
+```
+        assert "S" in strong, f"(1) S 가 emerging_leaders 에 없다: {strong}"
+>       assert _STRONG in strong["S"], f"(2) S 신호에 거래대금 강세가 없다: {strong['S']}"
+E       AssertionError: (2) S 신호에 거래대금 강세가 없다: ['순위 6단계 상승 (8위 → 2위)', 'RS 평균 15.0pt 상승', 'Stage 2 비율 20.0%p 상승']
+```
+
+- 요약 원문:
+
+```
+PASSED tests/test_sector_transition_tv_baseline.py::test_fixture_reaches_tv_block
+PASSED tests/test_sector_transition_tv_baseline.py::test_tv_ratio_boundaries[ratio_1_49]
+PASSED tests/test_sector_transition_tv_baseline.py::test_short_week_makes_no_fake_signal
+PASSED tests/test_sector_transition_tv_baseline.py::test_membership_follows_registry_not_weekly_meta
+PASSED tests/test_sector_transition_tv_baseline.py::test_insufficient_grid_dates
+PASSED tests/test_sector_transition_tv_baseline.py::test_insufficient_no_daily_db
+PASSED tests/test_sector_transition_tv_baseline.py::test_insufficient_empty_baseline_week
+PASSED tests/test_sector_transition_tv_baseline.py::test_insufficient_zero_baseline
+FAILED tests/test_sector_transition_tv_baseline.py::test_tv_spike_raises_strength_signal
+FAILED tests/test_sector_transition_tv_baseline.py::test_tv_drop_raises_weakness_signal
+FAILED tests/test_sector_transition_tv_baseline.py::test_tv_ratio_boundaries[ratio_1_50]
+FAILED tests/test_sector_transition_tv_baseline.py::test_tv_ratio_boundaries[ratio_0_50]
+FAILED tests/test_sector_transition_tv_baseline.py::test_exception_is_logged_and_other_signals_kept
+5 failed, 8 passed, 1 warning in 9.60s
+```
+
+- 해석: 안내 테스트는 통과한다(수정 전 블록이 `compute_sector_bubble`로 S의 값을 예외 없이 얻는다, U(all)에 s1·s2가 있다). 재현 테스트는 acceptance.md가 요구한 모양("S는 있으나 거래대금 신호가 없음")으로 실패한다. 원인은 기준값이 현재값과 같아(`prev_tv_by_name = current_tv_by_name`) 비율이 늘 1.0인 것이다. 015a~d와 014b(1.49)·014c·014d는 "신호가 없어야 한다"는 단언이라 수정 전에도 통과한다. 015e는 경고 로그가 없어 실패한다(모듈 로거 없음).
+- 첫 실행에서 안내 테스트가 `_valid_universe`를 고정 전에 import해 워크트리 `Input/` 섹터맵을 읽은 것을 로그로 발견했다. 모듈 속성으로 부르도록 고친 뒤 위 실행의 포착 로그는 0건이다.
+
+### M3 — 수정 후 GREEN
+
+- 수정: `sector_advanced.py`에 모듈 로거와 `_sector_tv_ratios`(일봉 `Name, Date, VolumeWon`만 조회, 격자 `dates[-6:]`, 구성원 = `sector_metrics.compute_group_universe(…, G6)`)를 더하고 조건 4를 비율 R로 바꿨다. 순위 비교용 `grid.dates[-5:]`는 그대로다. `compute_sector_bubble` 독스트링 561-562행은 "전환 알림도 더 이상 쓰지 않음"으로 고쳤고 함수는 남겼다. `sector_metrics.py`에는 공개 함수 `compute_group_universe`만 더했다(기존 함수 본문 변경 0줄).
+- 명령: `… PY -m pytest tests/test_sector_transition_tv_baseline.py tests/test_sector_transitions_rank_alignment.py -q -rA -p no:cacheprovider` → 종료 코드 0 (`m3-green.txt`): `18 passed, 1 warning in 9.98s`. 포착된 WARNING은 015e의 의도된 1건뿐이다: `WARNING  my_chart.analysis.sector_advanced:sector_advanced.py:1102 섹터 전환 알림 거래대금 조건을 건너뛴다 — OperationalError: no such table: stock_prices`
+- AC-VLD-015 명령: `… -k "insufficient or exception"` → `5 passed, 8 deselected, 1 warning in 9.72s`
+- AC-VLD-013b 일부와 관련 회귀: `… PY -m pytest backend/tests/test_sector_advanced.py tests/test_market_api.py tests/test_ac_sag_029_trading_value.py tests/test_m6_gap_closure.py -q` → `79 passed, 1 warning in 28.29s`
+- AC-VLD-003 두 번째 grep: `grep -nE "^\s+[^#]*compute_sector_bubble\(" my_chart/analysis/sector_advanced.py` → 출력 0줄, 종료 코드 1
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 _<pending run-phase>_
