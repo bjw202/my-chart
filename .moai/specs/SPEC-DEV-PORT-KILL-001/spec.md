@@ -2,7 +2,7 @@
 id: SPEC-DEV-PORT-KILL-001
 title: "개발 서버 스크립트의 포트 종료 범위 축소와 로컬 주소 정렬"
 version: "0.1.2"
-status: draft
+status: in-progress
 created: 2026-12-02
 updated: 2026-12-02
 author: manager-spec

@@ -10,8 +10,8 @@ LOG="$ROOT/.dev-server.log"
 cd "$ROOT"
 
 # Stop any previously running dev servers on ports 8000 and 5173
-lsof -ti:8000 2>/dev/null | xargs kill -9 2>/dev/null || true
-lsof -ti:5173 2>/dev/null | xargs kill -9 2>/dev/null || true
+lsof -ti tcp:8000 -sTCP:LISTEN 2>/dev/null | xargs kill -9 2>/dev/null || true
+lsof -ti tcp:5173 -sTCP:LISTEN 2>/dev/null | xargs kill -9 2>/dev/null || true
 
 # Start backend
 echo "[$(date)] Starting backend..." >> "$LOG"
@@ -21,7 +21,7 @@ BACKEND_PID=$!
 # Wait for backend to be ready (max 30 seconds)
 echo "[$(date)] Waiting for backend..." >> "$LOG"
 for i in $(seq 1 60); do
-    if curl -s http://localhost:8000/health > /dev/null 2>&1; then
+    if curl -s http://127.0.0.1:8000/health > /dev/null 2>&1; then
         echo "[$(date)] Backend ready." >> "$LOG"
         break
     fi
@@ -36,14 +36,14 @@ FRONTEND_PID=$!
 
 # Wait for frontend to be ready (max 15 seconds)
 for i in $(seq 1 30); do
-    if curl -s http://localhost:5173 > /dev/null 2>&1; then
+    if curl -s http://127.0.0.1:5173 > /dev/null 2>&1; then
         break
     fi
     sleep 0.5
 done
 
 # Open Chrome
-open -a "Google Chrome" "http://localhost:5173"
+open -a "Google Chrome" "http://127.0.0.1:5173"
 
 # Show notification
 osascript -e 'display notification "Backend :8000 / Frontend :5173" with title "My Chart Dev Server" subtitle "Servers started successfully"'
@@ -53,8 +53,8 @@ cleanup() {
     echo "[$(date)] Stopping all servers..." >> "$LOG"
     kill "$BACKEND_PID" 2>/dev/null || true
     kill "$FRONTEND_PID" 2>/dev/null || true
-    lsof -ti:8000 2>/dev/null | xargs kill 2>/dev/null || true
-    lsof -ti:5173 2>/dev/null | xargs kill 2>/dev/null || true
+    lsof -ti tcp:8000 -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
+    lsof -ti tcp:5173 -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
     osascript -e 'display notification "All servers stopped" with title "My Chart Dev Server"'
 }
 trap cleanup EXIT INT TERM
