@@ -2,7 +2,7 @@
 id: SPEC-VALUE-LEADERS-001
 title: "거래대금으로 대장·그룹 판단 — 5일·60일 거래대금 지표, 그룹 액션, 쏠림, 유동성 하한, 전환 알림 결함 수정"
 version: "0.3.1"
-status: draft
+status: in-progress
 created: 2026-12-02
 updated: 2026-12-02
 author: jw
