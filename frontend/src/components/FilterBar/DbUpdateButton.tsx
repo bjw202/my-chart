@@ -12,14 +12,15 @@ export function DbUpdateButton(): React.ReactElement {
       .catch(() => {/* ignore */})
   }, [])
 
-  // Refresh date after update completes
+  // Refresh date after update completes — 판정 기준만 종결 상태로 바꾸고 유지한다
+  // (SPEC-DATA-FRESHNESS-001 REQ-DFR-001 참고 줄. 기존 동작과 별개다).
   useEffect(() => {
-    if (!isRunning && progress?.progress === 100) {
+    if (!isRunning && progress?.status === 'success') {
       fetchLastUpdated()
         .then((data) => setLatestDate(data.latest_data_date))
         .catch(() => {/* ignore */})
     }
-  }, [isRunning, progress?.progress])
+  }, [isRunning, progress?.status])
 
   return (
     <div className="db-update">

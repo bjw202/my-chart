@@ -43,12 +43,21 @@ async def db_status() -> EventSourceResponse:
     async def _generate():
         while True:
             state = get_progress()
+            # SPEC-DATA-FRESHNESS-001 REQ-DFR-001/002 — 종결 상태를 명시 필드로 실는다.
+            # done + 오류 없음 → "success", done + 오류 → "failure" + 문구, 그 외 None.
+            error_text = state.get("error")
+            if state.get("done"):
+                terminal_status = "failure" if error_text else "success"
+            else:
+                terminal_status = None
             payload = UpdateProgress(
                 phase=state.get("phase", ""),
                 progress=float(state.get("progress", 0.0)),
                 current_stock=state.get("current_stock") or None,
                 total=int(state.get("total", 0)),
                 eta_seconds=state.get("eta_seconds"),
+                status=terminal_status,
+                error_message=str(error_text) if error_text else None,
             )
             yield {"data": payload.model_dump_json()}
 

@@ -33,6 +33,10 @@ interface DataLoadContextValue {
   // refreshTick 이 바뀌면 마운트된 모든 useQuery 가 재조회한다 (수동 새로고침 / grid_version 무효화).
   refreshTick: number
   refreshAll: () => void
+  // SPEC-DATA-FRESHNESS-001 REQ-DFR-001 전용 데이터 갱신 신호. 이 값 자체는 어떤
+  // 조회·캐시 비움·refreshTick 변화도 일으키지 않는다(연결은 M2가 REQ-DFR-003/016으로 정한다).
+  dataVersion: number
+  bumpDataVersion: () => void
   registerAsOf: (panel: string, date: string | null) => void
   unregisterAsOf: (panel: string) => void
   asOfEntries: AsOfEntry[]
@@ -49,6 +53,9 @@ export function DataLoadProvider({ children }: { children: React.ReactNode }): R
   // 렌더 중(useMemo value 구성)에 읽어야 하므로 ref 가 아니라 lazy state 로 보관한다.
   const [cache] = useState<QueryCache<unknown>>(() => new QueryCache<unknown>())
   const [refreshTick, setRefreshTick] = useState(0)
+  // REQ-DFR-001 전용 신호 — 업데이트 성공 종결마다 정확히 1 증가(useDbUpdate가 부른다).
+  // M1 단계에서는 이 state 를 읽는 조회가 없다. refreshAll 과는 별개 값이다.
+  const [dataVersion, setDataVersion] = useState(0)
   const [asOfMap, setAsOfMap] = useState<Record<string, string>>({})
   const gridVersionRef = useRef<string | null>(null)
   // 이미 무효화를 수행한 버전 집합 — 두 패널이 서로 다른 grid_version 을 번갈아 보고할 때
@@ -67,6 +74,10 @@ export function DataLoadProvider({ children }: { children: React.ReactNode }): R
     cache.clear()
     setRefreshTick(t => t + 1)
   }, [cache])
+
+  const bumpDataVersion = useCallback(() => {
+    setDataVersion(v => v + 1)
+  }, [])
 
   const registerAsOf = useCallback((panel: string, date: string | null) => {
     setAsOfMap(prev => {
@@ -112,12 +123,14 @@ export function DataLoadProvider({ children }: { children: React.ReactNode }): R
       cache,
       refreshTick,
       refreshAll,
+      dataVersion,
+      bumpDataVersion,
       registerAsOf,
       unregisterAsOf,
       asOfEntries,
       noteGridVersion,
     }),
-    [cache, refreshTick, refreshAll, registerAsOf, unregisterAsOf, asOfEntries, noteGridVersion],
+    [cache, refreshTick, refreshAll, dataVersion, bumpDataVersion, registerAsOf, unregisterAsOf, asOfEntries, noteGridVersion],
   )
 
   return <DataLoadContext.Provider value={value}>{children}</DataLoadContext.Provider>
@@ -157,6 +170,20 @@ export function useAsOfCoherence(): AsOfCoherence {
 // eslint-disable-next-line react-refresh/only-export-components -- 컨텍스트 훅은 Provider 파일에 둔다(useQuery 등과 동일)
 export function useRefreshTick(): number {
   return useContext(DataLoadContext)?.refreshTick ?? 0
+}
+
+// REQ-DFR-001 전용 데이터 갱신 신호. M2 이후 자체 조회를 소유한 화면(차트 셀·시장 개요 등)이
+// 이 값으로 신호를 구독한다. refreshTick 과 같은 소비 계약 — 첫 값(0)은 최초 조회와 겹치므로
+// 소비자가 건너뛴다. Provider 밖에서는 상수 0·무동작(useRefreshTick 과 같은 계약).
+// eslint-disable-next-line react-refresh/only-export-components -- 컨텍스트 훅은 Provider 파일에 둔다(useQuery 등과 동일)
+export function useDataVersion(): number {
+  return useContext(DataLoadContext)?.dataVersion ?? 0
+}
+
+// useDbUpdate 전용 — 성공 종결 때 신호를 한 번 올린다. Provider 밖에서는 무동작.
+// eslint-disable-next-line react-refresh/only-export-components -- 컨텍스트 훅은 Provider 파일에 둔다(useQuery 등과 동일)
+export function useDataVersionBump(): () => void {
+  return useContext(DataLoadContext)?.bumpDataVersion ?? (() => {})
 }
 
 // @MX:ANCHOR: [AUTO] useAsOfRegistration — useQuery 밖에서 조회하는 화면의 기준일 레지스트리 진입점
