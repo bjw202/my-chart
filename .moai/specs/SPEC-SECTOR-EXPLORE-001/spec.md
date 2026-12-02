@@ -1,7 +1,7 @@
 ---
 id: SPEC-SECTOR-EXPLORE-001
 title: "섹터 단위 탐색 — 차트 그리드에 섹터 경계 띠·섹터 바로가기·섹터만 보기와 같은 섹터 종목 비교 표를 더한다"
-version: "0.1.2"
+version: "0.2.1"
 status: draft
 created: 2026-12-03
 updated: 2026-12-03
@@ -17,7 +17,7 @@ related_specs: [SPEC-VALUE-LEADERS-001, SPEC-PRICE-BADGES-001, SPEC-DATA-FRESHNE
 
 # SPEC-SECTOR-EXPLORE-001 — 섹터 단위 탐색
 
-> 이 SPEC은 칸반 카드 t40 `[S6] 섹터 단위 탐색`의 plan 산출물이다. **코드는 변경하지 않았다.** 사용자가 정해야 하는 항목 9건(Q1~Q9)은 아직 결정되지 않았다. 결정 선택지와 작업자 권장안은 `plan.md` §G에 있고, 아래 요구사항은 **권장안을 골랐을 때의 동작**을 적었다. 결정이 바뀌면 해당 요구사항이 바뀐다(§2 표가 어느 요구사항이 어느 결정에 기대는지 보여 준다). 조사 근거는 `research.md`, 검증은 `acceptance.md`.
+> 이 SPEC은 칸반 카드 t40 `[S6] 섹터 단위 탐색`의 plan 산출물이다. **코드는 변경하지 않았다.** 정해야 했던 항목 9건(Q1~Q9)은 2026-12-03에 리더가 모두 A안으로 확정했다(근거: 작업자 권장안, 사용자 위임). 확정 내용은 §2와 `plan.md` §G에 있고, 아래 요구사항은 확정된 결정을 그대로 적었다. 조사 근거는 `research.md`, 검증은 `acceptance.md`.
 
 ## HISTORY
 
@@ -26,6 +26,8 @@ related_specs: [SPEC-VALUE-LEADERS-001, SPEC-PRICE-BADGES-001, SPEC-DATA-FRESHNE
 | 0.1.0 | 2026-12-03 | manager-spec | 최초 작성(draft). 카드 t40, 근거 장부 `swing-scan-feedback-2026-12-01` v3 §3 S6(F03, F17). 결정 Q1~Q9 미결, 요구사항은 권장안 기준. |
 | 0.1.1 | 2026-12-03 | manager-spec | plan-audit iter-1(`.moai/reports/plan-audit/SPEC-SECTOR-EXPLORE-001-iter-1.md`) 반영: REQ-002 칩 형식 고정, REQ-003 이유 문구 출처, REQ-004 시장 정규화 규칙, REQ-011 `MAX52` 정의를 52주 최고 종가로 정정, REQ-013 검색 주입 종목(섹터 미상) 재작성, Q6·Q8 문구 정정. 결정 Q1~Q9는 의도적으로 열어 둠(감사 D1). |
 | 0.1.2 | 2026-12-03 | manager-spec | plan-audit iter-2 D13 반영: 구간 위치의 기준을 하나로 통일 — 구간은 주입 종목을 뺀 목록에서 계산하고 위치는 밀리지 않으며, 오프셋은 점프 도착 쪽 계산에서만 더한다(REQ-SEX-006·013, AC-SEX-001(e)·006). 결정 Q1~Q9는 의도적으로 열어 둠. |
+| 0.2.0 | 2026-12-03 | manager-spec | 2026-12-03 리더 확정 Q1~Q9 = 모두 A안, 근거=작업자 권장안, 사용자 위임. §2를 "확정된 결정"으로 바꾸고 조건부 표현을 지웠다. REQ-SEX-010의 비교 표 열을 최소 집합(종목명·낙폭·RS 변화·1W·3M·Stage)으로 줄였다(1개월 RS 열 제거, REQ·AC 수 불변). §4에 섹터 순위 표(`SectorRankingTable.tsx`, 카드 t42)와 공유 파일 덧붙이기 전용 규칙을 제외 항목으로 더했다. |
+| 0.2.1 | 2026-12-03 | manager-spec | plan-audit iter-3(PASS 0.92) 반영: plan.md·research.md의 형제 plan 줄 번호 인용을 지우고 개정 뒤 형제 plan 사실(STRIP_KEYS 예외 행, 병합 순서 무관, `ChartGrid.tsx`·`AppContent.tsx` 비겹침)로 바꿨다(D14). AC-SEX-016(f)의 덧붙임 확인을 `git diff --numstat` 삭제 열 합계로 바꿨다(D16). SPEC 폴더의 중첩 상태 폴더를 지웠다(D17). REQ·AC 수 불변. |
 
 ## 1. 환경과 문제
 
@@ -62,21 +64,23 @@ related_specs: [SPEC-VALUE-LEADERS-001, SPEC-PRICE-BADGES-001, SPEC-DATA-FRESHNE
 | 낙폭(조정기 낙폭) | 주봉 종가가 52주 최고 종가에서 얼마나 내려와 있는지(%) — 정의는 REQ-SEX-011, 결정 Q6 |
 | RS 변화 | 단기 RS(`rs_1m`)에서 장기 RS(`rs_12m`)를 뺀 값 — 정의는 REQ-SEX-012, 결정 Q7 |
 
-## 2. 결정 대기 항목과 요구사항의 의존
+## 2. 확정된 결정과 요구사항의 의존
 
-사용자가 정해야 하는 항목이다. 아래 표는 권장안과, 그 권장안에 기대는 요구사항을 보여 준다. 결정이 바뀌면 표의 요구사항을 다시 쓴다. **결정과 무관한 요구사항은 무조건(unconditional) 적용된다**(REQ-SEX-001, 003, 010의 결측 표기, 014, 015의 일부).
+2026-12-03 리더가 Q1~Q9를 모두 A안으로 확정했다(근거: 작업자 권장안, 사용자 위임). 권장안은 같은 종류의 사용자 선택을 관측한 기록이 없는 정적 기본값이었다. 아래 표는 확정 내용과 그 결정에 기대는 요구사항을 보여 준다. 선택지 전체와 채택하지 않은 안은 `plan.md` §G에 있다.
 
-| 결정 | 주제 | 권장안 | 기대는 요구사항 |
-|------|------|--------|----------------|
+| 결정 | 주제 | 확정 내용 | 기대는 요구사항 |
+|------|------|-----------|----------------|
 | Q1 | 경계 표시의 모양·위치 | 도구줄과 셀 사이의 섹터 띠 | REQ-SEX-002 |
 | Q2 | 바로가기·필터의 진입점 | 그리드 도구줄 점프 선택 + 띠의 "이 섹터만 보기"(필터 변경은 콜백) | REQ-SEX-005, 007, 008 |
-| Q3 | 비교 보기 | 그리드 모드(새 탭 아님) | REQ-SEX-009, 010 |
+| Q3 | 비교 보기 | 그리드 모드(새 탭 아님). 표 열은 최소 집합 | REQ-SEX-009, 010 |
 | Q4 | 구간·머리글 단위 | 대분류(29개) | REQ-SEX-001, 003, 005, 009 |
 | Q5 | 머리글 지표의 시장·기간 기준 | `MarketContext` 값을 그대로 쓰고 기준을 라벨로 밝힘 | REQ-SEX-003, 004 |
-| Q6 | 낙폭 정의 | 52주 최고 종가 대비 | REQ-SEX-011 |
+| Q6 | 낙폭 정의 | 52주 최고 종가 대비(`dd_52w_pct`) | REQ-SEX-011 |
 | Q7 | RS 변화 정의 | `rs_1m − rs_12m` | REQ-SEX-012 |
 | Q8 | 검색 주입 종목의 취급 | 구간·칩·점프 개수·비교에서 제외하고 점프 쪽 계산에만 오프셋 반영(섹터를 알 수 없어 칩 없음) | REQ-SEX-013, 006 |
-| Q9 | 종목이 적은 구간의 점프 | 구간 첫 종목이 있는 쪽으로 이동, 한 쪽의 모든 섹터를 띠에 표시, 구간이 1개 이하면 선택 비활성 | REQ-SEX-005, 006 |
+| Q9 | 종목이 적은 구간의 점프 | 구간 첫 종목이 있는 쪽으로 이동, 한 쪽의 모든 섹터를 띠에 표시, 섹터가 2개 미만이면 선택 비활성 | REQ-SEX-005, 006 |
+
+결정과 직접 묶이지 않는 요구사항은 REQ-SEX-014(요청 수·셀 무변경)와 REQ-SEX-015(기본 동작 보존)다.
 
 ## 3. 요구사항 (GEARS)
 
@@ -109,7 +113,8 @@ related_specs: [SPEC-VALUE-LEADERS-001, SPEC-PRICE-BADGES-001, SPEC-DATA-FRESHNE
 
 - **REQ-SEX-009** — The grid shall provide a compare toggle that is off by default; while it is on, the grid shall show between the strip and the cells a compare table of every stock of the sector of the first (non-injected) stock on the current page, in list order, and while it is off, the grid shall draw no compare table.
   - (참고) 결정 Q3=A는 "새 화면이 아니라 그리드의 모드"다. 비교 대상 섹터는 구간 단위가 아니라 **대분류 전체**다(결정 Q4=A). 표 안의 종목 수는 대분류별 최대치를 측정하지 않았다(plan.md §B).
-- **REQ-SEX-010** — The compare table shall show for each stock its name, Stage, 1-week change, 3-month change, 1-month RS, RS change and drawdown taken from the stage overview the grid already holds, shall show "—" for a missing value rather than zero, and shall state the definition of RS change and of drawdown in the header tooltip of its column.
+- **REQ-SEX-010** — The compare table shall show for each stock its name, drawdown, RS change, 1-week change, 3-month change and Stage taken from the stage overview the grid already holds, shall show "—" for a missing value rather than zero, and shall state the definition of RS change and of drawdown in the header tooltip of its column.
+  - (참고) 확정 Q3=A. 열을 이 여섯 개로 한정한다(Tier M 상한을 지키기 위한 최소 집합 — 1개월 RS 열은 두지 않는다. RS 변화 계산에는 같은 응답의 `rs_1m`·`rs_12m`을 쓴다).
 - **REQ-SEX-011** — The stage overview response shall carry for each stock a drawdown value defined as (weekly close ÷ the stored 52-week highest weekly close `MAX52` − 1) × 100, rounded to two decimals, computed from the same weekly row the classification reads, and shall carry no value (missing) when the close or `MAX52` is missing (fewer than 52 weekly bars) or `MAX52` is not positive; the response shall otherwise remain unchanged except for this one added key.
   - (참고) 결정 Q6=A. 필드 이름은 `dd_52w_pct`다. `MAX52`는 주봉 종가의 52봉 이동 최댓값(`my_chart/price.py:149`)이라 현재 봉을 포함하므로 값은 0 이하이고, 종가가 52주 최고 종가에 있으면 0이다.
 - **REQ-SEX-012** — The RS change shown in the compare table shall be the stock's 1-month RS minus its 12-month RS in the same stage overview response, shall carry an explicit sign, and shall be missing when either RS is missing.
@@ -158,7 +163,7 @@ related_specs: [SPEC-VALUE-LEADERS-001, SPEC-PRICE-BADGES-001, SPEC-DATA-FRESHNE
 | "이 섹터만 보기"·"전체 보기" | 같은 띠 | 새로 생김 | 스크린 재실행 수단이 있을 때 |
 | 비교 토글과 비교 표 | 도구줄(토글), 띠와 셀 사이(표) | 새로 생김 | 토글이 켜졌을 때만 표 |
 | 종목 표 응답의 낙폭 값 | `/api/stage/overview`의 `all_stocks[]` | 키 1개 추가 | 항상(없으면 결측) |
-| 차트 셀, 종목 목록(우측), 필터 바, 종목 탐색 탭 | — | **바뀌지 않음** | — |
+| 차트 셀, 종목 목록(우측), 필터 바, 종목 탐색 탭, 섹터 순위 표 | — | **바뀌지 않음** | — |
 
 ## 4. 제외 항목
 
@@ -170,17 +175,19 @@ related_specs: [SPEC-VALUE-LEADERS-001, SPEC-PRICE-BADGES-001, SPEC-DATA-FRESHNE
 ### Out of Scope — 차트 셀과 다른 화면
 
 - 차트 셀 컴포넌트(`ChartCell.tsx`)와 셀의 차트·배지·헤더 표시는 바꾸지 않는다. RS 판독성은 카드 t39, 신규 상장 결측 표시는 카드 t41의 일이다.
-- 필터 바(`FilterBar`)와 프리셋은 바꾸지 않는다(카드 t42 영역). 이 SPEC은 필터 바에 섹터 선택기를 더하지 않는다(결정 Q2의 다른 선택지).
+- 필터 바(`FilterBar`)와 프리셋은 바꾸지 않는다(카드 t42 영역). 이 SPEC은 필터 바에 섹터 선택기를 더하지 않는다(확정 Q2=A).
 - 종목 탐색 탭(`frontend/src/components/StockExplorer/**`), 우측 종목 목록, 테마·표 관련 코드는 바꾸지 않는다.
 
 ### Out of Scope — 비교 표의 확장
 
 - 비교 표의 가상 스크롤, 열 정렬·열 선택, 행 클릭으로 쪽 이동, 여러 섹터를 한 표에 올리는 비교는 만들지 않는다.
-- 이전 주 대비 RS 변화(백엔드에서 이전 주 값을 따로 읽는 방식)와 최근 N주 고점·구간 최대 낙폭 같은 다른 낙폭 정의는 이 SPEC의 요구사항에 들지 않는다(결정 Q6·Q7의 다른 선택지).
+- 이전 주 대비 RS 변화(백엔드에서 이전 주 값을 따로 읽는 방식)와 최근 N주 고점·구간 최대 낙폭 같은 다른 낙폭 정의는 이 SPEC의 요구사항에 들지 않는다(확정 Q6=A·Q7=A에 들지 않는 정의).
 
-### Out of Scope — 고르지 않은 결정 선택지
+### Out of Scope — 채택하지 않은 방식과 다른 카드의 파일
 
-- 셀 단위 경계(Q1의 다른 선택지), 필터 바 섹터 선택기 또는 `SelectionContext.selectedSector` 추종(Q2), 새 탭 또는 종목 탐색 탭 재사용(Q3), 중분류 단위 구간(Q4), 별도 시장 기준 요청(Q5), 주입 종목 포함(Q8)은 권장안이 채택되는 경우 만들지 않는다. 사용자가 다른 선택지를 고르면 SPEC을 개정한다.
+- 셀 안(머리글) 경계 표시, 섹터 경계에 빈 셀을 끼워 쪽을 맞추는 방식, 필터 바 섹터 선택기, `SelectionContext.selectedSector` 추종, 새 탭 또는 종목 탐색 탭 재사용, 중분류 단위 구간, 화면 시장 필터에 맞춘 별도 섹터 순위 요청, 주입 종목을 구성원으로 세는 방식, 4종목 미만 구간을 쪽 시작에 맞추거나 점프에서 숨기는 방식은 만들지 않는다(확정 Q1~Q9=A).
+- 섹터 순위 표(`frontend/src/components/SectorAnalysis/SectorRankingTable.tsx`)는 바꾸지 않는다. 카드 t42가 섹터 RS 1개월 방향 열을 더하는 파일이고, t42는 이 카드가 속한 웨이브 A가 main에 병합된 뒤 시작한다.
+- 다른 카드와 함께 고치는 공유 파일(`backend/schemas/stage.py`, `backend/services/stage_service.py`, `frontend/src/types/stage.ts`, `frontend/src/styles/global.css`, `CHANGELOG.md`, 기존 테스트의 `PBG_STRIP_KEYS`·`TV_STRIP_KEYS`)의 기존 줄 내용은 바꾸지 않는다. 이 카드는 블록·목록의 끝에 덧붙이기만 하며, 두 STRIP_KEYS는 선언 줄의 집합 끝에 키 하나를 붙인다. 병합 충돌은 리더가 푼다.
 
 ### Out of Scope — 기타
 
