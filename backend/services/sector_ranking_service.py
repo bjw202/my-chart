@@ -6,7 +6,11 @@ from __future__ import annotations
 import logging
 
 from my_chart.analysis.aggregate_types import WEIGHT_CAP, MetricValue, SectorAggregate
-from my_chart.analysis.sector_metrics import build_shared_inputs, compute_sector_aggregates
+from my_chart.analysis.sector_metrics import (
+    build_shared_inputs,
+    compute_group_universe,
+    compute_sector_aggregates,
+)
 from my_chart.analysis.weekly_grid import (
     _get_latest_valid_date,
     anchor,
@@ -104,6 +108,14 @@ def _rank_item(a: SectorAggregate) -> SectorRankItem:
         rs_avg=_pct_or_zero(a.rs_avg),
         rs_med=round(a.rs_med.value, 2) if a.rs_med.value is not None else None,
         rs_top_pct=_pct_or_zero(a.rs_top_pct),
+        # SPEC-WEAK-BASE-LISTS-001 REQ-WBL-011 — 섹터 RS 1개월(중앙값 2·방향·이유).
+        # 기존 rs_med 의 관례(맨 float | None, 래핑 없음)를 따른다.
+        rs_1m_med=round(a.rs_1m_med.value, 2) if a.rs_1m_med.value is not None else None,
+        rs_1m_med_prev=(
+            round(a.rs_1m_med_prev.value, 2)
+            if a.rs_1m_med_prev.value is not None else None),
+        rs_1m_dir=a.rs_1m_dir,
+        rs_1m_reason=a.rs_1m_reason,
         nh_pct=_pct_or_zero(a.nh_pct),
         stage2_pct=_pct_or_zero(a.stage2_pct),
         composite_score=round(a.composite_score.value, 2),
@@ -165,6 +177,24 @@ def get_sector_ranking(
         composite = compute_sector_aggregates(
             weekly_db_path, date, daily_db_path=daily_db_path, market=market, as_of=as_of,
             period=None, shared=shared)
+
+    # SPEC-WEAK-BASE-LISTS-001 REQ-WBL-011 — 섹터 RS 1개월 중앙값·방향(선택 필드).
+    # 기준일 값이라 period 지정 여부와 같은 값을 둔다(AC-WBL-009). 새 주봉 질의는
+    # collect_sector_rs_1m 의 두 날짜 일괄 1회뿐이다(섹터 수·종목 수와 무관).
+    # 소속 종목 집합은 기존 순위와 같은 규칙(compute_group_universe, market 필터).
+    try:
+        from my_chart.analysis.sector_metrics import apply_sector_rs_1m
+        from my_chart.analysis.weak_base import collect_sector_rs_1m
+
+        rs1m = collect_sector_rs_1m(weekly_db_path, date)
+        members_by_sector = compute_group_universe(
+            weekly_db_path, date, daily_db_path=daily_db_path, market=market)
+        for target in (agg.aggregates, composite.aggregates):
+            apply_sector_rs_1m(
+                target, members_by_sector, rs1m["rs_1m_now"], rs1m["rs_1m_prev"])
+    except Exception as exc:
+        logger.warning(
+            "섹터 RS 1개월 방향 계산을 건너뛴다 — %s: %s", type(exc).__name__, exc)
 
     # 기존 응답 키(하위 호환, plan.md §1 D4) — 프론트엔드가 읽던 형태 그대로 유지한다.
     ranked = sorted((a for a in composite.aggregates if a.rank is not None),

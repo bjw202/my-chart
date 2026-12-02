@@ -220,6 +220,16 @@ class SectorAggregate:
     rank: int | None = None
     rank_change: int | None = None
 
+    # SPEC-WEAK-BASE-LISTS-001 REQ-WBL-011 — 섹터 RS 1개월 방향(선택 필드, 결측 None).
+    # rs_1m_med/prev 는 소속 종목 RS_1M_Rating 중앙값(결측 제외, rs_med 와 같은 규칙)의
+    # 이번 격자 날짜 값과 직전 격자 날짜 값이다. dir 은 두 중앙값의 차가 ±1.0 이내면
+    # "flat" (경계 포함, 상수는 weak_base.SECTOR_DIR_FLAT_BAND). 유효 종목이 없으면
+    # 세 값은 결측이고 이유는 rs_1m_reason 에 둔다.
+    rs_1m_med: MetricValue = field(default_factory=missing)
+    rs_1m_med_prev: MetricValue = field(default_factory=missing)
+    rs_1m_dir: str | None = None
+    rs_1m_reason: str | None = None
+
 
 @dataclass
 class BenchmarkInfo:

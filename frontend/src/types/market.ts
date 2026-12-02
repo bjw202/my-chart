@@ -147,6 +147,13 @@ export interface SectorRankItem {
   tv_multiple_5d_60d?: { value: number | null; reason: string | null }
   group_action?: boolean | null
   tv_share_change_1w?: { value: number | null; reason: string | null }
+  // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-011 — 섹터 RS 1개월(선택 필드). 소속 종목
+  // RS_1M_Rating 중앙값(결측 제외)의 이번·직전 격자 날짜 값과 방향. 유효 종목이
+  // 없으면 세 값 null + rs_1m_reason 이유. 구 응답 호환(구 응답에는 키 자체가 없다).
+  rs_1m_med?: number | null
+  rs_1m_med_prev?: number | null
+  rs_1m_dir?: 'up' | 'flat' | 'down' | null
+  rs_1m_reason?: string | null
 }
 
 // 순위 대상 제외 섹터 (② 봉투 ExcludedSectorModel: sector/reason/count).

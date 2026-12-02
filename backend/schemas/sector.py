@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -57,6 +57,15 @@ class SectorRankItem(BaseModel):
     tv_multiple_5d_60d: MetricValueModel = Field(default_factory=MetricValueModel)
     group_action: bool | None = None
     tv_share_change_1w: MetricValueModel = Field(default_factory=MetricValueModel)
+
+    # SPEC-WEAK-BASE-LISTS-001 REQ-WBL-011 — 섹터 RS 1개월(선택 필드). 소속 종목
+    # RS_1M_Rating 중앙값(결측 제외, rs_med 와 같은 규칙)의 이번·직전 격자 날짜 값과
+    # 방향(up|flat|down, ±1.0 이내면 flat). 유효 종목이 없으면 세 값은 None 이고
+    # 이유는 형제 필드 rs_1m_reason 에 둔다(기존 rs_med 의 맨 타입 관례 — 래핑 없음).
+    rs_1m_med: float | None = None
+    rs_1m_med_prev: float | None = None
+    rs_1m_dir: Literal["up", "flat", "down"] | None = None
+    rs_1m_reason: str | None = None
 
 
 class SectorRankingResponse(EnvelopeMixin, W1DefinitionMixin):

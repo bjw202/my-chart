@@ -799,6 +799,34 @@ def compute_group_universe(
     return out
 
 
+def apply_sector_rs_1m(
+    aggregates: list,
+    members_by_sector: dict[str, list[str]],
+    rs1m_now: dict[str, float | None],
+    rs1m_prev: dict[str, float | None],
+    flat_band: float = 1.0,
+) -> None:
+    """SPEC-WEAK-BASE-LISTS-001 REQ-WBL-011 — 섹터별 RS 1개월 중앙값·방향을 싣는다.
+
+    ``members_by_sector`` 는 섹터 소속 종목 집합(기존 순위와 같은 규칙 —
+    ``compute_group_universe(market=...)``)이다. 중앙값은 결측 제외(``rs_med`` 와
+    같은 규칙)이고 방향은 두 중앙값의 차가 ``±flat_band`` 이내면 ``flat`` 이다
+    (경계 포함 — ``weak_base.sector_rs_1m_fields`` 로 계산한다). 유효 종목이 없는
+    섹터는 세 값 결측 + ``no_valid_members`` 이유다. 집계 자체(수익률·순위)는
+    이 함수가 바꾸지 않는다 — 새 필드만 채운다.
+    """
+    from my_chart.analysis.weak_base import sector_rs_1m_fields
+
+    fields = sector_rs_1m_fields(members_by_sector, rs1m_now, rs1m_prev, flat_band)
+    for a in aggregates:
+        med_now, med_prev, direction, reason = fields.get(
+            a.name, (None, None, None, "no_valid_members"))
+        a.rs_1m_med = _metric(med_now)
+        a.rs_1m_med_prev = _metric(med_prev)
+        a.rs_1m_dir = direction
+        a.rs_1m_reason = reason
+
+
 def _compute_sector_aggregates_core(
     weekly_db_path: str,
     date: str,

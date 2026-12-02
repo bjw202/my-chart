@@ -56,6 +56,12 @@ TV_FLAG_KEYS = ("tv_concentrated", "tv_single_member", "group_action",
 TV_STRIP_KEYS = set(TV_VALUE_KEYS) | set(TV_FLAG_KEYS) | {"tv_thresholds", "tv_windows", "dd_52w_pct"}
 # SPEC-NEW-LISTING-GAP-001 AC-NLG-013 예외 행 — 응답에 새로 더해진 결측 사유 필드.
 TV_STRIP_KEYS |= {"rs_missing_reason"}
+# SPEC-WEAK-BASE-LISTS-001 AC-WBL-008 예외 행(acceptance.md §2.3 행 10b) — 종목 표
+# 새 키 weak_base·weak_base_thresholds와 섹터 새 필드 rs_1m_*(값 리더 기준선은
+# /api/sectors/ranking 도 캡처한다). 기존 원소 줄은 바꾸지 않고 다음 줄에 `|=` 로만
+# 추가한다.
+TV_STRIP_KEYS |= {"weak_base", "weak_base_thresholds"}
+TV_STRIP_KEYS |= {"rs_1m_med", "rs_1m_med_prev", "rs_1m_dir", "rs_1m_reason"}
 #: 섹터 표 두 표면이 같아야 하는 그룹 지표 필드.
 GROUP_KEYS = ("tv_leader_name", "tv_top1_share", "tv_concentrated",
               "tv_single_member", "tv_breadth_5d", "tv_multiple_5d_60d",

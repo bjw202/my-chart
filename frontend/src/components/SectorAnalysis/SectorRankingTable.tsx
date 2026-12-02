@@ -59,6 +59,10 @@ const COLUMNS: ColumnDef[] = [
   { label: 'RS Med', field: 'rs_med', align: 'right', badge: 'E' },
   // REQ-SDU-004: 'RS Top %' → 'RS 80+ 비중' — RS 점수가 아니라 "RS≥80 종목 비율"임을 정확히 서술.
   { label: 'RS 80+ 비중', field: 'rs_top_pct', align: 'right', badge: 'E' },
+  // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-015 — RS 1개월 중앙값·방향. RS 80+ 비중 바로
+  // 오른쪽(RS Avg·RS Med·RS 80+ 비중 인접 관계 보존). ⓔ 배지 없다(REQ-WBL-011 —
+  // 평범한 값과 방향 라벨뿐)이고 정렬 대상이 아니다.
+  { label: 'RS 1M 방향', field: 'rs_1m_med', align: 'right', badge: undefined },
   { label: '52W High %', field: 'nh_pct', align: 'right', badge: 'E' },
   { label: 'Stage 2 %', field: 'stage2_pct', align: 'right', badge: 'E' },
   { label: 'Composite', field: 'composite_score', align: 'right', badge: undefined },
@@ -68,6 +72,13 @@ const BADGE_GLYPH: Record<NonNullable<WeightBadge>, string> = { W: 'ⓦ', E: '�
 const BADGE_TITLE: Record<NonNullable<WeightBadge>, string> = {
   W: '시총가중 (상한 10%)',
   E: '등가중',
+}
+
+// SPEC-WEAK-BASE-LISTS-001 REQ-WBL-015 — RS 1M 방향 텍스트 라벨(색만으로 구분 금지).
+const RS1M_DIR_LABEL: Record<string, string> = {
+  up: '상승',
+  flat: '보합',
+  down: '하락',
 }
 
 // ---------------------------------------------------------------------------
@@ -217,7 +228,7 @@ export function SectorRankingTable({
               <th
                 key={col.field}
                 style={{ textAlign: col.align }}
-                onClick={() => onSort(col.field)}
+                onClick={col.field === 'rs_1m_med' ? undefined : () => onSort(col.field)}
                 // REQ-SDU-003/004: 'RS 80+ 비중' 헤더 — 임계값이 상수에서 나온 title.
                 title={
                   col.field === 'rs_top_pct'
@@ -335,6 +346,18 @@ export function SectorRankingTable({
                 }}
               >
                 <MetricCell value={sector.rs_top_pct} format={pct0} />
+              </td>
+              {/* SPEC-WEAK-BASE-LISTS-001 REQ-WBL-015 — RS 1M 중앙값·방향(텍스트 라벨,
+                  색만으로 구분하지 않는다). 결측은 "—"+이유 title. ⓔ 배지 없다. */}
+              <td
+                style={{ textAlign: 'right' }}
+                title={sector.rs_1m_reason
+                  ? `RS 1개월 방향 결측 — ${sector.rs_1m_reason}`
+                  : '섹터 내 종목 RS 1개월 등급 중앙값과 직전 격자 대비 방향'}
+              >
+                {sector.rs_1m_med == null
+                  ? '—'
+                  : `${sector.rs_1m_med.toFixed(1)}${sector.rs_1m_dir ? ` ${RS1M_DIR_LABEL[sector.rs_1m_dir] ?? sector.rs_1m_dir}` : ''}`}
               </td>
               {/* 52W High % */}
               <td
