@@ -1,5 +1,7 @@
 import React from 'react'
 import type { RegimeData, RegimeIndexData } from '../../types/market'
+import { w1TooltipTitle } from '../../types/stage'
+import type { W1DefinitionFields } from '../../types/stage'
 
 // Phase display configuration mapping phase key to label and CSS modifier
 const PHASE_CONFIG = {
@@ -10,13 +12,17 @@ const PHASE_CONFIG = {
 
 export interface MarketPhaseCardProps {
   kospiClose: number
-  kospiChg1w: number
+  // SPEC-DATA-FRESHNESS-001 (D1=A) — 지수 등락률(1W)은 trading_days_5 정의이고
+  // index_prices 일봉 행이 없으면 null(결측)이다. 결측은 "—"와 이유 툴팁(REQ-DFR-011).
+  kospiChg1w: number | null
   kosdaqClose: number | null
   kosdaqChg1w: number | null
   phase: 'bull' | 'sideways' | 'bear'
   choppy: boolean
   confidence: number
   regime?: RegimeData | null
+  // REQ-DFR-009 — 지수 카드 등락률의 정의·구간. 컨테이너(MarketOverview)가 응답에서 넘긴다.
+  w1Definition?: W1DefinitionFields | null
 }
 
 // Format a price change value as a signed percentage string
@@ -42,6 +48,42 @@ function RegimeItems({ suffix, item }: { suffix: string; item: RegimeIndexData }
   )
 }
 
+// REQ-DFR-011 — 지수 등락률 칸. 값이 있으면 정의·구간 툴팁과 함께 부호 색으로,
+// 결측이면 "—"와 이유 툴팁(지수 일봉 데이터 없음)으로 그린다. 0 표기로 채우지 않는다.
+function IndexChange({
+  chg,
+  w1Definition,
+  testid,
+}: {
+  chg: number | null
+  w1Definition: W1DefinitionFields | null
+  testid: string
+}): React.ReactElement {
+  if (chg === null || Number.isNaN(chg)) {
+    return (
+      <div
+        className="market-phase-card-change"
+        data-testid={testid}
+        title="지수 일봉 데이터 없음"
+        data-missing="true"
+      >
+        —
+      </div>
+    )
+  }
+  const color = chg >= 0 ? 'var(--positive)' : 'var(--negative)'
+  return (
+    <div
+      className="market-phase-card-change def-tooltip"
+      style={{ color }}
+      data-testid={testid}
+      title={w1Definition ? w1TooltipTitle(w1Definition) : undefined}
+    >
+      {formatChange(chg)}
+    </div>
+  )
+}
+
 // @MX:NOTE: [AUTO] MarketPhaseCard is a pure presentational component; all data from parent
 export function MarketPhaseCard({
   kospiClose,
@@ -52,15 +94,9 @@ export function MarketPhaseCard({
   choppy,
   confidence: _confidence,
   regime,
+  w1Definition = null,
 }: MarketPhaseCardProps): React.ReactElement {
   const phaseConfig = PHASE_CONFIG[phase]
-  const kospiChangeColor = kospiChg1w >= 0 ? 'var(--positive)' : 'var(--negative)'
-  const kosdaqChangeColor =
-    kosdaqChg1w !== null
-      ? kosdaqChg1w >= 0
-        ? 'var(--positive)'
-        : 'var(--negative)'
-      : undefined
 
   return (
     <div className="market-phase-card">
@@ -70,9 +106,7 @@ export function MarketPhaseCard({
         <div className="market-phase-card-price">
           {kospiClose.toLocaleString('ko-KR')}
         </div>
-        <div className="market-phase-card-change" style={{ color: kospiChangeColor }}>
-          {formatChange(kospiChg1w)}
-        </div>
+        <IndexChange chg={kospiChg1w} w1Definition={w1Definition} testid="index-chg-kospi" />
       </div>
 
       {/* KOSDAQ card - only renders when data is available */}
@@ -82,11 +116,7 @@ export function MarketPhaseCard({
           <div className="market-phase-card-price">
             {kosdaqClose.toLocaleString('ko-KR')}
           </div>
-          {kosdaqChg1w !== null && (
-            <div className="market-phase-card-change" style={{ color: kosdaqChangeColor }}>
-              {formatChange(kosdaqChg1w)}
-            </div>
-          )}
+          <IndexChange chg={kosdaqChg1w} w1Definition={w1Definition} testid="index-chg-kosdaq" />
         </div>
       )}
 

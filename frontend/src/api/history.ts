@@ -33,6 +33,11 @@ export interface SectorHistoryResponse {
   provisional_date?: string | null
   // AC-SUX-037 기준일 — 공통 봉투(EnvelopeMixin)가 제공. 기준일 레지스트리·배지가 소비한다.
   as_of_date?: string | null
+  // SPEC-DATA-FRESHNESS-001 REQ-DFR-009/012 — Bump 기간 1W(섹터 anchor_7d, D2=label)의 정의·구간.
+  w1_definition_id?: string | null
+  w1_label?: string | null
+  w1_window_start?: string | null
+  w1_window_end?: string | null
 }
 
 // 순위 기준 — 표(/sectors/ranking)의 기간·시장 토글과 같은 값을 넘기면 Bump 가 표와 같은 순위를 그린다.

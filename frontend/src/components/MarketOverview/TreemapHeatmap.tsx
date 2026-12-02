@@ -4,6 +4,8 @@ import ReactECharts from 'echarts-for-react'
 import type { EChartsOption } from 'echarts'
 import { fetchTreemap } from '../../api/treemap'
 import { useDataVersion } from '../../contexts/DataLoadContext'
+import { w1TooltipTitle } from '../../types/stage'
+import type { W1DefinitionFields } from '../../types/stage'
 import type { TreemapResponse, TreemapSectorNode, TreemapStockNode } from '../../types/treemap'
 
 // @MX:ANCHOR: [AUTO] TreemapHeatmap - ECharts 트리맵 컴포넌트 (드릴다운 포함)
@@ -12,6 +14,8 @@ import type { TreemapResponse, TreemapSectorNode, TreemapStockNode } from '../..
 export interface TreemapHeatmapProps {
   period: string
   onStockClick?: (stockName: string) => void
+  // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/010) — 트리맵 1w 색상 값의 정의·구간(D1=A).
+  w1Definition?: W1DefinitionFields | null
 }
 
 // 기간 옵션 정의
@@ -22,7 +26,9 @@ const PERIOD_OPTIONS = [
 ] as const
 
 // 한국식: 양수 = red, 음수 = blue
-function getPriceChangeColor(priceChange: number): string {
+// SPEC-DATA-FRESHNESS-001 (REQ-DFR-011) — 결측(null)은 0으로 접지 않고 중립 회색으로 그린다.
+function getPriceChangeColor(priceChange: number | null): string {
+  if (priceChange === null || Number.isNaN(priceChange)) return '#546e7a'
   if (priceChange > 5) return '#b71c1c'      // 짙은 빨강 (> +5%)
   if (priceChange > 2) return '#d32f2f'      // 크림슨 (+2~5%)
   if (priceChange > 0.5) return '#ef5350'   // 빨강 (+0.5~2%)
@@ -82,7 +88,7 @@ function buildChartOption(data: object[]): EChartsOption {
           formatter: (params: any) => {
             if (!params.name) return ''
             const d = params.data as { price_change?: number }
-            const pct = d?.price_change !== undefined ? d.price_change.toFixed(1) : '0.0'
+            const pct = d?.price_change != null ? d.price_change.toFixed(1) : '—'
             const sign = Number(pct) >= 0 ? '+' : ''
             return `${params.name}\n${sign}${pct}%`
           },
@@ -143,9 +149,9 @@ function buildChartOption(data: object[]): EChartsOption {
           value?: number
         }
         if (!d) return ''
-        const pct = d.price_change !== undefined
+        const pct = d.price_change != null
           ? `${d.price_change >= 0 ? '+' : ''}${d.price_change.toFixed(2)}%`
-          : '-'
+          : '—'
         const cap = d.value !== undefined ? formatMarketCap(d.value) : '-'
         const rs = d.rs_12m !== undefined ? d.rs_12m.toFixed(1) : '-'
         const stage = d.stage !== undefined && d.stage !== null ? `Stage ${d.stage}` : '-'
@@ -161,7 +167,7 @@ function buildChartOption(data: object[]): EChartsOption {
   } as EChartsOption
 }
 
-export function TreemapHeatmap({ period, onStockClick }: TreemapHeatmapProps): ReactElement {
+export function TreemapHeatmap({ period, onStockClick, w1Definition = null }: TreemapHeatmapProps): ReactElement {
   const [activePeriod, setActivePeriod] = useState<string>(period)
   const [data, setData] = useState<TreemapResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -204,10 +210,26 @@ export function TreemapHeatmap({ period, onStockClick }: TreemapHeatmapProps): R
   const treemapData = data ? transformToTreemapData(data.sectors) : []
   const option = buildChartOption(treemapData)
 
+  // REQ-DFR-009/010 — 트리맵 응답 루트의 1W 정의·구간(이 컴포넌트가 직접 fetch한다).
+  const w1Def = data
+    ? {
+        w1_definition_id: data.w1_definition_id,
+        w1_label: data.w1_label,
+        w1_window_start: data.w1_window_start,
+        w1_window_end: data.w1_window_end,
+      }
+    : w1Definition
+
   return (
     <div className="treemap-heatmap">
       <div className="treemap-heatmap-header">
-        <span className="treemap-heatmap-title">시장 트리맵</span>
+        {/* REQ-DFR-009/010 — 트리맵 1w 색상 값의 정의·구간 툴팁(기간이 1w일 때만 붙는다). */}
+        <span
+          className="treemap-heatmap-title def-tooltip"
+          title={w1Def && activePeriod === '1w' ? w1TooltipTitle(w1Def) : undefined}
+        >
+          시장 트리맵
+        </span>
         <div className="period-toggle">
           {PERIOD_OPTIONS.map((opt) => (
             <button

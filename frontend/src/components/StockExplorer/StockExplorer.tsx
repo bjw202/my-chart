@@ -292,6 +292,9 @@ export function StockExplorer(): ReactElement {
           collapseLevel={collapseLevel}
           pbgThresholds={data.pbg_thresholds ?? null}
           themeTags={themeTags}
+          // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/010) — stage 응답 루트의 1W 정의·구간을
+          // 표에 넘긴다(컨테이너 렌더 규칙 — 응답 필드는 컨테이너가 자식에게 전달).
+          w1Definition={data}
         />
       </div>
     </div>

@@ -25,7 +25,9 @@ export interface NavIntent {
 // Market overview API response types (matching GET /api/market/overview)
 export interface MarketIndexData {
   close: number
-  chg_1w: number
+  // SPEC-DATA-FRESHNESS-001 (D1=A) — 일봉 t−5 세션 정의. index_prices 일봉 행이
+  // 없으면 null(결측 — "—" 표기, REQ-DFR-011)이고 0이 아니다.
+  chg_1w: number | null
   sma50: number
   sma200: number
   sma50_slope: number
@@ -81,6 +83,12 @@ export interface MarketOverviewResponse {
   kospi: MarketIndexData
   // API returns null when KOSDAQ data is unavailable
   kosdaq: MarketIndexData | null
+  // SPEC-DATA-FRESHNESS-001 REQ-DFR-009/011 — 지수 등락률(1W)의 정의·구간(D1=A).
+  // index_prices 일봉 행이 없으면 지수 1W는 null이고 카드는 "—"와 이유 툴팁으로 보인다.
+  w1_definition_id?: string | null
+  w1_label?: string | null
+  w1_window_start?: string | null
+  w1_window_end?: string | null
   breadth: {
     kospi: BreadthData
     kosdaq: BreadthData | null
@@ -160,6 +168,12 @@ export interface SectorRankingResponse {
   // M7 (REQ-SDU-006 / DEC-F5): 봉투 data[] 최소 형태 — 프론트가 읽는 필드만 선언한다.
   // 백엔드 SectorAggregate 전체 스키마를 복제하면 백엔드 변경마다 드리프트하므로 하지 않는다.
   data?: SectorAggregateItem[]
+  // SPEC-DATA-FRESHNESS-001 REQ-DFR-009/012 — 섹터 1W(anchor_7d, D2=label)의
+  // 정의·구간. 미니 히트맵·섹터 순위·섹터 상세 패널이 공유한다.
+  w1_definition_id?: string | null
+  w1_label?: string | null
+  w1_window_start?: string | null
+  w1_window_end?: string | null
 }
 
 // M7: 봉투 data[] 항목의 프론트 최소 형태 — 기간별 순위 덮어쓰기에 필요한 3필드.

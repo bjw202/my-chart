@@ -13,6 +13,17 @@ import { MarketCapFilter } from './MarketCapFilter'
 import { PatternBuilder } from './PatternBuilder'
 import { RSFilter } from './RSFilter'
 import { ReturnFilter } from './ReturnFilter'
+// SPEC-DATA-FRESHNESS-001 (REQ-DFR-009, D3b=(i)) — 스크린 필터가 읽는 1W 정의.
+// 필터는 stock_meta.chg_1w_t5(trading_days_5, D1=A)로 거른다 — 응답 조회 없이 알 수 있는
+// 코드 수준 사실이라 상수로 넘긴다(AC-DFR-003의 fetchStageOverview 계수 3을 늘리지 않음).
+import type { W1DefinitionFields } from '../../types/stage'
+
+const FILTER_W1_DEFINITION: W1DefinitionFields = {
+  w1_definition_id: 'trading_days_5',
+  w1_label: '종목 1W(일봉 t−5 세션)',
+  w1_window_start: null,
+  w1_window_end: null,
+}
 import { LiquidityFilter } from './LiquidityFilter'
 
 // 초기 URL에서 프리셋 id를 미리 읽어 초기 상태를 설정한다.
@@ -131,6 +142,8 @@ export function FilterBar({ onReset }: FilterBarProps = {}): React.ReactElement 
         <ReturnFilter
           filters={local}
           onChange={(key, v) => update(key, v)}
+          // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009) — 1W 입력의 정의 식별자(컨테이너 전달).
+          w1Definition={FILTER_W1_DEFINITION}
         />
 
         <PatternBuilder

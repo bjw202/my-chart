@@ -23,7 +23,8 @@ export interface SectorBubbleResponse {
 
 export interface StockBubbleItem {
   name: string
-  price_change: number
+  // SPEC-DATA-FRESHNESS-001 (D1=A) — 기간 1w 때 trading_days_5 값. t−5 행이 없는 종목은 null(결측).
+  price_change: number | null
   rs_12m: number
   trading_value: number
   stage: number | null     // Weinstein Stage 1~4
@@ -44,4 +45,9 @@ export interface StockBubbleResponse {
   as_of_date?: string | null
   as_of_is_partial_week?: boolean | null
   grid_version?: string | null
+  // SPEC-DATA-FRESHNESS-001 REQ-DFR-009 — 1W 정의·구간(추가 필드).
+  w1_definition_id?: string | null
+  w1_label?: string | null
+  w1_window_start?: string | null
+  w1_window_end?: string | null
 }

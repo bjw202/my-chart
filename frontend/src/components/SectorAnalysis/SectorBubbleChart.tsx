@@ -57,12 +57,18 @@ export function sectorReturnColor(periodReturn: number | null): string {
   return SECTOR_RETURN_BANDS[2].color // fallback 중립
 }
 
+import { w1TooltipTitle } from '../../types/stage'
+import type { W1DefinitionFields } from '../../types/stage'
+
 interface Props {
   sectors: SectorBubbleItem[]
   onSectorClick: (sectorName: string) => void
   period: SizePeriod
   /** 시장 필터 — 벤치마크 이름 표기 (VZ-5/VZ-10). 기본 'all'. */
   market?: string | null
+  /** SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — 섹터 1W(anchor_7d) 정의·구간.
+   * 컨테이너(BubbleChart)가 응답 루트에서 받아 넘긴다. */
+  w1Definition?: W1DefinitionFields | null
 }
 
 // 크기 범례 (VZ-2) — 3개 참조 버블 + 실제 값 텍스트 + 기간 병기.
@@ -88,11 +94,17 @@ function SizeLegend({ period }: { period: SizePeriod }): ReactElement {
   )
 }
 
-// 색상 범례 (REQ-SUX-056) — 발산형 5단계 실제 구간 값.
-function ColorLegend(): ReactElement {
+// 색상 범례 (REQ-SUX-056) — 발산형 5단계 실제 구간 값. 기간 1w일 때는
+// 섹터 1W(anchor_7d) 정의·구간 툴팁을 함께 보인다(REQ-DFR-012).
+function ColorLegend({ period, w1Definition }: { period: SizePeriod; w1Definition?: W1DefinitionFields | null }): ReactElement {
   return (
     <div className="bubble-color-legend" data-testid="sector-color-legend">
-      <span className="bubble-color-legend-title">색상 = 기간 수익률 (발산형, 기준 0%)</span>
+      <span
+          className="bubble-color-legend-title def-tooltip"
+          title={w1Definition && period === '1w' ? w1TooltipTitle(w1Definition) : undefined}
+        >
+          {period === '1w' && w1Definition ? '색상 = 섹터 1W(7일 기준) (발산형, 기준 0%)' : '색상 = 기간 수익률 (발산형, 기준 0%)'}
+        </span>
       <span className="bubble-color-legend-items">
         {SECTOR_RETURN_BANDS.map((b) => (
           <span className="bubble-color-legend-item" key={b.label}>
@@ -105,7 +117,7 @@ function ColorLegend(): ReactElement {
   )
 }
 
-export function SectorBubbleChart({ sectors, onSectorClick, period, market = 'all' }: Props): ReactElement {
+export function SectorBubbleChart({ sectors, onSectorClick, period, market = 'all', w1Definition = null }: Props): ReactElement {
   const ladder = SECTOR_PERIOD_SIZE_LADDER[period]
   const benchmarkLabel = MARKET_BENCHMARK_LABEL[market ?? 'all'] ?? '전체 상한가중'
 
@@ -258,17 +270,22 @@ export function SectorBubbleChart({ sectors, onSectorClick, period, market = 'al
           const tvLine = missing
             ? '거래대금: 데이터 없음'
             : `거래대금: ${formatSectorTradingValue(Number(d[5]))}`
+          // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — 기간 1w 색·값의 정의·구간.
+          const w1Line = period === '1w' && w1Definition
+            ? `정의: ${w1TooltipTitle(w1Definition)}`
+            : null
           return [
             `<b>${name}</b>`,
             `초과수익률: ${excessReturn}`,
             `RS 평균: ${rsAvg}`,
             `기간수익률: ${periodReturn}`,
+            ...(w1Line ? [w1Line] : []),
             tvLine,
           ].join('<br/>')
         },
       },
     }
-  }, [sectors, ladder, benchmarkLabel])
+  }, [sectors, ladder, benchmarkLabel, period, w1Definition])
 
   // SPEC-BUBBLE-ZOOM-001 REQ-BZ-003: 빈 공간 더블클릭 → X축 전체 범위 복원 (StockBubbleChart와 동일 계약).
   // REQ-BZ-003d: e.target 부재(빈 공간)에서만 동작 — 버블 위 더블클릭은 기존 click(onSectorClick) 유지.
@@ -300,7 +317,7 @@ export function SectorBubbleChart({ sectors, onSectorClick, period, market = 'al
 
   return (
     <div className="bubble-chart-wrapper">
-      <ColorLegend />
+      <ColorLegend period={period} w1Definition={w1Definition} />
       {/* notMerge 필수 — 사유는 StockBubbleChart 의 @MX:NOTE 참조(섹터/모집단 변경 시
           series 인덱스 병합으로 이전 데이터가 잔존한다). */}
       <ReactECharts

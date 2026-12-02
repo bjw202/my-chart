@@ -6,9 +6,15 @@ export interface MiniHeatmapSector {
   rank: number
 }
 
+import { w1TooltipTitle } from '../../types/stage'
+import type { W1DefinitionFields } from '../../types/stage'
+
 export interface MiniHeatmapProps {
   sectors: MiniHeatmapSector[]
   onSectorClick: (sectorName: string) => void
+  // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — 섹터 1W(anchor_7d, D2=label)의
+  // 정의·구간. 컨테이너(MarketOverview)가 ranking 응답에서 받아 넘긴다.
+  w1Definition?: W1DefinitionFields | null
 }
 
 // 한국식: 양수 = red, 음수 = blue
@@ -41,10 +47,15 @@ function normalizeSectorName(name: string): string {
 }
 
 // @MX:NOTE: [AUTO] MiniHeatmap renders CSS Grid of colored sector tiles; color driven by w1 return
-export function MiniHeatmap({ sectors, onSectorClick }: MiniHeatmapProps): ReactElement {
+export function MiniHeatmap({ sectors, onSectorClick, w1Definition = null }: MiniHeatmapProps): ReactElement {
   return (
     <div className="mini-heatmap">
-      <div className="mini-heatmap-title">Sector Performance (1W)</div>
+      <div
+        className="mini-heatmap-title def-tooltip"
+        title={w1Definition ? `${w1TooltipTitle(w1Definition)}` : undefined}
+      >
+        Sector Performance (1W)
+      </div>
       <div className="mini-heatmap-grid">
         {sectors.map(sector => {
           const displayName = normalizeSectorName(sector.name)

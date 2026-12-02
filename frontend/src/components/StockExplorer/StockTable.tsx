@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
-import type { Stage2Candidate } from '../../types/stage'
+import type { Stage2Candidate, W1DefinitionFields } from '../../types/stage'
+// SPEC-DATA-FRESHNESS-001 REQ-DFR-009 — 1W 정의·구간 툴팁 문장은 types 의 한 곳.
+import { w1TooltipTitle } from '../../types/stage'
 import { COLLAPSE_ORDER, hiddenColumnKeys, INVARIANT_COLUMN_KEYS } from './stockTableColumns'
 // D6 / AC-SUX-052: 셀 5상태는 공용 MetricCell 이 전담한다 (화면별 표기 발산 방지).
 import { MetricCell, percent1, percent2, rating0 } from '../common/MetricCell'
@@ -46,6 +48,9 @@ interface StockTableProps {
   // SPEC-THEME-TAGS-001 (REQ-TTG-014): 컨테이너(StockExplorer)가 받아 넘기는 테마 태그 상태.
   // 선택 prop — 넘기지 않으면 태그 자리를 아예 그리지 않는다(plan.md §6.2).
   themeTags?: ThemeTagsState
+  // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009, D1=A): 1W% 열의 정의·구간. 컨테이너가
+  // stage 응답 루트에서 받아 넘긴다. 없으면 툴팁 없이 기존 표기만 유지한다.
+  w1Definition?: W1DefinitionFields | null
 }
 
 type SortKey = 'name' | 'market' | 'stage' | 'rs_12m' | 'chg_1m' | 'volume_ratio'
@@ -133,6 +138,7 @@ export function StockTable({
   collapseLevel = 0,
   pbgThresholds = null,
   themeTags,
+  w1Definition = null,
 }: StockTableProps): ReactElement {
   const [sortKey, setSortKey] = useState<SortKey>('rs_12m')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
@@ -219,7 +225,8 @@ export function StockTable({
               RS{renderSortIndicator('rs_12m')}
             </th>
             {/* AC-SUX-031 (REQ-SUX-029): 기간 3열 상설 */}
-            <th data-col-key="chg_1w">1W%</th>
+            <th data-col-key="chg_1w" className={w1Definition ? 'def-tooltip' : undefined}
+                title={w1Definition ? w1TooltipTitle(w1Definition) : undefined}>1W%</th>
             <th data-col-key="chg_1m" onClick={() => handleSort('chg_1m')}>
               1M%{renderSortIndicator('chg_1m')}
             </th>
@@ -346,7 +353,13 @@ export function StockTable({
                     </span>
                   )}
                 </td>
-                <td data-col-key="chg_1w"><MetricCell value={c.chg_1w} format={percent1} /></td>
+                <td data-col-key="chg_1w">
+                  {/* REQ-DFR-009 — 1W 값 자체의 정의·구간 툴팁(종목 단위 trading_days_5). */}
+                  <span className={w1Definition ? 'def-tooltip' : undefined}
+                        title={w1Definition ? w1TooltipTitle(w1Definition) : undefined}>
+                    <MetricCell value={c.chg_1w} format={percent1} />
+                  </span>
+                </td>
                 <td data-col-key="chg_1m" className={`chg-cell ${chgColor}`}>
                   <div className="chg-cell-inner">
                     <MetricCell value={c.chg_1m} format={percent2} />

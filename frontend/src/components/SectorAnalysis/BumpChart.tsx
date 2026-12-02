@@ -5,6 +5,9 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import type { ReactElement } from 'react'
 import ReactECharts from 'echarts-for-react'
 import { fetchSectorHistory } from '../../api/history'
+// SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — 섹터 1W(anchor_7d) 정의·구간 툴팁.
+import { w1TooltipTitle } from '../../types/stage'
+import type { W1DefinitionFields } from '../../types/stage'
 import type { SectorHistoryItem } from '../../api/history'
 import { formatWeeksSpan } from './bumpFormat'
 import { metricText } from '../common/MetricCell'
@@ -46,6 +49,8 @@ export function BumpChart({ onSectorClick, period, market }: Props): ReactElemen
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [topFilter, setTopFilter] = useState<TopFilter>('all')
+  // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — 응답 루트의 섹터 1W(anchor_7d) 정의·구간.
+  const [w1Definition, setW1Definition] = useState<W1DefinitionFields | null>(null)
   // AC-SUX-028: weeks 구간 + 응답의 weeks/span_days (프론트 계산 금지 — 응답 그대로 표기)
   const [weeks, setWeeks] = useState<number>(DEFAULT_WEEKS)
   const [respWeeks, setRespWeeks] = useState<number | null>(null)
@@ -70,7 +75,7 @@ export function BumpChart({ onSectorClick, period, market }: Props): ReactElemen
       setRespWeeks(res.weeks)
       setSpanDays(res.span_days ?? null)
       setAsOfDate(res.as_of_date ?? null)
-    } catch (e) {
+      setW1Definition(res)
       if (seq !== requestSeq.current) return
       setError(e instanceof Error ? e.message : '데이터 로드 실패')
     } finally {
@@ -258,11 +263,16 @@ export function BumpChart({ onSectorClick, period, market }: Props): ReactElemen
             weekData?.rank_basis_excess_return, n => `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`)}`
           : `종합점수: ${metricText(weekData?.composite_score, n => n.toFixed(2))}`
 
+        // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — 기간 1w 초과수익률의 정의·구간(섹터 단위).
+        const w1Line = period === '1w' && w1Definition
+          ? `정의: ${w1TooltipTitle(w1Definition)}`
+          : null
         return [
           `<b>${sectorName}</b>`,
           `날짜: ${weekDate}`,
           `순위: ${rank}위`,
           basisLine,
+          ...(w1Line ? [w1Line] : []),
           ...(weekData?.provisional ? ['잠정 — 주 진행 중'] : []),
         ].join('<br/>')
       },

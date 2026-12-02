@@ -69,6 +69,8 @@ export function MarketOverview(): ReactElement {
         choppy={overview.cycle.choppy}
         confidence={overview.cycle.confidence}
         regime={overview.regime ?? null}
+        // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/011) — 응답 루트의 지수 1W 정의·구간.
+        w1Definition={overview}
       />
       <BreadthChart history={overview.breadth_history} />
       <div className="market-overview-bottom">
@@ -91,6 +93,8 @@ export function MarketOverview(): ReactElement {
             <MiniHeatmap
               sectors={sectorRanking?.sectors ?? []}
               onSectorClick={handleSectorClick}
+              // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — ranking 응답 루트의 섹터 1W 정의·구간.
+              w1Definition={sectorRanking}
             />
           ) : (
             <TreemapHeatmap

@@ -126,6 +126,8 @@ export function BubbleChart({ initialSector, active = true }: Props): ReactEleme
               onSectorClick={handleSectorClick}
               period={period}
               market={market}
+              // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — 응답 루트의 섹터 1W 정의·구간.
+              w1Definition={sectorQuery.data ?? null}
             />
           )
         )}
@@ -139,6 +141,8 @@ export function BubbleChart({ initialSector, active = true }: Props): ReactEleme
               sectorName={selectedSector}
               onStockClick={handleStockClick}
               period={period}
+              // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/010) — 응답 루트의 종목 1W 정의·구간(D1=A).
+              w1Definition={stockQuery.data ?? null}
             />
           )
         )}

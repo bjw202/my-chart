@@ -3,6 +3,9 @@
 import { useCallback } from 'react'
 import type { ReactElement } from 'react'
 import type { SectorRankItem } from '../../types/market'
+// SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — 섹터 1W(anchor_7d) 정의·구간 툴팁.
+import { w1TooltipTitle } from '../../types/stage'
+import type { W1DefinitionFields } from '../../types/stage'
 import type { SectorDetailResponse } from '../../types/sector'
 import { fetchSectorDetail } from '../../api/sectors'
 import { buildQueryKey, useQuery } from '../../contexts/DataLoadContext'
@@ -13,6 +16,9 @@ interface SectorDetailPanelProps {
   sector: SectorRankItem
   // TR-4 (REQ-SUX-010 / AC-SUX-012): 상세 패널에서 종목 탐색으로 진입. sectorScopeFollow 강제는 selectSector 경로에서 이미 true.
   onViewStocks?: () => void
+  // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012): 섹터 1W(anchor_7d) 정의·구간 —
+  // 컨테이너(SectorAnalysis)가 ranking 응답 루트에서 받아 넘긴다.
+  w1Definition?: W1DefinitionFields | null
 }
 
 interface MetricCardProps {
@@ -35,7 +41,7 @@ function MetricCard({ label, value, format }: MetricCardProps): ReactElement {
   )
 }
 
-function ReturnBar({ period, excessReturn }: { period: string; excessReturn: number | null }): ReactElement {
+function ReturnBar({ period, excessReturn, title }: { period: string; excessReturn: number | null; title?: string }): ReactElement {
   // AC-SUX-053 (ER-2): 결측이면 바 폭 0 + 중립색 — 0% 와 같은 모습으로 렌더하지 않는다.
   const missing = excessReturn == null || Number.isNaN(excessReturn)
   const isPositive = !missing && excessReturn >= 0
@@ -43,7 +49,8 @@ function ReturnBar({ period, excessReturn }: { period: string; excessReturn: num
   const color = missing ? 'var(--text-muted)' : isPositive ? 'var(--positive)' : 'var(--negative)'
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+         className={title ? 'def-tooltip' : undefined} title={title}>
       <span style={{ width: 24, fontSize: 11, color: 'var(--text-muted)', flexShrink: 0 }}>{period}</span>
       <div style={{ flex: 1, height: 8, background: 'var(--bg-primary)', borderRadius: 4, overflow: 'hidden' }}>
         <div
@@ -62,7 +69,7 @@ function ReturnBar({ period, excessReturn }: { period: string; excessReturn: num
   )
 }
 
-export function SectorDetailPanel({ sector, onViewStocks }: SectorDetailPanelProps): ReactElement {
+export function SectorDetailPanel({ sector, onViewStocks, w1Definition = null }: SectorDetailPanelProps): ReactElement {
   // AC-SUX-055 (§10.2 / LD-7): 상세 조회 실패를 조용히 삼키지 않는다 — 오류 상태 + [다시 시도].
   // 공용 조회 계층을 쓰므로 2/4/8초 자동 재시도가 먼저 돌고, 소진 후 사용자에게 노출된다.
   const detailQuery = useQuery<SectorDetailResponse>(
@@ -93,7 +100,9 @@ export function SectorDetailPanel({ sector, onViewStocks }: SectorDetailPanelPro
 
       {/* Returns comparison bars */}
       <div style={{ marginBottom: 12 }}>
-        <ReturnBar period="1W" excessReturn={sector.excess_returns.w1} />
+        {/* SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — 1W 막대에 섹터 정의·구간 툴팁 */}
+        <ReturnBar period="1W" excessReturn={sector.excess_returns.w1}
+                   title={w1Definition ? w1TooltipTitle(w1Definition) : undefined} />
         <div style={{ height: 4 }} />
         <ReturnBar period="1M" excessReturn={sector.excess_returns.m1} />
         <div style={{ height: 4 }} />

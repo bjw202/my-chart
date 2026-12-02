@@ -29,12 +29,18 @@ interface BubbleTooltipDatum {
   rs_1m?: number | null
 }
 
+import { w1TooltipTitle } from '../../types/stage'
+import type { W1DefinitionFields } from '../../types/stage'
+
 interface Props {
   stocks: StockBubbleItem[]
   sectorName: string
   onStockClick?: (stockName: string) => void
   /** 기간 — 버블 크기 고정눈금 사다리 선택 (O-U4). */
   period?: SizePeriod
+  /** SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/010) — 종목 1W(trading_days_5) 정의·구간.
+   * 컨테이너(BubbleChart)가 응답 루트에서 받아 넘긴다. */
+  w1Definition?: W1DefinitionFields | null
 }
 
 // SPEC-SECTOR-MINOR-COLOR-001: 산업명(중) 기반 색상 매핑 — Tableau 10 변형
@@ -125,7 +131,7 @@ function escapeHtml(s: string): string {
   return s.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c] ?? c))
 }
 
-export function StockBubbleChart({ stocks, sectorName, onStockClick, period = '1w' }: Props): ReactElement {
+export function StockBubbleChart({ stocks, sectorName, onStockClick, period = '1w', w1Definition = null }: Props): ReactElement {
   // 모바일 분기 (max-width: 767px)
   const isMobile = useMediaQuery('(max-width: 767px)')
   // O-U4: 기간별 고정눈금 사다리 (데이터 기반 X). 종목 버블 크기 [10,52].
@@ -386,11 +392,16 @@ export function StockBubbleChart({ stocks, sectorName, onStockClick, period = '1
           const heatBadge = isRsHeat(d.rs_1m, RS_TOP_THRESHOLD)
             ? ` <span class="rs-heat-badge" title="${rsHeatTitle(RS_TOP_THRESHOLD)}">${RS_HEAT_LABEL}</span>`
             : ''
+          // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/010) — 기간 1w 값의 정의·구간(종목 단위).
+          const w1Line = period === '1w' && w1Definition
+            ? `정의: ${escapeHtml(w1TooltipTitle(w1Definition))}`
+            : null
           return [
             `<b>${name}</b>`,
             `산업명(중): ${sectorMinorLabel}`,
             `주요제품: ${productLabel}`,
             `가격변동: ${sign}${priceChange}%`,
+            ...(w1Line ? [w1Line] : []),
             `RS Rating: ${rs}${heatBadge}`,
             `Stage: ${stageLabel}`,
             `거래대금: ${tv}`,

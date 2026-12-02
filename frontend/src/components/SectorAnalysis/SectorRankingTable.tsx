@@ -4,6 +4,9 @@
 // @MX:SPEC: SPEC-TOPDOWN-001D R1, SPEC-SECTOR-UX-001 M4
 import type { ReactElement } from 'react'
 import type { SectorRankItem, ExcludedSector } from '../../types/market'
+// SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — 섹터 1W(anchor_7d) 정의·구간 툴팁.
+import { w1TooltipTitle } from '../../types/stage'
+import type { W1DefinitionFields } from '../../types/stage'
 // D6 / AC-SUX-052: 셀 5상태는 공용 MetricCell 이 전담한다 (화면별 표기 발산 방지).
 import { MetricCell, percent1, rating0, pct0 } from '../common/MetricCell'
 // REQ-SDU-003: RS 임계값 상수 — 라벨 title 이 상수에서 나온다.
@@ -28,6 +31,9 @@ interface SectorRankingTableProps {
   // M7 (EF-2) / 리뷰 F6: 기간 랭킹 활성 중 이번 기간 순위가 없어(data[] 미포함 또는
   // rank 미산출 — 조인 실패와 rank null 모두) composite 순위를 유지한 섹터 수.
   partialFallbackCount?: number
+  // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012): 섹터 1W(anchor_7d)의 정의·구간.
+  // 컨테이너(SectorAnalysis)가 ranking 응답 루트에서 받아 넘긴다.
+  w1Definition?: W1DefinitionFields | null
 }
 
 // 가중 방식 배지 (AC-SUX-026 / REQ-SUX-024): 초과수익률 3열 = ⓦ(시총가중, 상한10%),
@@ -183,6 +189,7 @@ export function SectorRankingTable({
   activePeriod,
   compositeFallback,
   partialFallbackCount,
+  w1Definition = null,
 }: SectorRankingTableProps): ReactElement {
   // AC-SUX-058 (REQ-SUX-055): 분모 = 순위 대상 총수. data[] 중 rank !== null 인 개수에서 도출.
   // 총 섹터 수를 상수로 박지 않는다 — 시장 필터로 제외가 늘면 분모가 줄어든다.
@@ -217,8 +224,12 @@ export function SectorRankingTable({
                     ? `섹터 내 RS ${RS_TOP_THRESHOLD} 이상 종목의 비율`
                     : col.field === 'rs_med'
                       ? '섹터 내 종목 RS 중앙값 (RS 결측 종목 제외)'
-                      : undefined
+                      // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012): 1W 열 머리에 섹터 정의·구간.
+                      : col.field === 'excess_w1' && w1Definition
+                        ? w1TooltipTitle(w1Definition)
+                        : undefined
                 }
+                className={col.field === 'excess_w1' && w1Definition ? 'def-tooltip' : undefined}
               >
                 <span>{col.label}</span>
                 {/* AC-SUX-025: Rank 열 헤더에 rank_change 기준일(baseline_date) 표기 */}
@@ -266,14 +277,19 @@ export function SectorRankingTable({
               </td>
               {/* Sector name */}
               <td style={{ textAlign: 'left' }}>{sector.name}</td>
-              {/* 1W excess return */}
+              {/* 1W excess return — REQ-DFR-009/012: 섹터 정의(anchor_7d)·구간 툴팁 */}
               <td
                 style={{
                   textAlign: 'right',
                   background: getCellColor(sector.excess_returns.w1, 'return'),
                 }}
               >
-                <MetricCell value={sector.excess_returns.w1} format={formatReturn} />
+                <span
+                  className={w1Definition ? 'def-tooltip' : undefined}
+                  title={w1Definition ? w1TooltipTitle(w1Definition) : undefined}
+                >
+                  <MetricCell value={sector.excess_returns.w1} format={formatReturn} />
+                </span>
               </td>
               {/* 1M excess return */}
               <td

@@ -115,4 +115,28 @@ export interface StageOverviewResponse {
   tv_windows?: Record<string, unknown> | null
   // SPEC-PRICE-BADGES-001 REQ-PBG-012 — 과열 임계값 메타. 배지 경계는 이 값으로만.
   pbg_thresholds?: Record<string, number> | null
+  // SPEC-DATA-FRESHNESS-001 REQ-DFR-009 — 1W 정의·구간(추가 필드, D1=A).
+  w1_definition_id?: string | null
+  w1_label?: string | null
+  w1_window_start?: string | null
+  w1_window_end?: string | null
+}
+
+// SPEC-DATA-FRESHNESS-001 REQ-DFR-009 — 1W 정의 메타(응답 루트 추가 필드의 프런트형).
+// 종목 단위 trading_days_5(D1=A), 섹터 단위 anchor_7d(D2=label) — 백엔드 W1DefinitionMixin 과 같은 모양.
+export interface W1DefinitionFields {
+  w1_definition_id?: string | null
+  w1_label?: string | null
+  w1_window_start?: string | null
+  w1_window_end?: string | null
+}
+
+/** 1W 값의 툴팁 문장(정의 + 구간). 구간이 없으면 정의만. helper 는 types 파일에 둔다 —
+ * run 허용 목록에 새 util 파일이 없다(plan §E 확정 표). */
+export function w1TooltipTitle(def: W1DefinitionFields): string {
+  const label = def.w1_label ?? '1W'
+  if (def.w1_window_start && def.w1_window_end) {
+    return `${label} — 구간 ${def.w1_window_start} → ${def.w1_window_end}`
+  }
+  return label
 }

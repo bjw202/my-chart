@@ -328,6 +328,7 @@ export function SectorAnalysis(): ReactElement {
             compositeFallback={!periodRankingActive}
             /* M7 (EF-2): 부분 조인 실패 섹터 수 — 캡션이 그 사실을 말한다 */
             partialFallbackCount={partialFallbackCount}
+            w1Definition={sectorRanking}
           />
 
           {/* AC-SUX-020: 선택 섹터가 제외되면 선택을 유지하고 상세 패널 자리에 안내 (조용한 해제 금지). */}
@@ -341,6 +342,8 @@ export function SectorAnalysis(): ReactElement {
             <SectorDetailPanel
               sector={selectedSectorData}
               onViewStocks={() => navigate({ target: 'stock-explorer' })}
+              // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012) — ranking 응답 루트의 섹터 1W 정의·구간.
+              w1Definition={sectorRanking}
             />
           )}
       </div>
