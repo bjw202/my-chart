@@ -151,7 +151,7 @@
 - **When** `data-testid`가 `regime-distribution-kospi`, `regime-distribution-kosdaq`, `regime-ftd-kospi`, `regime-ftd-kosdaq`인 요소를 조회하면
 - **Then** 판단이 있으면 앞의 둘의 텍스트에 각각 `3`, `1`이 들어 있고, `regime-ftd-kospi`에 `2026-11-20`이, `regime-ftd-kosdaq`에 `없음`이 들어 있다. 판단이 null이면 네 요소가 모두 없다. 기존 배지·종가 표시는 두 경우 모두 유지된다. 텍스트에 `undefined`·`NaN`이 없다.
 - **검사(고정)**: 저장소 루트에서 `frontend/node_modules/.bin/vitest run --root frontend src/components/MarketOverview/__tests__/MarketPhaseCardRegime.test.tsx` → 종료 코드 0, 출력에 `.claude/worktrees` 경로가 없다. 사전 조건: `npm --prefix frontend install`로 의존성이 설치돼 있어야 한다(plan 시점 이 작업 트리에는 `frontend/node_modules`가 없음을 확인했다).
-- **잡는 잘못된 구현**: null일 때 `undefined`·`NaN`을 그림, 판단이 있어도 안 보임, 기존 카드 요소를 지움, 팔로스루 데이가 없을 때 빈칸.
+- **잡는 잘못된 구현**: null일 때 `undefined`·`NaN`을 그림, 판단이 있어도 안 보임, 기존 카드 요소를 지움, 팔로스루 데이가 없을 때 빈칸. (한 지수의 항목만 null이거나 이력 부족인 경우는 AC-DIX-021이 확인한다.)
 
 ## M3 — 조정 구간 지표
 
@@ -220,7 +220,7 @@
      | 고점 탐색 20 | AC-DIX-013 | KOSPI 고점일 2026-10-19 / KOSDAQ 고점일 2026-10-20 | 창 D11~D30에서 종가 최고(KOSPI 900, KOSDAQ 450)가 동률이면 가장 최근 날 D30이라 두 지수 모두 고점일 `2026-11-27`, 저점일·낙폭 값 없음, 조정 중 거짓 |
      | 팔로스루 상승률 1.0% | V6 (D15 종가 809.9) | 팔로스루 데이 없음 | `2026-11-06`(D15: 809.9÷800−1 = 0.012375 ≥ 0.01, 거래량 90 → 101. D14는 +1.27%지만 거래량이 줄어 후보가 아님) |
      | 팔로스루 상승일 범위 6~7 | V5 (D15 종가 810.0) | `2026-11-06` | 팔로스루 데이 없음(D15는 5일째라 범위 밖, D16·D17은 종가 변화 0) |
-  3. 단일 정의 지점(소수 기준값): 저장소 루트에서 `grep -nE '0\.002|0\.0125|0\.05' my_chart/analysis/market_regime.py | grep -v -E '^[0-9]+:[[:space:]]*#'`의 출력 줄이 모두 상수 정의 블록 한 곳의 연속한 줄 구간 안에 있다(줄 번호 범위를 run 증거에 적는다). `grep -nE '0\.002|0\.0125' backend/services/market_service.py backend/schemas/market.py frontend/src/types/market.ts frontend/src/components/MarketOverview/MarketPhaseCard.tsx frontend/src/components/MarketOverview/MarketOverview.tsx`는 출력이 없다(종료 코드 1). 정수 기준값(25, 252, 5, 4~7)은 이 grep으로 가려낼 수 없어 위 덮어쓰기 시험이 대신한다.
+  3. 단일 정의 지점(소수 기준값): 저장소 루트에서 `grep -nE '(^|[^0-9.])(0\.002|0\.0125|0\.05)([^0-9]|$)' my_chart/analysis/market_regime.py | grep -v -E '^[0-9]+:[[:space:]]*#'`의 출력 중 **코드 줄**(숫자 리터럴이 실제로 쓰인 줄)이 모두 상수 정의 블록 한 곳의 연속한 줄 구간 안에 있다(줄 번호 범위를 run 증거에 적는다). 패턴은 `10.05`·`0.0500` 같은 다른 숫자를 걸러내도록 앞뒤 경계를 둔다. 값을 언급하는 독스트링 줄은 코드가 아니므로 판정에서 뺀다 — run 증거에 출력 줄마다 코드/주석/독스트링 분류를 적고, 같은 판정을 `tests/test_market_regime.py`의 `constants` 시험이 AST(독스트링 제외)로 자동 확인한다. `grep -nE '0\.002|0\.0125' backend/services/market_service.py backend/schemas/market.py frontend/src/types/market.ts frontend/src/components/MarketOverview/MarketPhaseCard.tsx frontend/src/components/MarketOverview/MarketOverview.tsx`는 출력이 없다(종료 코드 1). 정수 기준값(25, 252, 5, 4~7)은 이 grep으로 가려낼 수 없어 위 덮어쓰기 시험이 대신한다.
 - **검사**: `pytest tests/test_market_regime.py -k "constants or override" -q`와 위 grep
 - **잡는 잘못된 구현**: 기준값을 함수 본문에 직접 씀(덮어써도 결과가 안 바뀌어 위 표의 덮어쓴 결과가 틀림), 같은 기준값을 두 곳에 정의해 한쪽만 덮어씀(예: 압박 기준이 별도 숫자라 압박 행 불일치), 백엔드·프론트가 기준값을 다시 정의(grep), 기본값이 확정값과 다름(1번 단언), 허용 오차까지 기준값 매개변수로 노출해 §2.3의 구분을 흐림(범위 밖이므로 정의 지점 단언이 기준값 7개만 확인).
 
@@ -261,9 +261,41 @@
   ```
 - **Then**
   1. (1)은 종료 코드 0이고 출력에 `failed`가 없다. `tests/test_daily.py`의 열 수 단언(`len(_DAILY_COLS) == 32`)이 수정 없이 통과한다.
-  2. (2)의 vitest는 종료 코드 0이고 시험 파일 목록이 `src/components/MarketOverview/__tests__/` 아래 파일뿐이다(`.claude/worktrees` 경로 없음). `npm --prefix frontend run typecheck`(= `tsc -b`, `frontend/package.json:10`)는 종료 코드 0이다. 사전 조건: `npm --prefix frontend install` 완료.
+  2. (2)의 vitest는 종료 코드 0이고 시험 파일 목록이 `src/components/MarketOverview/__tests__/` 아래 파일뿐이다(`.claude/worktrees` 경로 없음). `npm --prefix frontend run typecheck`(= `tsc -b`, `frontend/package.json:10`)는 종료 코드 0이다. `MarketOverviewResponse.regime`은 선택 필드(`regime?: RegimeData | null`)여야 하며, 그래서 `market.test.ts`·`MarketContext.test.tsx`·`ContextBar.test.tsx`·`api/market.test.ts`의 기존 고정물을 편집하지 않고도 `tsconfig.test.json` 참조까지 포함한 `tsc -b`가 통과한다(감사 D31). 사전 조건: `npm --prefix frontend install` 완료.
   3. (3)은 출력이 없다. 즉 기존 테스트 케이스를 고치거나 지우지 않고 추가만 한다. 새 시험 파일은 추가(A)라 걸리지 않는다. (옛 0.3.0은 `tests/test_daily.py`의 열 수 단언 한 줄 갱신을 허용했으나, 코스닥 기준 RS 열을 만들지 않기로 해 예외가 없어졌다.)
 - **잡는 잘못된 구현**: 기존 테스트를 고쳐서 통과시킴(명령 (3)), 프론트 타입이 깨졌는데 Python만 돌림((2)), 저장소 루트의 vitest가 다른 작업 트리 시험을 모아 거짓 실패/통과를 냄(`--root frontend`).
+
+## 보강 인수 기준 (run 단계 반영, plan-audit 4회차 선택 항목 D27~D29)
+
+기존 AC-DIX-001~020의 번호는 그대로 두고 뒤에 덧붙였다. REQ는 늘지 않았다(REQ 19건, AC 23건, Tier L 상한 25 이내).
+
+### AC-DIX-021 — 부분 판단과 이력 부족의 표시 (REQ-DIX-015, 감사 D27)
+- **Given** `MarketPhaseCard`에 시장 판단(`regime`)이 있되 일부가 비어 있는 속성 세 가지
+  - (a) `kospi` 항목은 분산일 3·팔로스루 데이 `2026-11-20`·`reason` 값 없음, `kosdaq` 항목은 null.
+  - (b) `kospi` 항목은 분산일 개수 null·팔로스루 데이 null·`pressure` null·`skipped_days` null·`reason` `insufficient_history`, `kosdaq` 항목은 분산일 1·팔로스루 데이 null·`reason` 값 없음.
+  - (c) 두 항목 모두 (b)의 `kospi` 항목과 같은 이력 부족 상태.
+- **When** `data-testid`가 `regime-distribution-kospi`, `regime-distribution-kosdaq`, `regime-ftd-kospi`, `regime-ftd-kosdaq`인 요소를 조회하면
+- **Then**
+  - (a) `regime-distribution-kospi`에 `3`, `regime-ftd-kospi`에 `2026-11-20`이 들어 있다. 항목이 null인 `kosdaq`의 두 요소는 없다(항목이 null인 지수는 그리지 않는다).
+  - (b) `regime-distribution-kospi`·`regime-ftd-kospi`의 텍스트에 `이력 부족`이 들어 있고 `없음`은 들어 있지 않다(이력 부족은 "팔로스루 없음"과 다르다). `regime-distribution-kosdaq`에 `1`, `regime-ftd-kosdaq`에 `없음`이 들어 있다.
+  - (c) 네 요소 모두 `이력 부족`이 들어 있다.
+  - 세 경우 모두 카드 전체 텍스트에 `undefined`·`NaN`·`null`이 없고 기존 배지·종가 표시는 유지된다.
+- **검사**: `npm --prefix frontend run test -- src/components/MarketOverview/__tests__/MarketPhaseCardRegime.test.tsx`
+- **잡는 잘못된 구현**: null 항목에서 예외(`regime.kosdaq.distribution_count` 접근), 이력 부족을 `0`·`NaN`·빈칸으로 그림, 이력 부족인 팔로스루를 "없음"으로 그려 "조건을 못 채움"과 "판단 불가"를 섞음.
+
+### AC-DIX-022 — 빈 `index_prices` 테이블 (REQ-DIX-014, 감사 D28)
+- **Given** AC-DIX-013과 같은 주봉 DB, 그리고 `index_prices` 테이블은 있으나 행이 0개인 일봉 DB(같은 `stock_prices`). 두 DB 경로를 `backend.routers.market.WEEKLY_DB_PATH`·`DAILY_DB_PATH`로 패치한다.
+- **When** `GET /api/market/overview`를 요청하면
+- **Then** 응답 코드 200이고, 응답에 `regime` 키가 있으며 그 값이 null이다(`{kospi: null, kosdaq: null}` 객체가 아니다). 기존 최상위 필드 6개의 값이 AC-DIX-013 (4)의 `index_prices`가 없는 DB 응답과 서로 같다. 가드 단언: 두 DB 경로가 `tmp_path`로 시작한다.
+- **검사**: `pytest tests/test_market_regime_api.py -k "empty_table" -q`
+- **잡는 잘못된 구현**: 빈 테이블에서 두 항목이 모두 null인 객체를 냄, 빈 시계열 계산 중 예외로 503, 테이블이 없을 때만 null 처리.
+
+### AC-DIX-023 — KOSPI 수집 실패 (REQ-DIX-003, 006, spec.md §5 PRESERVE, 감사 D29)
+- **Given** 심볼 구분 가짜 `price_naver`에서 KOSPI 요청만 예외를 던지고, KOSDAQ 응답은 3행이며, 종목 3개 응답은 각각 3행인 임시 DB(등록부는 AC-DIX-006과 같은 방식)
+- **When** 적재를 한 번 실행하면
+- **Then** 예외 없이 끝나고, `index_prices`에 Name=KOSDAQ 행 3개만 있으며(KOSPI 0행), `stock_prices`에 종목 행이 9개(종목 3 × 3일) 저장되고 그 9개 행의 `RS_Line`이 모두 NULL이다(분모가 없으므로 현행과 같은 동작). 경고 로그에 `KOSPI`가 들어 있고(`caplog`), 요청은 KOSPI 1회·KOSDAQ 1회다.
+- **검사**: `pytest tests/test_index_prices.py -k "kospi_failure" -q`
+- **잡는 잘못된 구현**: KOSPI 오류가 위로 올라와 종목 적재 중단, KOSPI 실패 때 KOSDAQ 저장까지 건너뜀, KOSPI 없이 RS_Line을 0이나 1로 채움, 경고 없이 삼킴.
 
 ## 엣지 케이스
 
@@ -278,10 +310,10 @@
 | --- | --- | --- | --- |
 | 001 | 001 | 011 | 010(`skipped_days` 값 없음 포함) |
 | 002 | 002 | 012 | 009(V7), 011(건너뛴 거래일 A·B·B′·C) |
-| 003 | 003 | 013 | 012 |
-| 004 | 005 | 014 | 013(응답 가산성 1~7, `daily_db_path` None 8, 조립 예외 9), 020 |
-| 005 | 004, 019, 020 | 015 | 014 |
-| 006 | 006, 019 | 016 | 013(조정 구간 필드), 015, 018 |
+| 003 | 003, 023 | 013 | 012 |
+| 004 | 005 | 014 | 013(응답 가산성 1~7, `daily_db_path` None 8, 조립 예외 9), 020, 022(빈 테이블) |
+| 005 | 004, 019, 020 | 015 | 014, 021 |
+| 006 | 006, 019, 023 | 016 | 013(조정 구간 필드), 015, 018 |
 | 007 | 001 | 017 | 016 |
 | 008 | 007(0.2% 경계 R1·R2), 018 | 018 | 017(a 순서·b 조정 구간 없음·c 252 기준점과 빈 기준 구간 T), 018 |
 | 009 | 007, 008, 013, 018 | 019 | 018 |
@@ -289,7 +321,7 @@
 
 ## 완료 정의 (Definition of Done)
 
-1. AC-DIX-001~020 전부 통과, 각 통과 출력을 `progress.md` §E.2에 원문 인용.
+1. AC-DIX-001~023 전부 통과, 각 통과 출력을 `progress.md` §E.2에 원문 인용.
 2. 되돌림 RED: AC-DIX-004(오염), AC-DIX-009(팔로스루 변형·1.25% 경계·건너뛴 거래일 상승 일수 V7), AC-DIX-011(건너뛴 거래일 정의), AC-DIX-016(시장 구분), AC-DIX-017(소속 시장 지수·252 기준점·빈 기준 구간), AC-DIX-018(기준값을 함수 본문에 박은 사본이 덮어쓰기 시험에서 실패)에서 구현을 일부러 틀리게 한 사본이 실패하는 출력을 기록.
 3. 커버리지 85% 이상(신규 모듈 `my_chart/analysis/market_regime.py`: `pytest --cov=my_chart.analysis.market_regime tests/test_market_regime.py`), Python 린트(`ruff check`, 설정 `pyproject.toml` `[tool.ruff.lint]`; 설치 여부는 run 첫 단계에서 확인)와 `npm --prefix frontend run typecheck` 오류 0.
 4. 운영 DB를 건드리지 않았다는 증거: 새 시험의 가드 단언(두 DB 경로가 `tmp_path`로 시작)이 통과하고, `git status`에 운영 DB 파일 변경이 없다.

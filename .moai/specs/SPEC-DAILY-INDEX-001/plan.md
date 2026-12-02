@@ -14,13 +14,13 @@
 | 항목 | 값 | 출처 |
 | --- | --- | --- |
 | 요구사항(REQ) | **19건** (REQ-DIX-001~019) | `spec.md` §3 |
-| 인수 기준(AC) | **20건** (AC-DIX-001~020) | `acceptance.md` |
+| 인수 기준(AC) | **23건** (AC-DIX-001~023) | `acceptance.md` |
 | 마일스톤 | 3개(M1~M3) | §F |
 | 변경 파일 | 12개 (코드 7 + 시험 4 + CHANGELOG 1, SPEC 문서 제외) | §D |
 
-규칙 근거(직접 읽음, `.claude/rules/moai/workflow/spec-workflow.md` § SPEC Complexity Tier): 요구사항·인수 기준 상한은 Tier M이 각 16, Tier L이 각 25이며 두 상한은 **서로 독립**이다. REQ 19건과 AC 20건이 둘 다 Tier M 상한 16을 넘으므로 Tier M으로 내려갈 수 없다. 상한 초과는 "Tier를 올리거나 SPEC을 쪼개라"는 신호인데, 사용자가 REQ-DIX-017·018을 이 SPEC에 두기로 결정했으므로(Q4) 쪼개지 않고 Tier L로 둔다. 25건 상한 이내라 Tier L 안에서 유효하다. 파일 수 12개는 Tier M 지침 범위(5~15개)이므로 파일 수는 근거가 아니다. LOC는 추정하지 않았다.
+규칙 근거(직접 읽음, `.claude/rules/moai/workflow/spec-workflow.md` § SPEC Complexity Tier): 요구사항·인수 기준 상한은 Tier M이 각 16, Tier L이 각 25이며 두 상한은 **서로 독립**이다. REQ 19건과 AC 23건이 둘 다 Tier M 상한 16을 넘으므로 Tier M으로 내려갈 수 없다. 상한 초과는 "Tier를 올리거나 SPEC을 쪼개라"는 신호인데, 사용자가 REQ-DIX-017·018을 이 SPEC에 두기로 결정했으므로(Q4) 쪼개지 않고 Tier L로 둔다. 25건 상한 이내라 Tier L 안에서 유효하다. 파일 수 12개는 Tier M 지침 범위(5~15개)이므로 파일 수는 근거가 아니다. LOC는 추정하지 않았다.
 
-0.3.0은 REQ 22건·AC 22건·마일스톤 4개·파일 13개였고 같은 Tier L이었다. 이번 개정에서 REQ는 22→19, AC는 22→20이 됐고 Tier L은 유지된다(두 수 모두 16 초과).
+0.3.0은 REQ 22건·AC 22건·마일스톤 4개·파일 13개였고 같은 Tier L이었다. 이번 개정에서 REQ는 22→19, AC는 22→20이 됐고 Tier L은 유지된다(두 수 모두 16 초과). run 단계에서 감사 4회차 선택 항목 D27~D29를 반영해 AC를 3건(AC-DIX-021~023) 덧붙여 23건이 됐으며 Tier L 상한 25 이내다.
 
 Tier L 귀결(규칙에서 읽은 것): 산출물 5개(spec·plan·acceptance·design·research) + progress.md. plan-auditor 통과 기준 0.85. 경로는 Route B(PR 경로, `manager-git`이 단계별 PR). `manager-lead` 위임 기준(마일스톤 3개 이상 + 파일 10개 이상)은 사실로는 충족하지만 선택은 orchestrator의 몫이다. 프론트 화면 산출물(AC-DIX-014)과 Tier L + 프론트 모듈이 있어 `spec-workflow.md` § Conditional Design Route의 UI 경로(plan → design → run) 대상이 될 수 있으며, 적용 여부도 orchestrator가 정한다.
 
@@ -70,7 +70,7 @@ Tier L 귀결(규칙에서 읽은 것): 산출물 5개(spec·plan·acceptance·d
 
 테이블 열: Name, Date(`YYYY-MM-DD`), Open, High, Low, Close, Volume, 기본키 (Name, Date). 새 테이블이라 열 추가 마이그레이션은 필요 없고 `CREATE TABLE IF NOT EXISTS`로 멱등 처리한다. Q1=A로 `stock_prices`에 열을 추가하지 않으므로 SMA5 선례의 ALTER 가드 루프(`daily.py:89-95`)는 쓰지 않는다.
 
-## D. 변경 파일 (Tier L 근거: REQ 19건·AC 20건이 모두 Tier M 상한 16 초과, §A.1. 변경 파일 12개는 Tier M 지침 범위라 파일 수는 근거가 아니다)
+## D. 변경 파일 (Tier L 근거: REQ 19건·AC 23건이 모두 Tier M 상한 16 초과, §A.1. 변경 파일 12개는 Tier M 지침 범위라 파일 수는 근거가 아니다)
 
 0.3.0은 13개였다. "이전 대비" 열이 0.4.0에서 바뀐 것을 표시한다.
 
@@ -80,7 +80,7 @@ Tier L 귀결(규칙에서 읽은 것): 산출물 5개(spec·plan·acceptance·d
 | **신규** | `my_chart/analysis/market_regime.py` | M2, M3 | 분산일·팔로스루·조정 구간(지수), 종목 RS 변화·도달 순서(함수 계약), **기준값 단일 정의 지점(REQ-DIX-019)** — 순수 함수 + 지수 시계열 읽기 함수 1개 | 기준값 상수 블록 추가 |
 | 수정 | `backend/services/market_service.py` | M2 | 시장 개요에 `regime` 추가(실패 격리) | 변경 없음 |
 | 수정 | `backend/schemas/market.py` | M2 | `regime` 스키마 | 변경 없음 |
-| 수정 | `frontend/src/types/market.ts` | M2 | 타입 | 변경 없음 |
+| 수정 | `frontend/src/types/market.ts` | M2 | 타입. `regime`은 선택 필드(`regime?: RegimeData \| null`)로 둔다 — 기존 고정물(`market.test.ts`, `MarketContext.test.tsx`, `ContextBar.test.tsx`, `api/market.test.ts`)을 편집하지 않고 `tsc -b`가 통과하도록(감사 D31). 이 파일에서는 시장 개요 타입(`MarketIndexData`·`MarketOverviewResponse`)과 새 `regime` 타입만 바꾼다 | 선택 필드 명시(D31) |
 | 수정 | `frontend/src/components/MarketOverview/MarketPhaseCard.tsx` | M2 | 표시(Q3 결정) | "권고 기준" 표현 → 확정 |
 | 수정 | `frontend/src/components/MarketOverview/MarketOverview.tsx` | M2 | 속성 전달 | 변경 없음 |
 | **신규** | `tests/test_index_prices.py` | M1 | 적재·멱등·실패·오염 방지·요청 횟수·`RS_Line` 불변(심볼 구분 가짜 사용) | M4 시험(`RS_Line_KOSDAQ`) 제거, `RS_Line` 불변 단언은 AC-DIX-006으로 이동 |
@@ -106,14 +106,14 @@ Tier L 귀결(규칙에서 읽은 것): 산출물 5개(spec·plan·acceptance·d
 | 일봉 작업 시간 | HTTP 호출이 KOSDAQ 1회 늘어난다. 종목 약 2,500개 수집이 지배적이라 영향은 작을 것으로 보지만 **측정하지 않았다** | 미확인 |
 | 시장 개요 요청 시간 | `regime`은 `index_prices`의 두 지수 × 최대 약 490행만 읽는 순수 계산이라 추가 지연은 작을 것으로 **추정**(미측정). 종목 일봉은 읽지 않는다(`spec.md` §2.4). 종목 단위 계산을 요청 경로에 넣으면 약 64만 행(2,538종목 × 최대 252행, 추정)을 요청마다 읽게 된다. 회귀는 기존 500ms 응답 시간 시험(`tests/test_market_api.py:200`)이 계속 통과하는지로만 본다 | `design.md` §5 |
 | `meta_service` | 순회 기준이 등록부 종목이라 지수 행이 `stock_prices`에 없으므로 영향 없음 | `meta_service.py:201,305` |
-| 깨질 수 있는 테스트 | **없다.** 열 수가 그대로라 `tests/test_daily.py::TestDailyCols::test_daily_cols_has_32_elements`(`test_daily.py:25-29`)가 수정 없이 통과한다. `tests/test_rs_line.py`의 `price_naver` 가짜(L169, L189, L209, L244)는 `lambda *a, **kw: stock_df`라 KOSPI·KOSDAQ 심볼에도 종목 프레임을 돌려주고 예외를 던지지 않지만, 이 시험들은 `_fetch_daily_stock`을 직접 부를 뿐 적재 함수(`price_daily_db`)를 거치지 않아 지수 수집(M1)의 영향을 받지 않는다. `_fetch_daily_stock`의 시그니처를 바꾸지 않으므로 기존 호출(`kospi_close=…`만 넘김)이 그대로 통한다 | `test_daily.py:27`, `test_rs_line.py:169,189,209,244`, `daily.py:122-125` |
+| 깨질 수 있는 테스트 | **없다.** 열 수가 그대로라 `tests/test_daily.py::TestDailyCols::test_daily_cols_has_32_elements`(`test_daily.py:23-27`)가 수정 없이 통과한다. `tests/test_rs_line.py`의 `price_naver` 가짜(L169, L189, L209, L244)는 `lambda *a, **kw: stock_df`라 KOSPI·KOSDAQ 심볼에도 종목 프레임을 돌려주고 예외를 던지지 않지만, 이 시험들은 `_fetch_daily_stock`을 직접 부를 뿐 적재 함수(`price_daily_db`)를 거치지 않아 지수 수집(M1)의 영향을 받지 않는다. `_fetch_daily_stock`의 시그니처를 바꾸지 않으므로 기존 호출(`kospi_close=…`만 넘김)이 그대로 통한다 | `test_daily.py:27`, `test_rs_line.py:169,189,209,244`, `daily.py:122-125` |
 | 새 시험의 가짜 | 적재 함수를 도는 새 시험(AC-DIX-001~006)은 **심볼 구분 가짜**가 필요하다. 심볼 비구분 가짜를 쓰면 종목 행이 지수 행으로 저장되고 RS_Line 분모가 종목 종가가 되어 1.0이 된다. 1회차 감사가 확인한 사실이며 `acceptance.md` 공통 규칙에 명시했다 | 위 행 |
 | 영향 없는 테스트 | `tests/test_db_service.py:177,201`은 `price_daily_db`를 통째로 패치한다. 행 수·Name 집계 테스트(`test_aggregation_fixture.py:246-274`)는 프로즌 DB를 읽으므로 적재 변경과 무관(후자는 미재확인) | 직접 읽음 |
 
 ## F. 마일스톤 (되돌리기 어려운 순)
 
-1. **M1 지수 수집·저장** — 테이블 스키마와 저장 규칙. 이후 모든 것의 데이터 계약이라 가장 먼저 고정한다. 종료 조건: AC-DIX-001~006.
-2. **M2 시장 국면 판단** — 계산 정의(Q2), 응답 추가 필드(`regime`), 화면(`MarketPhaseCard`, Q3). 사용자 가시 흐름. 종료 조건: AC-DIX-007~014.
+1. **M1 지수 수집·저장** — 테이블 스키마와 저장 규칙. 이후 모든 것의 데이터 계약이라 가장 먼저 고정한다. 종료 조건: AC-DIX-001~006, 023.
+2. **M2 시장 국면 판단** — 계산 정의(Q2), 응답 추가 필드(`regime`), 화면(`MarketPhaseCard`, Q3). 사용자 가시 흐름. 종료 조건: AC-DIX-007~014, 021, 022.
 3. **M3 조정 구간 지표** — 낙폭·조정 중 판정(지수), 종목 RS 변화·도달 순서(함수 계약, Q4), 기준값 단일 정의 확인(AC-DIX-018). 순수 계산. 종료 조건: AC-DIX-015~018.
 4. 공통 종료: AC-DIX-019(범위 점검, 변경 허용 목록)와 AC-DIX-020(기존 테스트·프론트 회귀 없음).
 

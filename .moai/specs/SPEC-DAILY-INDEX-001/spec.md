@@ -2,7 +2,7 @@
 id: SPEC-DAILY-INDEX-001
 title: "일봉 지수 저장과 시장 판단 — 분산일·팔로스루 데이, 조정 구간 지표"
 version: "0.4.0"
-status: draft
+status: in-progress
 created: 2026-12-02
 updated: 2026-12-02
 author: manager-spec
@@ -25,6 +25,7 @@ related_specs: [SPEC-MARKET-BREADTH-001, SPEC-RS-LINE-001, SPEC-SMA5-FILTER-001,
 | 0.2.0 | 2026-12-02 | manager-spec | plan-audit 1회차 결함 반영(D1~D14). REQ-DIX-008·014·016·017·018을 `shall` 의무문으로 재작성, 응답 필드 확정(REQ-DIX-014), 소속 시장 지수와 조정 중 판정 정의, 종목별 계산의 공개 범위 결정(§2.4), 지수는 도달 순서 개체에서 제외, design.md 추가 |
 | 0.3.0 | 2026-12-02 | manager-spec | plan-audit 2회차 결함 반영(D16~D22). "건너뛴 거래일" 정의(REQ-DIX-012)와 이력 부족 시 처리(REQ-DIX-011), 비율 비교 허용 오차 규칙(§3.0, REQ-DIX-008·010·016), 조정 구간이 없을 때와 252거래일 기준점(REQ-DIX-018), 응답 조립 예외·`daily_db_path` 미지정 처리(REQ-DIX-014), REQ-DIX-014·017·018·022 마무리 문장을 `shall` 의무문으로 |
 | 0.4.0 | 2026-12-02 | manager-spec | 사용자 결정 반영(리더가 2026-12-02에 전달). Q1=A: 일봉 RS_Line 기준을 바꾸지 않아 M4(코스닥 기준 RS 선택 컬럼)를 삭제 — 옛 REQ-DIX-019~022와 옛 AC-DIX-018~020 삭제, 옛 AC-DIX-021·022는 AC-DIX-019·020으로 번호가 당겨짐. Q2: 기준값 확정과 단일 정의 요구 추가(새 REQ-DIX-019, 새 AC-DIX-018). Q3: 표시 위치를 `MarketPhaseCard`로 확정. Q4: REQ-DIX-017·018을 함수 계약으로 이 SPEC에 유지. plan-audit 3회차의 선택 항목 D23~D26 반영(REQ-DIX-010 문구, 건너뛴 거래일의 상승 일수 규칙, REQ-DIX-018의 빈 기준 구간, AC-DIX-007·009 시계열 전체 명시). 주의: `.moai/reports/plan-audit/`의 감사 보고서가 말하는 REQ-DIX-019~022·AC-DIX-018~022는 이 개정 이전의 옛 번호다 |
+| 0.4.0 + run | 2026-12-02 | manager-develop | run 단계 보강(plan-audit 4회차 선택 항목 D27~D32). REQ-DIX-015에 한 지수 항목이 null일 때와 이력 부족일 때의 표시 규칙 추가(D27). 새 AC-DIX-021(부분 판단·이력 부족 표시), AC-DIX-022(빈 `index_prices`), AC-DIX-023(KOSPI 수집 실패)을 기존 번호 뒤에 덧붙임(D27~D29). REQ는 19건 그대로, AC는 23건. `version` 필드는 바꾸지 않았다 |
 
 ## 1. 배경과 문제
 
@@ -125,7 +126,7 @@ related_specs: [SPEC-MARKET-BREADTH-001, SPEC-RS-LINE-001, SPEC-SMA5-FILTER-001,
 - **REQ-DIX-012** **When** 창(§3.0) 안의 어떤 거래일의 거래량이 무효이거나 그 직전 거래일의 거래량이 무효이면, 시장 판단은 그 거래일을 거래량 비교가 불가능한 "건너뛴 거래일"로 보고 분산일·팔로스루 데이 후보에서 빼야 하며, 건너뛴 거래일 수(`skipped_days`)를 지수별로 따로 내야 한다. 건너뛴 거래일은 가격 변동과 상관없이 거래일마다 한 번씩 센다. 따라서 거래량이 무효인 거래일 X는 창 안에서 자신이(자기 거래량 무효) 한 번, X의 다음 거래일이(직전 거래량 무효) 한 번 건너뛴 거래일이 되어 합계 2다. X가 기준일이면 다음 거래일이 없어 합계 1이고, X가 창 직전 거래일이면 X는 센 대상이 아니라서 창의 첫 거래일만 건너뛴 거래일이 되어 합계 1이다. X의 다다음 거래일부터는 영향이 없다.
 - **REQ-DIX-013** 시장 판단은 분산일 개수가 5개 이상일 때 압박 표시를 참으로 내야 한다.
 - **REQ-DIX-014** 시장 개요 응답은 최상위 필드 `regime`(객체 또는 null)을 추가로 내야 한다. `regime`은 `kospi`와 `kosdaq` 항목(각각 객체 또는 null)을 갖고, 각 항목은 다음 필드를 가져야 한다: `distribution_count`, `distribution_dates`, `follow_through_date`, `pressure`, `reason`, `skipped_days`(REQ-DIX-009~013), `correction`(객체: `peak_date`, `trough_date`, `drawdown`, `in_correction`; REQ-DIX-016). 시장 개요 응답은 기존 최상위 필드 6개(`kospi`, `kosdaq`, `breadth`, `cycle`, `breadth_history`, `sector_alerts`)의 이름·형태·값을 바꾸지 않아야 한다. **When** `index_prices`가 없거나 비어 있으면, 시장 개요 응답은 `regime`을 null로 내야 하며 응답은 정상이어야 한다. **When** 한 지수의 행만 없으면, 시장 개요 응답은 그 지수의 항목만 null로 내야 한다. **When** `regime` 조립 중 예외가 나면, 시장 개요 응답은 그 예외를 경고 이상 수준 로그로 남기고 `regime`을 null로 내야 하며 응답 전체는 정상이어야 한다(오류 응답이 아니다). **When** 일봉 DB 경로(`daily_db_path`)가 지정되지 않았으면(None, 현행 기본값), 시장 개요 응답은 `regime`을 null로 내야 하며 기존 6개 필드는 현행과 같아야 한다. 시장 개요 응답은 REQ-DIX-017·018의 결과를 담지 않아야 한다(§2.4).
-- **REQ-DIX-015** 시장 개요 탭의 시장 국면 카드(`MarketPhaseCard`)는 시장 판단이 있으면 지수별 분산일 개수와 팔로스루 데이 날짜(없으면 "없음")를 보여야 하고, 시장 판단이 없으면 그 영역을 그리지 않아야 한다. 시장 판단을 이 카드 밖(상단 컨텍스트 바, 새 카드)에 표시하지 않아야 한다.
+- **REQ-DIX-015** 시장 개요 탭의 시장 국면 카드(`MarketPhaseCard`)는 시장 판단이 있으면 지수별 분산일 개수와 팔로스루 데이 날짜(없으면 "없음")를 보여야 하고, 시장 판단이 없으면 그 영역을 그리지 않아야 한다. 시장 판단이 있어도 한 지수의 항목이 null이면 그 지수의 표시만 그리지 않고 다른 지수는 그대로 그려야 하며, 항목에 사유(`reason`, 예: `insufficient_history`)가 있으면 숫자나 "없음" 대신 `이력 부족`을 보여야 한다. 어떤 경우에도 카드 텍스트에 `undefined`·`NaN`·`null`을 내지 않아야 한다. 시장 판단을 이 카드 밖(상단 컨텍스트 바, 새 카드)에 표시하지 않아야 한다.
 
 ### 3.3 M3 — 조정 구간 지표 (I03)
 
@@ -139,7 +140,7 @@ related_specs: [SPEC-MARKET-BREADTH-001, SPEC-RS-LINE-001, SPEC-SMA5-FILTER-001,
 
 ## 4. 인수 기준
 
-`acceptance.md`가 소유한다(AC-DIX-001~020). REQ 19건, AC 20건으로 Tier L 상한(각 25) 이내다. Tier L 판정 근거는 REQ 수와 AC 수다: 두 상한은 서로 독립인데 REQ 19건과 AC 20건이 모두 Tier M 상한 16을 넘는다(`.claude/rules/moai/workflow/spec-workflow.md` § SPEC Complexity Tier). 변경 파일 12개(CHANGELOG 포함, SPEC 문서 제외)는 Tier M 지침 범위(5~15개)라 파일 수는 근거가 아니다. LOC는 추정하지 않았다. 마일스톤은 M1~M3 세 개다.
+`acceptance.md`가 소유한다(AC-DIX-001~023). REQ 19건, AC 23건으로 Tier L 상한(각 25) 이내다. Tier L 판정 근거는 REQ 수와 AC 수다: 두 상한은 서로 독립인데 REQ 19건과 AC 23건이 모두 Tier M 상한 16을 넘는다(`.claude/rules/moai/workflow/spec-workflow.md` § SPEC Complexity Tier). 변경 파일 12개(CHANGELOG 포함, SPEC 문서 제외)는 Tier M 지침 범위(5~15개)라 파일 수는 근거가 아니다. LOC는 추정하지 않았다. 마일스톤은 M1~M3 세 개다.
 
 번호 정리(0.3.0 → 0.4.0): 옛 REQ-DIX-019~022(M4)와 옛 AC-DIX-018~020이 삭제됐다. 옛 AC-DIX-021(범위 점검)·AC-DIX-022(기존 테스트 회귀)는 각각 AC-DIX-019·020이 됐다. REQ-DIX-001~018과 AC-DIX-001~017의 번호는 그대로다. 새 REQ-DIX-019(기준값 단일 정의)와 새 AC-DIX-018이 추가됐으며 옛 번호와 내용이 다르다.
 
