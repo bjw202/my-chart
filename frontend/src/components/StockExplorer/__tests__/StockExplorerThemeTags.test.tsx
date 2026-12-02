@@ -53,7 +53,7 @@ function makeStock(code: string, name: string): Stage2Candidate {
     sma50: 110,
     sma200: 100,
     overheat: null,
-  } as Stage2Candidate
+  } as unknown as Stage2Candidate
 }
 
 const stageData: StageOverviewResponse = {

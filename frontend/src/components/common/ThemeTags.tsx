@@ -29,7 +29,7 @@ function MissingTag({ title }: { title: string }): ReactElement {
   )
 }
 
-export function ThemeTags({ code, tags, completedAt, loadFailed }: ThemeTagsProps): ReactElement {
+export function ThemeTags({ code, tags, completedAt, loadFailed }: ThemeTagsProps): ReactElement | null {
   // 결측 원인 셋 — 툴팁이 어느 원인인지 구분한다(REQ-TTG-013)
   if (loadFailed) {
     return <MissingTag title="테마 태그를 불러오지 못했다" />

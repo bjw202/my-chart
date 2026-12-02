@@ -2,7 +2,7 @@
 // 컨테이너 렌더 규칙: SectorAnalysis(컨테이너)가 ranking 응답의 w1 필드를
 // 표·상세·버블 하위 탭에 넘기는 배선을 판정한다. 값 자체는 바뀌지 않는다(D2=label).
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, act, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 
 vi.mock('../../../api/sectors', () => ({
   fetchSectorDetail: vi.fn().mockResolvedValue({ sub_sectors: [], top_stocks: [] }),
@@ -36,7 +36,6 @@ vi.mock('../../../contexts/MarketContext', () => ({
 import { SectorAnalysis } from '../SectorAnalysis'
 import { AnalysisParamsProvider } from '../../../contexts/AnalysisParamsContext'
 import { DataLoadProvider } from '../../../contexts/DataLoadContext'
-import { useTab } from '../../../contexts/TabContext'
 
 const RANKING = {
   date: '2026-12-01', as_of_date: '2026-12-01',

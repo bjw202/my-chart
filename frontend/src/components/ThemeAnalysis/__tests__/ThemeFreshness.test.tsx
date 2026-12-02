@@ -12,7 +12,6 @@ const mockFetchSectorRanking = vi.fn()
 const mockFetchStageOverview = vi.fn()
 const mockScreenStocks = vi.fn()
 const mockFetchStockMaster = vi.fn()
-const mockFetchChartData = vi.fn()
 const mockFetchSectorDetail = vi.fn()
 
 vi.mock('../../../api/themes', () => ({
@@ -27,7 +26,10 @@ vi.mock('../../../api/db', () => {
     startDbUpdate: vi.fn().mockResolvedValue({ status: 'started' }),
     // 실제 구현과 같은 구독 로직 — 생성된 EventSource를 레지스트리에 남긴다.
     subscribeDbStatus: (onProgress: (p: unknown) => void, onError?: (e: unknown) => void) => {
-      const source = new EventSource('/api/db/status') as { onmessage: ((e: { data: string }) => void) | null }
+      const source = new EventSource('/api/db/status') as {
+        onmessage: ((e: { data: string }) => void) | null
+        onerror: ((e: unknown) => void) | null
+      }
       dbSources.push(source)
       source.onmessage = (event: { data: string }) => {
         try { onProgress(JSON.parse(event.data as string)) } catch { /* ignore */ }
@@ -88,7 +90,12 @@ import { ScreenProvider } from '../../../contexts/ScreenContext'
 import { NavigationProvider } from '../../../contexts/NavigationContext'
 import { WatchlistProvider } from '../../../contexts/WatchlistContext'
 import { AppContent } from '../../../AppContent'
-import { __dbSources } from '../../../api/db'
+import * as dbApi from '../../../api/db'
+
+// vi.mock 이 api/db 에 덧붙이는 시험 전용 export — 실제 모듈 타입에는 없다.
+const __dbSources = (dbApi as unknown as {
+  __dbSources: Array<{ onmessage: ((e: { data: string }) => void) | null }>
+}).__dbSources
 
 function Probes({ capture }: { capture: Record<string, unknown> }) {
   const { setActiveTab } = useTab()

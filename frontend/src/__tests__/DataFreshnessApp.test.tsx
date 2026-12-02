@@ -188,7 +188,7 @@ const RANKING_RESPONSE = {
 function stocksResponse(codes: string[]): unknown {
   return {
     total: codes.length,
-    sectors: codes.map((code, i) => ({
+    sectors: codes.map((code) => ({
       sector: 'P', stage1: 0, stage2: 1, stage3: 0, stage4: 0,
       stocks: [{ code, name: `종목${code}`, market: 'KOSPI', stage: 2, stage_detail: 'Stage 2',
                  close: 100, chg_1w: 1, chg_1m: 2, chg_3m: 3, change_1d: 0.5, rs_12m: 50,

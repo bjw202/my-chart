@@ -127,7 +127,7 @@ export function stageCellTitle(
 // 차트 셀 머리글의 30주 표지 — 위↑·같음=·아래↓ (기울기 상태는 title 로).
 export function weekly30Marker(
   position: string | null | undefined,
-  slope: string | null | undefined,
+  _slope?: string | null | undefined, // 표지는 위치만 쓴다. 기울기는 weekly30MarkerTitle 이 보여 주므로 호출부 시그니처만 맞춘다.
 ): string | null {
   if (!position) return null
   const glyph = position === 'above' ? '↑' : position === 'below' ? '↓' : '='
