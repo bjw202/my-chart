@@ -45,6 +45,11 @@ vi.mock('../../api/sectors', () => ({
 vi.mock('../../api/db', () => ({
   triggerUpdate: vi.fn(),
   fetchUpdateStatus: vi.fn(),
+  // SPEC-DATA-FRESHNESS-001 — StatusBar·ThemeAnalysis가 부르는 신규 api/db 함수를
+  // 부분 mock에 채운다(리더 승인 2026-12-03, 기존 시험 약화 없는 최소 수정).
+  fetchLastUpdated: vi.fn().mockResolvedValue({ last_updated: null, latest_data_date: null, daily_db_size: 0, weekly_db_size: 0 }),
+  startDbUpdate: vi.fn().mockResolvedValue({ status: 'started' }),
+  subscribeDbStatus: vi.fn().mockReturnValue(() => {}),
 }))
 
 // Mock MarketOverview to avoid lightweight-charts Canvas API issues in jsdom

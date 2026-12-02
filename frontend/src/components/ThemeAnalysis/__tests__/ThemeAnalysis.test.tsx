@@ -152,6 +152,10 @@ describe('ThemeAnalysis — retry 버튼 V2 재호출 (AC-12)', () => {
   })
 
   it('retry button triggers V2 endpoint re-fetch', async () => {
+    // REQ-DFR-008: 마운트 때 client.get의 첫 호출은 /db/last-updated다. Once 큐를 테마
+    // 호출과 공유하면 503이 이 조회에 잘못 소비되므로, DB 업데이트 시각 조회를 성공으로
+    // 먼저 큐에 넣어 503이 테마 엔드포인트에 가도록 한다(리더 승인 2026-12-03 최소 보강).
+    vi.mocked(client.get).mockResolvedValueOnce({ data: { last_updated: null, latest_data_date: null, daily_db_size: 0, weekly_db_size: 0 } })
     // 첫 번째 호출: 503 실패
     vi.mocked(client.get).mockRejectedValueOnce(mock503Error)
 
@@ -214,6 +218,12 @@ const buildCacheEntry = (themeName: string, savedAt = '2026-05-06T10:00:00+00:00
   },
 })
 
+// 캐시 히트 단언은 "테마 조회가 없다"로 좁힌다 — REQ-DFR-008의 /db/last-updated 1회는
+// 마운트 때 항상 불리므로 제외한다(리더 승인 2026-12-03, 약화 없음: 캐시 히트인데 테마
+// 엔드포인트가 불리면 이 단언은 여전히 RED다).
+const themeCallCount = (): number =>
+  vi.mocked(client.get).mock.calls.filter(([url]) => typeof url === 'string' && url.startsWith('/themes')).length
+
 describe('ThemeAnalysis — localStorage cache hit on mount (AC-22, REQ-NT3-015 v1.0.5)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -235,7 +245,7 @@ describe('ThemeAnalysis — localStorage cache hit on mount (AC-22, REQ-NT3-015 
     })
 
     // network fetch는 호출되지 않음 (cache hit)
-    expect(vi.mocked(client.get)).not.toHaveBeenCalled()
+    expect(themeCallCount()).toBe(0)
   })
 
   it('treats cache as missing when cache_version mismatches and fetches', async () => {
@@ -306,7 +316,7 @@ describe('ThemeAnalysis — refresh button invalidates cache + new fetch (AC-23,
     await waitFor(() => {
       expect(screen.getAllByText('OldData').length).toBeGreaterThan(0)
     })
-    expect(vi.mocked(client.get)).not.toHaveBeenCalled()
+    expect(themeCallCount()).toBe(0)
 
     // 🔄 갱신 버튼 클릭
     const refreshBtn = screen.getByTestId('theme-refresh-button')
@@ -364,7 +374,7 @@ describe('ThemeAnalysis — quick/full 모드별 캐시 key 분리 (AC-24, REQ-N
     await waitFor(() => {
       expect(screen.getAllByText('FullCached').length).toBeGreaterThan(0)
     })
-    expect(vi.mocked(client.get)).not.toHaveBeenCalled()
+    expect(themeCallCount()).toBe(0)
 
     // quick 토글
     fireEvent.click(screen.getByRole('button', { name: /빠른 조회/i }))
@@ -373,7 +383,7 @@ describe('ThemeAnalysis — quick/full 모드별 캐시 key 분리 (AC-24, REQ-N
     await waitFor(() => {
       expect(screen.getAllByText('QuickCached').length).toBeGreaterThan(0)
     })
-    expect(vi.mocked(client.get)).not.toHaveBeenCalled()
+    expect(themeCallCount()).toBe(0)
   })
 })
 
@@ -478,6 +488,6 @@ describe('ThemeAnalysis — CACHE_VERSION v2로 올라 옛 캐시는 미스 (AC-
     await waitFor(() => {
       expect(screen.getAllByText('FreshV2').length).toBeGreaterThan(0)
     })
-    expect(vi.mocked(client.get)).not.toHaveBeenCalled()
+    expect(themeCallCount()).toBe(0)
   })
 })

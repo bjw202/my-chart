@@ -19,6 +19,11 @@ export interface SectorBubbleResponse {
   as_of_date?: string | null
   as_of_is_partial_week?: boolean | null
   grid_version?: string | null
+  // SPEC-DATA-FRESHNESS-001 REQ-DFR-009 — 1W 정의·구간(추가 필드, StockBubbleResponse 와 같은 모양).
+  w1_definition_id?: string | null
+  w1_label?: string | null
+  w1_window_start?: string | null
+  w1_window_end?: string | null
 }
 
 export interface StockBubbleItem {

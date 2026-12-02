@@ -105,7 +105,8 @@ function sectorAggregateReturn(stocks: StockBubbleItem[]): number | null {
   let weighted = 0
   let totalCap = 0
   for (const s of stocks) {
-    if (s.market_cap > 0 && Number.isFinite(s.price_change)) {
+    // price_change는 t−5 결측(None)일 수 있다 — 집계는 결측 제외 가중평균(REQ-DFR-011).
+    if (s.market_cap > 0 && s.price_change != null && Number.isFinite(s.price_change)) {
       weighted += s.price_change * s.market_cap
       totalCap += s.market_cap
     }

@@ -76,6 +76,7 @@ export function BumpChart({ onSectorClick, period, market }: Props): ReactElemen
       setSpanDays(res.span_days ?? null)
       setAsOfDate(res.as_of_date ?? null)
       setW1Definition(res)
+    } catch (e) {
       if (seq !== requestSeq.current) return
       setError(e instanceof Error ? e.message : '데이터 로드 실패')
     } finally {
