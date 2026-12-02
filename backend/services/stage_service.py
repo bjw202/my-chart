@@ -478,6 +478,7 @@ def get_stage_overview(
     _apply_price_badge_fields(
         response, raw_stocks, weekly_db_path=weekly_db_path,
         daily_db_path=daily_db_path, date=date)
+    _apply_weak_base_fields(response, weekly_db_path=weekly_db_path)
     return response
 
 
@@ -509,3 +510,85 @@ def _missing_reason(
     if has_rs_12m_col and rs_12m_raw is None:
         return "insufficient_history"
     return "excluded"
+
+
+def _apply_weak_base_fields(response, weekly_db_path: str) -> None:
+    """SPEC-WEAK-BASE-LISTS-001 — 종목별 ``weak_base`` 판정·근거를 배선한다(M2).
+
+    REQ-WBL-002 — 판정의 "현재 RS" 출처는 ``relative_strength`` 기준일 행이다
+    (``StageStock.rs_12m`` 은 결측을 0.0 으로 채우므로 판정 입력으로 쓰지 않는다).
+    30주선 기울기는 기존 응답 필드 ``weekly30.slope_state``(S2)를 재사용하고,
+    5일대금 하한은 ``TvThresholds.leader_floor`` 를 읽는다(REQ-WBL-003).
+    REQ-WBL-010 — 계산 예외는 잡아 기존 필드를 지키고 새 필드는
+    ``calc_unavailable`` 결측으로 채운다(REQ-PBG-015·REQ-VLD 관용).
+    """
+    from my_chart.analysis.weak_base import (
+        REASON_CALC_UNAVAILABLE,
+        REASON_MISSING_AVG_TV,
+        REASON_MISSING_BOX,
+        REASON_MISSING_DRAWDOWN,
+        REASON_MISSING_RS3M,
+        REASON_MISSING_RS_13W,
+        REASON_MISSING_RS_NOW,
+        REASON_MISSING_SLOPE,
+        box_width_13w_pct,
+        collect_weak_base_inputs,
+        drawdown_52w_pct,
+        judge_base_candidate,
+        judge_collapsed_leader,
+        leader_floor_threshold,
+        rs_change,
+        weak_base_thresholds,
+    )
+    from backend.schemas.stage import WeakBaseModel, WeakValueModel
+
+    # 메타는 계산 성공·실패와 무관하게 실린다(D3=A — 서버 상수 고정 + 응답 메타 노출).
+    response.weak_base_thresholds = weak_base_thresholds()
+
+    def _weak_base_calc_unavailable(stock) -> None:
+        stock.weak_base = WeakBaseModel(
+            rs_12m_13w_ago=WeakValueModel(value=None, reason=REASON_CALC_UNAVAILABLE),
+            box_width_13w_pct=WeakValueModel(value=None, reason=REASON_CALC_UNAVAILABLE),
+            drawdown_52w_pct=WeakValueModel(value=None, reason=REASON_CALC_UNAVAILABLE),
+            rs_3m_change=WeakValueModel(value=None, reason=REASON_CALC_UNAVAILABLE),
+            collapsed_leader=WeakValueModel(value=None, reason=REASON_CALC_UNAVAILABLE),
+            base_candidate=WeakValueModel(value=None, reason=REASON_CALC_UNAVAILABLE),
+        )
+
+    try:
+        inputs = collect_weak_base_inputs(weekly_db_path)
+        in_stocks: dict = inputs.get("stocks", {})
+        floor = leader_floor_threshold()
+        for stock in [*response.stage2_candidates, *response.all_stocks]:
+            entry = in_stocks.get(stock.name)
+            rs13 = entry.get("rs_12m_13w_ago") if entry else None
+            rs_now = entry.get("rs_12m_now") if entry else None
+            box = (
+                box_width_13w_pct(entry.get("highs") or [], entry.get("lows") or [])
+                if entry else None)
+            dd = drawdown_52w_pct(entry.get("close"), entry.get("max52")) if entry else None
+            rs3m = (
+                rs_change(entry.get("rs_3m_now"), entry.get("rs_3m_13w_ago"))
+                if entry else None)
+            # _apply_tv_fields 가 이미 채운 5일대금(결측이면 MetricValueModel 기본 None).
+            avg_tv = stock.avg_tv_5d.value
+            slope = stock.weekly30.slope_state.value if stock.weekly30 is not None else None
+            coll_v, coll_r = judge_collapsed_leader(rs13, rs_now, avg_tv, floor)
+            base_v, base_r = judge_base_candidate(dd, slope, box, rs3m)
+            stock.weak_base = WeakBaseModel(
+                rs_12m_13w_ago=WeakValueModel(
+                    value=rs13, reason=None if rs13 is not None else REASON_MISSING_RS_13W),
+                box_width_13w_pct=WeakValueModel(
+                    value=box, reason=None if box is not None else REASON_MISSING_BOX),
+                drawdown_52w_pct=WeakValueModel(
+                    value=dd, reason=None if dd is not None else REASON_MISSING_DRAWDOWN),
+                rs_3m_change=WeakValueModel(
+                    value=rs3m, reason=None if rs3m is not None else REASON_MISSING_RS3M),
+                collapsed_leader=WeakValueModel(value=coll_v, reason=coll_r),
+                base_candidate=WeakValueModel(value=base_v, reason=base_r),
+            )
+    except Exception as exc:
+        logger.warning(
+            "약세·베이스 판정 계산을 건너뛴다 — %s: %s", type(exc).__name__, exc)
+        for stock in [*response.stage2_candidates, *response.all_stocks]:
+            _weak_base_calc_unavailable(stock)

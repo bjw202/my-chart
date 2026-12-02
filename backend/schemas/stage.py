@@ -78,6 +78,36 @@ class Weekly30Model(BaseModel):
     slope_state: MetricValueStrModel = Field(default_factory=MetricValueStrModel)
 
 
+class WeakValueModel(BaseModel):
+    """SPEC-WEAK-BASE-LISTS-001 REQ-WBL-001 — 약세·베이스 값의 3상태.
+
+    ``value`` 는 수(근거값) 또는 불리언(판정) 또는 null(결측)이다. 결측이면
+    ``value: null`` + 이유 코드 ``reason`` 이고 0·빈 문자열·``false`` 로 채우지
+    않는다(REQ-WBL-010).
+    """
+
+    value: float | bool | None = None
+    reason: str | None = None
+
+
+class WeakBaseModel(BaseModel):
+    """종목별 약세·베이스 판정과 근거값(REQ-WBL-001) — 모두 3상태.
+
+    근거값 4개: ``rs_12m_13w_ago``(13주 전 RS_12M_Rating), ``box_width_13w_pct``
+    (13주 박스 폭), ``drawdown_52w_pct``(52주 고점 대비 낙폭), ``rs_3m_change``
+    (RS_3M_Rating 13주 전 대비 포인트 차). 판정 2개: ``collapsed_leader``,
+    ``base_candidate``. 필드는 모두 선택이고 기본값이 있어 이 필드가 없는 응답을
+    받아도 기존 클라이언트는 기존과 같게 동작한다.
+    """
+
+    rs_12m_13w_ago: WeakValueModel = Field(default_factory=WeakValueModel)
+    box_width_13w_pct: WeakValueModel = Field(default_factory=WeakValueModel)
+    drawdown_52w_pct: WeakValueModel = Field(default_factory=WeakValueModel)
+    rs_3m_change: WeakValueModel = Field(default_factory=WeakValueModel)
+    collapsed_leader: WeakValueModel = Field(default_factory=WeakValueModel)
+    base_candidate: WeakValueModel = Field(default_factory=WeakValueModel)
+
+
 class OverheatModel(BaseModel):
     """과열 성분 3개와 단계(REQ-PBG-008~011) — 연장(정확히 1개 도달)·과열(2개 이상)."""
 
@@ -134,6 +164,10 @@ class StageStock(BaseModel):
     # 3분류(halted / insufficient_history / excluded). RS 등급이 있으면 None(기본값).
     # rs_12m 은 0.0 유지(REQ-NLG-006) — 사유는 이 선택 필드로만 전달한다.
     rs_missing_reason: Literal["halted", "insufficient_history", "excluded"] | None = None
+    # SPEC-WEAK-BASE-LISTS-001 REQ-WBL-001 — 약세·베이스 판정·근거(3상태). 선택
+    # 필드로, 서비스가 응답 생성 뒤 채운다. None(기본값)이면 기존 클라이언트는
+    # 기존과 같게 동작한다.
+    weak_base: WeakBaseModel | None = None
 
 
 # Keep backward-compatible alias
@@ -154,3 +188,7 @@ class StageOverviewResponse(EnvelopeMixin, W1DefinitionMixin):
     # SPEC-PRICE-BADGES-001 — 과열 임계값 메타(REQ-PBG-012). 프론트는 배지 경계를
     # 이 값으로만 안다(프론트 자체 리터럴 금지).
     pbg_thresholds: dict[str, float] | None = None
+    # SPEC-WEAK-BASE-LISTS-001 REQ-WBL-008 — 약세·베이스 임계값 메타(85·60·−20·30·5·
+    # 섹터 방향 경계 1.0 + leader_floor 복사). 서버 상수 한 곳에서 내려오고 프론트는
+    # 이 메타로만 임계값을 안다(하드코딩 금지).
+    weak_base_thresholds: dict[str, float] | None = None
