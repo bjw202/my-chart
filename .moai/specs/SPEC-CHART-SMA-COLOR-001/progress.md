@@ -84,7 +84,7 @@ visual_check: "육안 확인 대기 (RS 선 켬/끔, 병합 뒤 리더·사용�
 ```yaml
 sync_status: audit-ready
 sync_complete_at: 2026-12-02
-sync_commit_sha: pending-backfill-orchestrator
+sync_commit_sha: ae382cb
 changelog: updated
 visual_check: pending
 ```
