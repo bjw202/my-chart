@@ -83,7 +83,7 @@ Decision: direct (orchestrator-direct, 하위 에이전트 스폰 0건)
 ## §E.4 Sync-phase Audit-Ready Signal
 
 - sync_complete_at: 2026-12-03
-- sync_commit_sha: pending-backfill-t39-sync (이 커밋은 자기 SHA를 못 적는다 — 다음 커밋에서 백필)
+- sync_commit_sha: ecbf4bc (앞 커밋의 pending-backfill-t39-sync 자리에 백필)
 - CHANGELOG: `## [Unreleased]` 블록 끝(`## [1.1.0]` 바로 앞)에 `###` 항목 추가만(8 추가·0 삭제), `SPEC-RS-READABILITY` 기존 기록 0건 확인 후 기록
 - 상태 전환: in-progress → implemented → completed (이 sync 커밋 하나에 병합 — 3-phase close)
 - 실행 재검증(sync 시점): 추가 실행 없음 — run 단계 최종 측정값을 인용했다(§E.2, 같은 트리 7feadef 기준)
