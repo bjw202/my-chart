@@ -2,7 +2,7 @@
 id: SPEC-WEAK-BASE-LISTS-001
 title: "약세·베이스 목록 — 무너진 옛 주도주와 베이스 후보, 섹터 RS 1개월 방향"
 version: "0.2.1"
-status: draft
+status: completed
 created: 2026-12-03
 updated: 2026-12-03
 author: jw

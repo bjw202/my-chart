@@ -74,7 +74,20 @@ sector rs_1m_dir distribution (latest 2026-12-01 vs prev 2026-11-27): {'up': 12,
 
 **M5 섹터 시험**: backend AC-WBL-009 3건(동결 픽스처·kospi 스코프·period 무관·골든 키 보존 — kospi 중앙값이 전체와 다른 섹터가 실제 관측됨) + frontend AC-WBL-014 4건(SectorAnalysis 부모 렌더, 조인 분기 통과). `pytest tests/test_sector_metrics.py tests/test_rsr_m4_rs_med.py tests/test_weak_base_engine.py -q` → `32 passed` (예외 행 8 — SectorAggregate 필드 추가는 기존 시험 무변경 통과). `npm --prefix frontend run test -- src/components/SectorAnalysis` → `Tests 320 passed (320)`.
 
-**최종 회귀 (M6, 코드 완성 후)**: tests `1308 passed, 1 skipped, 95 deselected, 1 xpassed in 130.84s` — 기준선 1,287 + 신규 엔진 21 = 1,308, 실패 0. backend `4 failed, 752 passed, 8 skipped, 52 errors` — 실패·오류 집합 기준선과 동일(`diff` 확인: SET IDENTICAL TO BASELINE). vitest `Tests 1071 passed (1071)`·Test Files 1 failed(수집 실패 1건 — 기존 문제). tsc 두 설정 exit 0.
+## §E.3 Run-phase Audit-Ready Signal
+
+- run_status: audit-ready
+- run_complete_at: 2026-12-03
+- AC 판정: AC-WBL-001~015 전 건 GREEN + 되돌림 RED 15 AC 관측(red-observations.md)
+- 최종 회귀: tests 1308 passed·실패 0, backend 실패·오류 집합 기준선 동일(4 failed·52 errors), vitest 1071 passed, tsc 두 설정 0건
+- M0 ro 실측: 무너진 13~18개·베이스 4~10개(4개 격자 날짜), 섹터 방향 up 12·flat 0·down 17/29 — 리더 보고 사항 포함(§E.2 M0 3항)
+
+## §E.4 Sync-phase Audit-Ready Signal
+
+- sync_commit_sha: pending-backfill
+- sync-phase: CHANGELOG.md [Unreleased] 항목 추가, spec status draft → completed(3-phase close), push·PR 없음(공통 규칙 4)
+- PR: 없음(워크트리 브랜치 WT-weak-base-lists, 리더가 병합)
+
 
 ### M6 — 되돌림 RED 관측 (교훈 #9)
 
