@@ -2,6 +2,8 @@
 // 부모 배선·표·푸터 검증은 StockExplorerWeakBase.test.tsx (부모 렌더) 소관이다.
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { WeakBaseListBar } from '../WeakBaseListBar'
 
 const THRESHOLDS = {
@@ -70,5 +72,16 @@ describe('WeakBaseListBar', () => {
   it('메타가 없으면(기존 응답 소비자) 칩 바를 렌더하지 않는다', () => {
     render(<WeakBaseListBar weakBaseThresholds={null} activeList={null} onListChange={vi.fn()} />)
     expect(screen.queryByTestId('weak-base-list-bar')).not.toBeInTheDocument()
+  })
+
+  // AC-WBL-013 소스 단언 — 임계값 리터럴이 소스에 없다(응답 메타로만 안다).
+  // 마이너스는 ASCII 하이픈과 U+2212 둘 다 검사한다(감사 D9 — 단순 \b 패턴은
+  // "-20"·"−20" 둘 다 놓치므로 두 패턴으로 나눈다).
+  it('소스에 임계값 리터럴(85·60·30·±20)이 없다', () => {
+    const src = readFileSync(join(__dirname, '..', 'WeakBaseListBar.tsx'), 'utf-8')
+    expect(src).not.toMatch(/\b(85|60)\b/)
+    // "30"은 13주 박스 폭 임계값이어야 하고 "30주선"(이동평균 이름)은 예외다.
+    expect(src).not.toMatch(/\b30\b(?!\s*주선)/)
+    expect(src).not.toMatch(/[-−]20/)
   })
 })

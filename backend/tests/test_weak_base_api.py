@@ -355,6 +355,9 @@ def test_sector_rs_1m_fields_ac009(tmp_path, monkeypatch) -> None:
 
     sectors = payload["sectors"]
     assert sectors, "동결 픽스처 섹터 0개"
+    # 방향이 실제로 채워지는 섹터가 있다(결측 전부면 service 배선 누락).
+    assert any(s["rs_1m_dir"] is not None for s in sectors), \
+        "모든 섹터의 rs_1m_dir 이 null — 채우는 배선이 빠진 의심"
     # 각 섹터 항목에 세 필드가 있고 dir 은 유한 집합이다.
     for s in sectors:
         assert "rs_1m_med" in s

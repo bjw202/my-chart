@@ -7,7 +7,7 @@
 ### 엔진 (파이썬, `tests/test_weak_base_engine.py`, 합성 주봉 DB)
 
 **AC-WBL-001 — 13주 전은 격자 13칸 전** (REQ-WBL-002)
-- Given 격자 끝 2026-12-01, 같은 주에 2026-11-27·2026-12-01 두 날짜가 있고, `RS_12M_Rating`이 격자 인덱스별로 서로 다른 값인 합성 DB
+- Given 격자 끝이 2026-12-01이고 그 앞 칸이 2026-11-27인(ISO 주 기준 서로 다른 주의 연속 두 칸 — 운영 격자 실측, M0: `last5: …'2026-11-27', '2026-12-01'`) 16칸 합성 격자, `RS_12M_Rating`이 격자 인덱스별로 서로 다른 값인 합성 DB. 참고: 달력 −91일은 2026-09-01이고 격자 13칸 전은 2026-09-04로 서로 다른 날짜다(M0 실측).
 - Then `rs_12m_13w_ago`는 `grid.dates[-14]` 날짜의 값이다(달력 91일 전 값이 아니다). 그 날짜 행이 없으면 `{value:null, reason}`이고 0이 아니다.
 - 되돌림: `weak_base.py`에서 `dates[-14]`를 `dates[-1] - 91일` 달력 계산으로 바꾼다 → 이 시험 RED.
 
@@ -75,8 +75,8 @@
 
 **AC-WBL-013 — 임계값은 응답 메타에서만 온다** (REQ-WBL-008)
 - Given 부모 렌더에서 `weak_base_thresholds`를 모의 응답에서 −25로 바꿔 준다
-- Then 칩 설명·열 머리말 툴팁의 숫자가 −25로 바뀐다. 소스 단언은 두 grep으로 나눠 확인한다: `grep -rnE "\b(85|60|30)\b" frontend/src/components/StockExplorer/WeakBaseListBar.tsx`와 `grep -rnE "[-−]20" frontend/src/components/StockExplorer/WeakBaseListBar.tsx`(마이너스는 ASCII 하이픈·U+2212 둘 다 — 감사 D9)로 임계값 리터럴이 없음을 확인.
-- 되돌림: 칩 설명에 `−20%`을 리터럴로 쓴다 → 위 두 grep 단언 RED. `StockExplorer`가 `weak_base_thresholds`를 `WeakBaseListBar`에 넘기는 prop 한 줄을 지운다 → 칩 설명(−25 변경) 단언 RED(감사 D10 — 이 되돌림은 AC-WBL-010에서 이곳으로 옮겨졌다).
+- Then 칩 설명·열 머리말 툴팁의 숫자가 −25로 바뀐다. 소스 단언은 세 패턴으로 확인한다(M0 개정 — 감사 D9): `WeakBaseListBar.tsx` 소스에 `\b(85|60)\b`가 없고, `\b30\b(?!주선)`이 없다("30주선"은 이동평균 이름이라 임계값이 아니다 — lookahead는 grep -E에서 지원하지 않아 이 검사는 시험의 JS 정규식으로 수행한다: `WeakBaseListBar.test.tsx` "소스에 임계값 리터럴" 시험), `[-−]20`(ASCII 하이픈·U+2212 둘 다)도 없다.
+- 되돌림: 칩 설명에 `−20%`을 리터럴로 쓴다 → 위 소스 단언 RED. `StockExplorer`가 `weak_base_thresholds`를 `WeakBaseListBar`에 넘기는 prop 한 줄을 지운다 → 칩 설명(−25 변경) 단언 RED(감사 D10 — 이 되돌림은 AC-WBL-010에서 이곳으로 옮겨졌다).
 
 **AC-WBL-014 — 섹터 순위 표에 RS 1개월 방향이 보인다** (REQ-WBL-015)
 - Given `SectorAnalysis`(부모) 렌더, 모의 `fetchSectorRanking`이 방향 up/flat/down/null을 반환
