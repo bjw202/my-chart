@@ -162,7 +162,7 @@ verify_evidence: .moai/state/verify/dfd6e3c5/
 ```yaml
 sync_status: complete
 sync_at: 2026-12-02
-sync_commit_sha: pending-backfill-run-6c4ade7
+sync_commit_sha: 805412f   # run_commit 6c4ade7 이후 — 자기 SHA 참조 불가로 pending-backfill로 썼다가 이 커밋에서 기록
 changelog: "CHANGELOG.md [Unreleased]에 Fixed 항목 추가(카드 t14·t15 표기, 2026-12-02) — 직전 중복 grep 0건 확인"
 status_transition: "in-progress → implemented → completed (단일 sync 커밋에 병합)"
 spec_lint_after: "moai spec lint — sync 커밋 후 재실행, 오류 0 (§E.2 M0 결과와 동일 판정)"
