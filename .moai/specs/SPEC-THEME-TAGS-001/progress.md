@@ -113,4 +113,10 @@ PROBE FAIL
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-_<sync 단계에서 작성>_
+sync 단계 기록(2026-12-02, 작업자 세션 — 카드 지시에 따라 push·PR·main 병합 없이 이 워크트리 브랜치에서 커밋까지 한다).
+
+- sync_commit_sha: pending-backfill — 커밋은 자신의 SHA를 모르므로 직후 커밋에서 실제 SHA로 되돌려 적는다(SHA placeholder backfill exemption)
+- 이 sync 커밋이 가진 것: `CHANGELOG.md` [Unreleased] Added 항목(카드 t38 표기), spec.md `status: implemented → completed` 전환(3-phase close), 이 §E.4. 기존 스냅샷의 50개 잘림은 CHANGELOG의 알려진 한계로 기록했다(사용자 결정 Q6)
+- PR: 없음(카드 지시 "PR 없음")
+- sync_complete_at: 2026-12-02T22:30:00+09:00
+- sync_status: audit-ready
