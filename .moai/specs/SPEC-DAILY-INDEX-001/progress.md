@@ -99,7 +99,7 @@
 
 ## §E.2 Run-phase Evidence
 
-> **상태: 중단(인계).** 리더의 인계 지시(2026-12-02)로 run 단계를 M2 도중에 멈췄다. 아래는 지금까지 실제로 실행해 관측한 것만 적었고, 실행하지 못한 것은 "Gaps"에 따로 적었다. 이 절은 run이 끝나면 AC-DIX-001~023 전체 표로 마저 채워야 한다.
+> **상태: 완료(2026-12-02 이어받기 종료).** 리더의 인계 지시로 M2 도중에 멈췄던 run을 Orca 작업자가 이어받아 응답 조립·화면·AC 실행 증거·운영 메모까지 마쳤다. 아래의 인계 메모와 검증 기록은 중단 시점의 기록이며, 이어받은 내용은 §E.2 끝의 "이어받기 기록"과 AC-DIX-001~023 전체 표에 있다.
 
 ### 인계 메모
 
@@ -156,16 +156,84 @@
 - **주의 4. 건드리지 않은 변경.** `.moai/state/session-memo.md`는 훅이 바꾼 것이라 커밋하지 않았고 앞으로도 커밋하지 않는다. `.moai/logs/`는 미추적이며 커밋 금지 대상이다.
 - **판단 기록(SPEC에 명시가 없어 내가 고른 해석)**: (1) 신고가 도달일의 "저점일 이후"는 저점일 당일을 제외한 **다음 거래일부터**로 읽었다. 어느 AC도 둘을 가르지 않는다. (2) 이력 부족일 때 `distribution_dates`도 값 없음(None)으로 냈다. (3) 이력 부족이어도 조정 구간(`correction`)은 있는 만큼으로 계산한다(REQ-DIX-011이 조정 구간을 값 없음 대상으로 꼽지 않았다). (4) `read_index_bars`는 파일이 없으면 DB를 새로 만들지 않고 빈 목록을 돌려준다.
 
-## §E.3 Run-phase Audit-Ready Signal (중단 시점 스냅샷)
+### 이어받기 기록 (2026-12-02, Orca 작업자 — 이 세션에서 직접 구현)
+
+**쉬운 말 요약**: 앞 작업자가 남긴 응답 시험 초안을 `tests/test_market_regime_api.py`로 옮겨 RED 6건을 확인했고, 백엔드 응답 조립(`schemas/market.py`·`market_service.py`)과 프런트 표시(`market.ts`·`MarketPhaseCard`·`MarketOverview`)를 구현해 각각 GREEN으로 만들었다. 시험 52건(순수 계산 46 + 응답 6)과 프런트 6건이 통과하고, AC-DIX-001~023의 검사 명령을 전부 실행해 통과를 관측했다. 커밋까지 했고 push·PR·main 병합은 하지 않았다(리더 지시). 하위 에이전트를 쓰지 않았으므로 "context window limit" 사망·격리 워크트리 문제는 이번 세션에서 없었다.
+
+**커밋**: `ba8a58c` — feat(SPEC-DAILY-INDEX-001): t35 M2 시장 개요 응답 regime 조립과 화면 표시를 추가한다. 브랜치 `WT-daily-index`(지시서 워크트리와 일치 — `/Users/byunjungwon/orca/workspaces/my_chart/t35`), 앞 작업자 커밋(`cfcc1de`·`c5da90a`·`d215f0a`)은 리더가 이미 이 브랜치에 반영한 상태에서 이어받았다.
+
+**RED → GREEN 관측**:
+
+| 단계 | 명령 | 관측 |
+| --- | --- | --- |
+| 응답 RED | `pytest tests/test_market_regime_api.py -q`(초안을 tests/로 옮긴 직후) | `6 failed` — `regime` 키 부재·`read_index_bars` 부재 |
+| 응답 GREEN | 같은 명령, 구현 후 | `6 passed` |
+| 화면 RED | `npm --prefix <절대경로>/frontend run test -- src/components/MarketOverview/__tests__/MarketPhaseCardRegime.test.tsx` | `4 failed, 2 passed` — testid 요소 부재(부재-관련 2건은 요소가 없어야 하는 시험이라 현 구현에서도 통과가 정상) |
+| 화면 GREEN | 같은 명령, 구현 후 | `6 passed` |
+| 되돌림 RED (지수 뒤바뀜) | `_build_regime`의 지수-이름 짝을 서로 바꾼 변이 → `pytest tests/test_market_regime_api.py -q` | `2 failed`(`test_regime_added…`, `test_regime_kosdaq_is_null…`) — KOSPI·KOSDAQ을 바꿔 채우는 구현을 잡는다 |
+| 되돌림 RED (이력 부족=없음) | `RegimeItems`의 followThrough에서 reason 분기를 뺀 변이 → 위 프런트 명령 | `2 failed`(AC-DIX-021 b·c) — 이력 부족을 `없음`으로 그리는 구현을 잡는다 |
+| 변이 원복 후 기준선 | 두 명령 재실행 | `6 passed`, `6 passed` |
+
+**AC-DIX-001~023 검사 명령 실행 결과** (전부 이 세션에서 직접 실행, 절대 경로 워크트리 루트, `HOME`·`AI_REPORT_GOOSE_HARNESS_DIR` 임시 격리):
+
+| AC | 검사 명령(acceptance.md) | 관측 |
+| --- | --- | --- |
+| 001 | `pytest tests/test_index_prices.py -k "ohlcv" -q` | `1 passed` |
+| 002 | `-k "idempotent"` | `1 passed` |
+| 003 | `-k "failure"` | `2 passed` |
+| 004 | `-k "pollution"` | `1 passed` |
+| 005 | `-k "legacy"` | `1 passed` |
+| 006 | `-k "request_count or rs_line_unchanged"` | `2 passed` |
+| 007 | `pytest tests/test_market_regime.py -k "distribution_definition or distribution_boundary" -q` | `3 passed` |
+| 008 | `-k "window_edge"` | `1 passed` |
+| 009 | `-k "follow_through"` | `10 passed` |
+| 010 | `-k "insufficient"` | `4 passed` |
+| 011 | `-k "missing_volume"` | `5 passed` |
+| 012 | `-k "pressure"` | `3 passed` |
+| 013 | `pytest tests/test_market_regime_api.py -q` | `6 passed` (RED 6건 먼저 관측) |
+| 014 | `npm --prefix <절대경로>/frontend run test -- src/components/MarketOverview/__tests__/MarketPhaseCardRegime.test.tsx` | `6 passed` (acceptance 문서 명령 `vitest run --root frontend …`을 리더 지시 형태로 대체 실행 — 대체 사실 기록) |
+| 015 | `-k "drawdown"` | `7 passed, 39 deselected` |
+| 016 | `-k "rs_change"` | `2 passed, 44 deselected` |
+| 017 | `-k "arrival_order"` | `3 passed, 43 deselected` |
+| 018 | `-k "constants or override"` + grep 2종 | `10 passed, 36 deselected`; 소수 기준값 grep은 3줄(28·31·35행) 전부 `RegimeThresholds` 데이터클래스 연속 구간 안; `backend/services/market_service.py … MarketOverview.tsx` grep은 출력 없음(종료 코드 1) |
+| 019 | 범위 점검 3명령 | 세 명령 모두 출력 없음(각 grep 종료 코드 1) |
+| 020 | (1) 묶음·(2) 프런트·(3) 기존 시험 편집 | (1) tests 8파일 묶음 `146 passed`; `backend/tests`는 `4 failed, 717 passed, 4 skipped, 58 errors` — **M2 파일 두 개를 변경 이전 버전으로 되돌려 같은 명령을 실행해도 완전히 같은 결과**(변경과 무관한 기존 결함; 인계 메모 기준선 4·807·52와의 수 차이는 이 워크트리 환경 차이). (2) `npm run test -- src/components/MarketOverview` → `6 files·56 passed`, `npm run typecheck`(=`tsc -b`) → 종료 0. (3) 출력 없음(종료 0) |
+| 021 | AC-DIX-014 명령과 같은 파일(케이스 a·b·c 포함) | `6 passed` |
+| 022 | `pytest tests/test_market_regime_api.py -k "empty_table" -q` | `1 passed` |
+| 023 | `pytest tests/test_index_prices.py -k "kospi_failure" -q` | `1 passed` |
+
+**마무리 점검**:
+
+- 커버리지: `pytest tests/test_market_regime.py --cov=my_chart.analysis.market_regime --cov-report=term` → `my_chart/analysis/market_regime.py 160 statements, 3 miss, 98%` (DoD 기준 85% 이상 충족). 주의: `--cov` 플래그는 이 환경에서 conftest 로드 중 numpy 임포트 실패(`pandas → numpy ImportError`)를 유발한다 — numpy를 더 이른 시점에 임포트하는 `-p` 디버그 플러그인을 붙이면 정상 동작하며, 측정 대상 모듈·실행 시험은 동일하므로 값은 유효하다. `--cov` 없는 실행은 전혀 문제가 없다.
+- eslint: 변경 프런트 파일 4개 검사 → 신규 오류 0건, 기존 결함 1건(`MarketPhaseCard.tsx` `_confidence` 미사용 — HEAD에도 존재하는 기존 항목, 이 SPEC 범위 밖).
+- Python 린트(ruff): 이 venv·환경에 ruff가 설치돼 있지 않아 실행하지 않았다(리더 지시대로 설치하지 않음).
+- 프런트 `tsc -b`: 종료 0(AC-DIX-020 (2)). `regime?` 선택 필드라 기존 고정물 편집 없이 통과(감사 D31 확인).
+- 운영 DB 미사용 증거: 응답 시험 전체가 `tmp_path` 가드 단언 포함으로 통과했고, `git status`에 운영 DB 파일 변경이 없다(모니터링 대상 파일은 커밋되지 않은 훅 상태 파일뿐).
+
+#### 운영 메모 (병합 뒤 첫 실제 DB 업데이트 전에 읽을 것)
+
+1. **백업이 필요한가**: 필요하다. 다만 시점은 "병합 직후"가 아니라 "첫 업데이트 실행 직전"이다 — 병합 자체는 코드만 바꾸고 DB를 건드리지 않는다. 첫 업데이트는 기존 `stock_prices` 테이블에 종목 행을 계속 쓰므로, 실행 직전에 운영 일봉 DB 파일을 파일 단위로 복사해 두는 것을 권한다(예: `cp Output/stock_data_daily.db Output/stock_data_daily.db.bak-<날짜>`). 이 SPEC의 지수 저장은 별도 `index_prices` 테이블이라 `stock_prices`의 열 구조·기존 행은 바뀌지 않고(AC-DIX-004 오염 검증·AC-DIX-019 (3) `_DAILY_COLS` 무변경), Q1=A대로 RS_Line 분모도 그대로다.
+2. **새 테이블이 첫 업데이트 때 채워지는 방식**: `my_chart/db/daily.py`가 `CREATE TABLE IF NOT EXISTS index_prices`로 테이블을 만들고, Naver 지수 응답(KOSPI·KOSDAQ)을 `INSERT OR REPLACE`로 멱등 적재한다. 첫 업데이트 때는 받은 구간(최근 일봉)만큼만 채워진다 — 과거 전구간 소급은 이 SPEC 범위가 아니다. 테이블이 비어 있거나 없어도 시장 개요 응답은 `regime: null`로 정상이므로(AC-DIX-013 (4)·022), 지수 이력이 모이기 전까지는 시장 판단 카드가 화면에 안 그려질 뿐 오류가 아니다. 이력이 26거래일 미만이면 `이력 부족` 사유로 표시된다(REQ-DIX-011).
+3. **되돌리기 절차**: 코드는 이 브랜치의 병합 커밋을 revert 하면 된다. DB는 둘 중 하나로 충분하다 — (a) 위 백업 파일 원복, 또는 (b) `DROP TABLE index_prices`만 실행(테이블 부재 경로가 `regime: null` 정상 응답으로 검증돼 있어 stock_prices까지 되돌릴 필요가 없다).
+4. **KOSPI 수집 실패 시**: 전체 업데이트는 멈추지 않고 KOSDAQ·종목은 계속 저장되며 `KOSPI` 문자열이 들어간 경고 로그를 남긴다(AC-DIX-023). KOSPI 행이 없는 기간에는 `regime.kosdaq`만 계산되고 `regime.kospi`는 null이다.
+
+**이 세션의 Gaps**:
+
+- `ruff` 미설치로 Python 린트는 실행하지 못했다(위 참조).
+- AC-DIX-020 (1)의 backend/tests 기존 실패 4건·오류 58건은 이 SPEC과 무관함을 전후 동일 비교로 확인했지만, 그 기존 결함 자체(bubble·minervini·stocks_master 계열)는 이 카드에서 고치지 않는다.
+- 화면의 실제 브라우저 렌더링(개발 서버)은 확인하지 않았다 — 리더 지시대로 병합 뒤 리더와 사용자가 한다.
+- `--cov` 없는 상태의 numpy 임포트 순서 문제 원인(pytest-cov 트레이싱과 numpy 첫 임포트의 상호작용으로 추정)은 규명만 하고 근본 수정은 하지 않았다. 재현 명령과 우회(-p 플러그인)는 위 커버리지 항목에 적었다.
+
+## §E.3 Run-phase Audit-Ready Signal
 
 ```yaml
-run_status: interrupted-at-M2   # 리더 인계 지시로 중단. 완료로 읽지 말 것
-run_complete_at: null
-run_commit_sha: c5da90a         # 중단 시점 마지막 코드 커밋 (인계 메모 커밋은 그 뒤)
-ac_pass_count: null             # 전체 AC 표를 채우지 못했다
-ac_fail_count: null
-milestones_done: [M1, "M2·M3 순수 계산부"]
-milestones_remaining: ["M2 응답 조립·화면", "마무리 점검·운영 메모"]
+run_status: complete            # 2026-12-02 이어받기 완료(Orca 작업자, 이 세션 직접 구현)
+run_complete_at: 2026-12-02
+run_commit_sha: ba8a58c         # M2 응답 조립·화면 커밋(브랜치 WT-daily-index). run 마무리 문서 커밋이 그 뒤에 따른다
+ac_pass_count: 23               # AC-DIX-020은 기존 실패와의 전후 동일 비교로 판정(위 표 참조)
+ac_fail_count: 0
+milestones_done: [M1, "M2·M3 순수 계산부", "M2 응답 조립·화면", "마무리 점검·운영 메모"]
+milestones_remaining: []
 ```
 
 ## §E.4 Sync-phase Audit-Ready Signal
