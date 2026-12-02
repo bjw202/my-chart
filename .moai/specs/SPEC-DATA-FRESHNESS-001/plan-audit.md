@@ -420,3 +420,233 @@ O3-2. REQ-008 첫째 하위 줄 — `2026-12-01T16:05:02.746149`처럼 소수점
 - 개정본 코드 인용은 이번에 12곳을 HEAD에서 대조했다(`price.py:154-156`, `meta_service.py:292,339`, `BubbleChart.tsx:52-58,68`, `ThemeAnalysis.tsx:49,239-242`, `naver_theme_v2/service.py:136,199`, `test_consumer_dates.py:50,80,118`, `screen_service.py:100-102,184-188`, `weekly_grid.py:117-131`). 전부 맞았다. 나머지는 앞 회차 대조를 믿었다.
 - 테스트·린트·타입 검사는 실행하지 않았다(plan 단계, 코드 변경 없음).
 - 교차 모델 감사(codex/GLM)는 돌리지 않았다. 이 판정은 Claude 단독 감사다.
+
+---
+
+# iter-4 (범위 축소) — SPEC Review Report: SPEC-DATA-FRESHNESS-001
+Iteration: 4 (사용자가 3회 상한을 넘겨 허용한 범위 축소 감사)
+Verdict: FAIL (머스트패스 7개는 모두 통과하거나 해당 없음이다. MP-7은 이번에 닫혔다. 판정을 FAIL로 두는 이유는 문서 수정 두세 문장으로 닫히는 blocking 결함 N4-1(major) 하나다. 차트 셀 AC가 현재 코드의 재탑재 조회와 맞지 않는다)
+Overall Score: 0.88 (Tier M 통과 기준 0.80, 3회차 0.86 대비 상승 — STOP 신호 없음)
+
+> 작성자의 추론 맥락은 M1 맥락 격리 원칙에 따라 무시했다. 범위는 코디네이터가 정한 두 가지다: (a) 사용자 결정이 문서에 어떻게 반영됐는지, (b) 3회차 결함 N3-1~N3-3, O3-1, O3-2가 닫혔는지. 바뀌지 않은 내용은 다시 감사하지 않았다. 근거는 `git diff 848e84d -- .moai/specs/SPEC-DATA-FRESHNESS-001/`(5개 파일, +381/−324)로 본 v0.2.0 작업 트리, 현재 코드(HEAD `848e84d`, 애플리케이션 파일은 `96fedf0`과 같음), t38 plan(`/Users/byunjungwon/orca/workspaces/my_chart/t38/.moai/specs/SPEC-THEME-TAGS-001/plan.md`, 읽기만 함)이다. 명령은 모두 읽기 전용이었다. 증거 재실행은 임시 디렉터리만 썼고, 프로젝트 픽스처 DB는 `mode=ro`로만 열었다.
+
+## iter-4 요약
+
+사용자 결정 9개 항목(D1~D6, D3b·D4a·D4b·D5-셀)은 코디네이터가 전한 결정 문장과 어긋남 없이 기록됐다. `[NEEDS CLARIFICATION]`은 다섯 문서 모두에서 0개다. 고르지 않은 가지의 조건부 REQ·AC는 남아 있지 않고, 각 AC의 기대값은 하나다. 허용 목록 표·정규식과 `plan.md` §E는 양방향으로 같으며, 지운 파일 4개는 정규식에 걸리지 않는다. 3회차 결함 5건은 모두 닫혔다.
+
+남은 문제는 하나가 크다. REQ-016과 AC-DFR-006 (a)는 "1페이지로 돌아온 뒤 셀마다 신호 이후 정확히 1회"를 요구한다. 그런데 그리드는 현재 페이지 셀만 그리고(`useChartGrid.ts:21` `flatStocks.slice`), 셀은 탑재될 때마다 차트를 조회한다(`ChartCell.tsx:213`, 효과 의존성 `[stock.code, timeframe]` `:281`, `api/chart.ts`에 캐시 없음). 그래서 페이지를 다녀오면 1페이지 셀은 다시 탑재되어 한 번 더 조회한다. 지금 문서대로라면 올바른 구현이 이 AC에서 실패하거나, 문서 어디에도 설계되지 않은 탑재 간 캐시를 새로 만들어야 한다(N4-1).
+
+## iter-4 점검 1 — MP-7과 결정 기록
+
+- `grep -rn "NEEDS CLARIFICATION" spec.md plan.md acceptance.md research.md progress.md` → 무출력. MP-7 PASS.
+- 결정 문장 대조(코디네이터 전달 문장 → 문서 위치):
+
+| 결정 | 문서 기록 | 판정 |
+|------|-----------|------|
+| D1=A `trading_days_5`(일봉), 지수 일봉 행 없으면 결측 | `spec.md` §2 D1 행, REQ-011 셋째 하위 줄과 (참고), `plan.md` §G D1 | 일치 |
+| D2=label, `sector_metrics.py` 무변경 | §2 D2, REQ-012와 (참고), `plan.md` §A.3·§G D2, AC-012 `git diff --quiet BASE -- my_chart/analysis/sector_metrics.py` | 일치 |
+| D3=drop | §2 D3, REQ-013, AC-013 | 일치 |
+| D3b=(i), 승인 테스트 변경: `tests/test_screen_service.py` SQL 문자열 단언 + `backend/tests/test_minervini_template.py` 픽스처 열 | §2 D3b, `plan.md` §G D3b ①②(픽스처 `_create_full_meta_db`에 열 추가, 단언 변경 없음), AC-011 "D3b=(i) 연결", AC-016 예외 문장, 허용 목록 "기존 테스트(D3b=(i) 승인)" 행 | 일치 |
+| D4a 스크립트만, 운영 실행 없음 | §2 D4a, REQ-015 하위 줄 "shall not be executed against the production database as part of this SPEC" | 일치 |
+| D4b=(a) `weekly.py` 무변경 | §2 D4b, REQ-015 (참고), `plan.md` §G D4b, 정규식 비포함 확인 | 일치 |
+| D5=A 테마 외 전부 | §2 D5, REQ-003 "every screen except the theme analysis tab", `plan.md` §G D5 표 | 일치 |
+| D5-셀=(a) 보이는 셀만 | §2, §1.4 "보이는 차트 셀" 정의(`spec.md:68`), REQ-016 | 일치(숨은 셀 처리 추가는 점검 4-(i)) |
+| D6 문구 + 조건부 배지, 규칙 (i) `last_updated` > `metadata.collected_at`, 파싱 실패 = 읽기 실패 | §2 D6, §1.4 "오래됨", REQ-008 둘째·여섯째 하위 줄("cannot be read, or … cannot be parsed … shall not show the staleness badge"), AC-009 (f) | 일치 |
+
+- `progress.md` `decisions_resolved` 줄도 같은 값이다.
+
+## iter-4 점검 2 — 고르지 않은 가지 제거
+
+- `spec.md`·`acceptance.md`에서 `D1=B|D1=C|D5=B|D5=C|D2=align|D3=keep|D3b=(ii)|D4b=(b)|미채택|Where D|✱|안내 띠|지금 갱신`을 찾으면 HISTORY 행과 Out of Scope 문장(`spec.md:221-225`, 만들지 않는다는 서술)뿐이다. REQ 16개 중 `Where <결정>` 조건이 남은 것은 없다.
+- `plan.md`에서는 §G "버린 것"과 §E "v0.1.3에서 지운 행" 표에만 남는다. `research.md`의 잔존 언급은 조사 당시 기록이며 머리말에 "결정 상태(0.2.0)" 문단이 더해졌다.
+- AC 기대값: AC-003 표는 A 열 하나다. `fetchLastUpdated` 3(`StatusBar`·`DbUpdateButton`·`ThemeAnalysis`), `fetchChartData` 0(신호 시점 활성 탭이 섹터 분석이라 보이는 셀 없음, 셀 계수는 AC-006). "0 또는 1" 행(숨은 하위 탭)은 "활성화 뒤 누계 정확히 1"이라는 판정 규칙이 있어 결정적이다. AC-004는 D5=C 분기가 빠졌다. AC-009는 (a)~(i) 각 경우의 기대값이 하나다. AC-011·012·013·016에 B/C/align 분기가 없다.
+
+## iter-4 점검 3 — 허용 목록 ↔ plan §E
+
+- 방법: `plan.md` §E 확정 파일 표 + 새 테스트 표의 첫 열 경로(60개, `CHANGELOG.md` 포함)를 뽑아 `acceptance.md` 정규식에 하나씩 걸었다. 걸리지 않은 것은 와일드카드 문자열 `frontend/src/types/*.ts` 하나뿐이다(정규식은 `frontend/src/types/[A-Za-z]+\.ts$`로 이를 덮는다). 반대로 허용 목록 표를 펼친 집합과 §E 집합의 차이는 SPEC 디렉터리 행(허용 목록에만 있는 것이 맞다)과 `types/chart.ts`(와일드카드로 덮임)뿐이다. 양방향 일치.
+- 지운 파일: `frontend/src/AppContent.tsx`, `frontend/src/components/common/DataUpdatedNotice.tsx`, `tests/test_consumer_dates.py`, `my_chart/analysis/sector_metrics.py`, 그리고 `my_chart/db/weekly.py` — 다섯 개 모두 정규식에 걸리지 않는다(`excluded ok`). 범위 점검의 추가 `grep`도 이 넷을 따로 막는다.
+- `AppContent.tsx`를 뺀 것이 REQ-016 구현을 막는지 확인했다. 활성 탭은 `useTab()` 컨텍스트에서 오므로(`AppContent.tsx:26`) `ChartGrid`가 `AppContent`를 고치지 않고 읽을 수 있다. 막지 않는다.
+
+## iter-4 점검 4 — 작성자의 해석 네 가지
+
+| 해석 | 결정 문장과의 관계 | 시험 가능성 | 판정 |
+|------|-------------------|-------------|------|
+| (i) REQ-016을 차트 셀 규칙으로 바꾸고, 숨은 셀은 신호 뒤 처음 보일 때 1회 | 원래 선택지 (a)의 문장은 "보이는 셀만 재조회"였다(848e84d `plan.md` D5-셀). 숨은 셀의 지연 조회는 그 문장에 없지만, (c)를 버린 근거("차트와 표의 기준일이 어긋남")와 같은 방향이고, 같은 표의 "비활성 하위 탭은 다음 활성화 때 조회"와 같은 모양이다. REQ 번호를 바꾸지 않고 재사용해 번호 연속성은 지켰다 | AC-006 (b)와 대조 ①②③으로 이진 판정 가능 | 결정과 일관됨, 과잉 아님. 다만 사용자가 명시적으로 고른 것이 아니므로 Kickoff에서 한 줄로 알리는 것이 좋다(O4-2). **(a) 경우의 페이지 재탑재와 충돌 → N4-1** |
+| (ii) D6 "문구" = 경과 시간("3시간 전"), AC-009 (i)와 대조 ⑥ | 원래 선택지 문장이 "문구('3시간 전' 같은 경과 시간 추가)"였으므로 그대로다. 분·시간·일 단위와 내림 규칙은 작성자가 더한 세부지만 결정의 범위 안이다 | (i) 손 검산: 현재 KST 12:00, 수집 09:00 → "3시간 전", `saved_at` 11:30 → "30분 전". 대조 ⑥이 실제로 (i)를 RED로 만든다. 분·일 단위와 내림 경계는 시험이 없다(O4-3) | 일관됨 |
+| (iii) 기준 diff를 `96fedf0` 대신 `BASE`(t38 병합 직후 HEAD)로 | 병합 순서 변경의 직접 결과이며 필요하다. t38 변경을 범위 위반으로 세지 않으려면 기준을 옮겨야 한다 | 첫 진입 경로는 맞다. **run 도중 main을 다시 받으면 `BASE`를 새로 기록하라는 규칙이 이 카드 자신의 앞선 커밋을 기준선 안으로 넣어 버린다 → N4-2** | 원칙은 맞음, 재기록 규칙에 결함 |
+| (iv) 지수 1W 결측 → REQ-011 하위 줄, AC-011 지수 결측 사례와 대조 ⑤ | 결정 문장("index 1W missing when no index_prices")과 같다. `market_service.py:62` `float(row[4] or 0.0)`가 지금은 0으로 접으므로 대조 ⑤가 겨누는 되돌림이 실제로 존재한다 | 응답 null + `MarketPhaseCard`가 `0.00%`가 아님 — 이진 판정 가능. "결측 표기"의 구체 문자열은 정하지 않았다(O4-4) | 일관됨 |
+
+## iter-4 점검 5 — plan §F2와 t38 plan §3·§6 대조
+
+- t38 §6.1(`StockExplorer.tsx`, `305fa9d` 기준 292줄)의 다섯 자리(`:15` 뒤 import 2줄, `:53` 뒤 훅, `:242`~`:244` 사이 수집 막대, `:287` 뒤 `themeTags` prop)와 §6.2(`StockTable.tsx`의 `:26` 뒤 import, `:42` 뒤 prop, `:128` 뒤 구조 분해, `:277-280` 이름 칸)가 §F2 표에 그대로 옮겨졌다. "건드리지 않는 것"(stage `useQuery` `:40-45`, 열 머리 `:189-241`)도 맞다.
+- t38 §3.3의 "건드리지 않는 파일"(`ThemeAnalysis.tsx`, `ChartGrid.tsx`·`ChartCell.tsx`, `stage_service.py`·`schemas/stage.py`·`types/stage.ts`, `stockTableColumns.ts`, `db_service.py`, 그리고 t37 소유로 넘긴 `sector_advanced.py`)와 §F2의 "겹침 없음" 행이 맞는다. t38 §3.1 행 11(`api/themes.ts`)과 행 20(`global.css` `:2297-2298`)도 맞게 인용됐다.
+- 인접 판정: `<StockTable` props 끝(`:287` 뒤)과 `StockTable.tsx` prop 인터페이스·구조 분해는 실제로 양쪽이 같은 자리에 줄을 더한다 — "인접(충돌 가능)"이 맞다. stage 묶음과 훅 자리는 t38 plan 스스로 "8줄 떨어뜨렸다"고 적었다. `global.css`는 현재 2924줄(`grep -c ""` 확인)이고 파일 끝에 두는 위치 규칙이면 `:2297`과 떨어진다.
+- 현재 코드 대조: `StockExplorer.tsx:287` `pbgThresholds=…`, `StockTable.tsx:215` `<th data-col-key="chg_1w">1W%</th>` 확인. `git diff --quiet 96fedf0 305fa9d -- frontend/src backend my_chart` → 같음(재확인).
+- 빠진 것: 두 카드 모두 `CHANGELOG.md`를 고친다(t38 §3.1 행 21 `[Unreleased]`, 이 SPEC M6). §F2 표에 이 행이 없다(O4-1, 충돌은 사소하지만 같은 절에 두 항목이 붙는다).
+- D7: `SPEC-THEME-TAGS-001`은 이 워크트리의 `.moai/specs/`에 아직 없다(t38 브랜치에만 있음). D7-5 SHOULD("referenced SPEC not found")이며, 병합 순서상 t38이 먼저 main에 들어오면 해소된다. BLOCKING 아님.
+
+## iter-4 점검 6 — 3회차 결함 판정
+
+| 결함 | 판정 | 근거 |
+|------|------|------|
+| N3-1 D3b=(i) 비용 | RESOLVED | `plan.md` §G D3b ②, 확정 파일 표의 `backend/tests/test_minervini_template.py` 행, 허용 목록 표·정규식(`backend/tests/test_(data_freshness_api|minervini_template)\.py$`), AC-011·016. 근거 증거 `evidence/n3_1_option_i_fixture.py`를 다시 돌린 출력이 기록과 같다(머리줄 제외 `diff` 무출력, `OperationalError no such column: chg_1w_t5`). 인용 `_create_full_meta_db` `:72`, `screen_service.py:194-200`(Minervini 경로만 빈 응답, 그 밖은 다시 던짐)도 HEAD와 맞다 |
+| N3-2 D5=C와 테마 재조회 | RESOLVED(문제 자체가 사라짐) | D5=A로 확정되어 C 가지가 없다. 그래도 §1.4 "데이터 갱신 신호"와 REQ-001 하위 줄, REQ-008 다섯째 하위 줄이 "메타데이터 읽기, 재조회 범위 밖, 신호 때 1회"로 같은 말을 한다 |
+| N3-3 테마 기준 시각 필드 | RESOLVED | REQ-008 셋째 하위 줄("use the collection time … and shall not use the cache save time … also when the data was read from the local cache"), §1.4 "기준 시각(테마)", AC-009 머리말과 (g)·대조 ④ |
+| O3-1 SELECT 인용 범위 | RESOLVED | `plan.md`·`research.md` 모두 `screen_service.py:184-188`(184행이 `query = f"""`) |
+| O3-2 소수 6자리 파싱 | RESOLVED | REQ-008 넷째 하위 줄(밀리초 아래 버림, API 값 무변경)과 여섯째 하위 줄(파싱 실패 = 읽기 실패), AC-009 (f)·(h)와 대조 ⑤. (h)는 V8에서 되돌림 RED가 나지 않을 수 있다고 스스로 밝혔다 — 교훈 #9에 맞는 정직한 표기다 |
+
+## iter-4 Must-Pass Results
+
+- [PASS] MP-1: REQ-DFR-001~016, AC-DFR-001~016 빠짐·중복 없음. REQ-016은 번호를 유지한 채 내용만 바뀌었다(요구 계층).
+- [PASS] MP-2: 바뀐 REQ(003·004·005·008·010·011·012·013·015·016)가 모두 GEARS 형식이다. 예: REQ-016 "When the data-updated signal is raised, each chart cell … shall …", REQ-013 "… shall not be displayed …". 조건부 `Where D…`가 사라져도 문장 구조는 유지된다(요구 계층).
+- [PASS] MP-3: `version: "0.2.0"`, 12개 필드 유지(`spec.md:2-14`).
+- [N/A] MP-4: 단일 프로젝트.
+- [PASS] MP-5: 참조 SPEC 상태 — DAILY-INDEX-001·PRICE-BADGES-001·SECTOR-AGGREGATION-001·SECTOR-GRID-001·SECTOR-UX-001 completed, NAVER-THEME-003 Implemented. THEME-TAGS-001은 미존재(SHOULD, 위 점검 5). BLOCKING 없음.
+- [PASS] MP-6: `syscall` 0건.
+- [PASS] MP-7: `[NEEDS CLARIFICATION]` 0건.
+
+**머스트패스 실패 없음.**
+
+## iter-4 Category Scores
+
+| Dimension | Score | Rubric Band | Evidence |
+|-----------|-------|-------------|----------|
+| Clarity | 0.80 | 0.75 | 결정 반영 문장은 하나로 읽힌다. REQ-016 둘째 하위 줄과 (참고) 줄이 페이지 재탑재에서 서로 다른 결과를 낸다(N4-1) |
+| Completeness | 0.95 | 1.0 | 결정 기록·버린 가지·허용 목록·t38 선행 조건이 모두 있다. §F2에 `CHANGELOG.md` 행 없음(O4-1) |
+| Testability | 0.85 | 0.75~1.0 | AC 기대값이 모두 하나로 정해졌다. AC-006 (a)의 마지막 문장은 지금 코드 위의 올바른 구현이 통과할 수 없다(N4-1). `BASE` 재기록 경로에서 AC-016 기준선의 의미가 없어진다(N4-2) |
+| Traceability | 0.95 | 1.0 | `spec.md` §3.6 표가 REQ 16개 ↔ AC 16개를 잇고, REQ-016 ↔ AC-006 재배정도 표에 반영됐다 |
+
+종합 0.88. 3회차 0.86보다 높다.
+
+## iter-4 Defects Found
+
+N4-1. `spec.md:114-116`(REQ-016 본문, 둘째 하위 줄 `:115`, (참고) 줄 `:116`), `acceptance.md` AC-DFR-006 (a) Then 마지막 문장, `plan.md:123`(M2 차트 셀) — 그리드는 현재 페이지 셀만 그리고(`useChartGrid.ts:21` `flatStocks.slice(start, start + gridSize)`, 셀 키 `stock.code`), 셀은 탑재될 때마다 차트를 조회한다(`ChartCell.tsx:213`, 의존성 `[stock.code, timeframe]` `:281`, `api/chart.ts` 캐시 없음). 신호 뒤 2페이지로 갔다 1페이지로 돌아오면 1페이지 셀은 다시 탑재되어 한 번 더 조회한다(누계 2). REQ-016 둘째 하위 줄("shall not fetch again for the same signal when it becomes visible a second time")과 AC-006 (a)("셀마다 신호 이후 정확히 1회")는 1을 요구하고, 같은 REQ의 (참고) 줄은 "탑재 때 한 번 읽는 기존 동작… 이 요구사항이 두 번째 조회를 더하지 않는다"며 탑재 조회를 그대로 둔다. 문서대로면 올바른 구현이 AC에서 실패하거나, plan에 없는 탑재 간 캐시를 새로 만들어야 한다 — Severity: major — Class: blocking — Required fix: 둘 중 하나를 고른다. (권장) 계수를 "신호 때문에 생긴 조회"로 한정한다. REQ-016 둘째 하위 줄을 "a chart cell that stays mounted shall not fetch again for the same signal …; a fetch on (re)mount is the existing behavior and is not counted"로 고치고, AC-006 (a)의 마지막 문장을 "1페이지로 돌아오면 셀 4개가 다시 탑재되어 각 1회 조회한다(기존 탑재 조회). 신호 이후 누계는 셀마다 2다"로 바꾼다. 대안: 탑재 간 1회를 정말 원하면 그 캐시 설계를 `plan.md` M2에 적고 `ChartCell.tsx`의 바뀌는 동작(재탑재 시 조회 생략)을 §A.3 PRESERVE와 대조해 명시한다.
+
+N4-2. `plan.md` §F2 선행 조건 끝 문장("run 도중 main을 다시 받아야 하면 `BASE`를 새로 기록하고 ②~④를 반복한다"), `acceptance.md` AC-016 기준선, 범위 점검 `git diff --name-only BASE...HEAD` — 이 카드가 커밋을 쌓은 뒤 main을 다시 받아 `BASE`를 새 병합 HEAD로 바꾸면, 이 카드의 앞선 변경이 `BASE` 안으로 들어간다. 그러면 범위 점검은 앞선 커밋의 파일을 보지 못하고, M0 재캡처의 `UNMODIFIED` 확인은 통과해도 기준선은 이미 바뀐 응답을 담는다(AC-016의 "기존 키 바이트 동일"이 무의미해짐) — Severity: minor(예외 경로) — Class: blocking(검증의 정확성) — Required fix: 기준을 둘로 나눈다. 기준선 캡처는 첫 `BASE`(t38 병합 직후, 이 카드 변경 전)에서만 하고 다시 잡지 않는다. 범위 점검은 이 카드 자신의 변경만 보도록 "마지막으로 받은 main"을 기준으로 한다(예: `git diff --name-only main...HEAD`, main을 받은 뒤의 merge-base가 main 끝이므로 이 카드 변경만 남는다). §F2와 AC-016·범위 점검 명령을 그에 맞춘다.
+
+O4-1. `plan.md` §F2 겹침 표 — 두 카드 모두 `CHANGELOG.md` `[Unreleased]`에 항목을 더한다(t38 §3.1 행 21). 표에 행이 없다 — Severity: minor — Class: optional — Required fix: 한 행 추가("인접, 양쪽 항목 모두 남김").
+
+O4-2. 점검 4-(i) — 숨은 셀의 "처음 보일 때 1회"는 사용자가 고른 선택지 문장에 없던 작성자 해석이다(결정 취지와는 일관됨) — Severity: minor — Class: optional — Required fix: Implementation Kickoff Approval 때 오케스트레이터가 이 해석을 한 줄로 알린다. 문서 변경은 필요 없다.
+
+O4-3. REQ-008 첫째 하위 줄 — 분·시간·일 단위와 내림 규칙 중 AC-009는 시간 단위 하나만 시험한다. 수집 시각이 현재보다 늦은 경우(음수 경과)도 정하지 않았다 — Severity: minor — Class: optional — Required fix: 원하면 AC-009에 59분·1일 경계 사례와 음수 경과의 표시(예: "방금")를 한 줄씩 더한다.
+
+O4-4. AC-011 지수 결측 — "결측 표기"의 구체 문자열을 정하지 않았다(판정은 "`0.00%`가 아님"으로 이진 가능) — Severity: minor — Class: optional — Required fix: 프로젝트의 기존 결측 표기(예: 공용 셀 컴포넌트의 표기)를 따른다고 한 줄 적는다.
+
+## iter-4 Recommendation
+
+1. manager-spec이 N4-1을 고친다(REQ-016 하위 줄 한 줄, AC-006 (a) 마지막 문장, `plan.md:123` 한 줄). N4-2는 §F2 끝 문장과 AC-016·범위 점검 명령의 기준을 둘로 나누는 수정이다. 둘 다 코드 변경이 없고 결정을 바꾸지 않는다.
+2. 이 두 수정은 범위가 좁아 오케스트레이터가 diff로 확인하거나, 사용자가 허용하면 이 두 항목만 보는 확인 감사로 닫을 수 있다. 결함을 부채로 안고 Kickoff로 가는 경우, N4-1은 run 단계 AC-006에서 거의 확실히 다시 드러난다.
+3. O4-1~O4-4는 선택 항목이다. O4-2는 Kickoff 때 알리기만 하면 된다.
+
+## iter-4 Regression Check (3회차 결함)
+
+N3-1, N3-2, N3-3, O3-1, O3-2 — 모두 RESOLVED(위 점검 6). 정체 없음. 이 범위 안에서 새로 나온 결함은 N4-1·N4-2(blocking)와 O4-1~O4-4(optional)다.
+
+## iter-4 미검증 (Gaps)
+
+- 범위 축소 감사라 바뀌지 않은 내용(F12 판정, 1W 수치, AC-001·002·005·007·008·010·014·015의 바뀌지 않은 부분)은 다시 보지 않았다.
+- N4-1의 재탑재 조회는 코드 읽기(`useChartGrid.ts:21`, `ChartGrid.tsx:339,366`, `ChartCell.tsx:213,281`, `api/chart.ts`)로 확인했다. 앱을 띄우거나 시험을 돌려 관측하지는 않았다.
+- t38의 실제 병합 결과(줄 위치·충돌 모양)는 t38 plan의 `305fa9d` 기준 서술만 읽었다. t38 브랜치 코드는 보지 않았다.
+- 테스트·린트·타입 검사는 실행하지 않았다. 교차 모델 감사(codex/GLM)는 돌리지 않았다. 이 판정은 Claude 단독 감사다.
+
+---
+
+# iter-4b (재감사) — SPEC Review Report: SPEC-DATA-FRESHNESS-001
+Iteration: 4b (4회차의 허용된 재시도 1회, 범위 축소 유지)
+Verdict: FAIL (머스트패스 7개는 모두 통과하거나 해당 없음이다. 4회차 결함 N4-1·N4-2·O4-1·O4-3·O4-4는 모두 닫혔다. FAIL 사유는 O4-3을 고치면서 새로 생긴 blocking 결함 N4b-1 하나다. AC-DFR-009 (j)의 다섯 사례 중 두 개가 REQ-008의 배지 규칙과 반대 결과를 요구한다. 값 하나를 바꾸면 닫힌다)
+Overall Score: 0.91 (Tier M 통과 기준 0.80, 4회차 0.88 대비 상승 — STOP 신호 없음)
+
+> 작성자의 추론 맥락은 M1 맥락 격리 원칙에 따라 무시했다. 범위는 코디네이터가 정한 것만 봤다: 4회차 결함 N4-1, N4-2, O4-1, O4-4, O4-3의 수정, 그리고 MP-7과 허용 목록 양방향 일치의 회귀 여부. 근거는 `848e84d` 위의 미커밋 작업 트리(v0.2.1, `spec.md:4` `version: "0.2.1"`)와 현재 코드다. 명령은 모두 읽기 전용이었고, 시각 계산은 임시 파이썬 한 줄(`python -I`, 파일·DB 접근 없음)로 했다.
+
+## iter-4b 요약
+
+4회차에서 지적한 다섯 건은 모두 의도대로 고쳐졌다. REQ-016은 "신호 때문에 생긴 조회"만 세고, 재탑재 조회는 기존 동작으로 빼서 세지 않는다. AC-DFR-006의 종목별 누계를 손으로 다시 셈해 보니 현재 코드의 재탑재 동작과 맞는다. `BASE`는 기준선과 AC-016 값 비교에만 쓰이고, "이 카드가 바꿨는가"는 모두 `main...HEAD`로 잰다. `[NEEDS CLARIFICATION]`은 여전히 0개이고 허용 목록도 양방향으로 같다.
+
+새로 생긴 문제는 하나다. O4-3을 닫으려고 더한 AC-009 (j)는 `last_updated`를 (i)와 같은 값(KST 12-01 16:05)으로 둔 채 "배지는 없다"고 적었다. 그런데 (j3)·(j4)의 수집 시각은 KST 12-01 12:00으로 그보다 이르다. REQ-008 규칙("수집 시각이 최신 DB 업데이트보다 이르면 배지")대로라면 두 사례에서 배지가 떠야 한다. 지금 문서대로면 올바른 구현이 이 AC에서 실패한다(N4b-1).
+
+## iter-4b 점검 1 — N4-1 (차트 셀 계수)
+
+- `spec.md` REQ-016 본문: "each chart cell that is visible at that moment (§1.4) shall fetch its chart data exactly once because of the signal, and the signal shall cause at most one fetch per chart cell." 첫째 하위 줄은 숨은 탭 셀의 지연 1회와 "shall not fetch again for the same signal on any later return to visibility"를 정한다. 둘째 하위 줄은 "A fetch made when a cell mounts or re-mounts … is the existing mount behavior, is not caused by the signal, and shall neither be suppressed nor counted"를 정한다. 4회차 지적(재탑재 조회와 "정확히 1회"의 충돌)이 해소됐다.
+- §1.4 "보이는 차트 셀"(`spec.md:69`): 활성 탭이 차트 그리드이고 현재 페이지에 속한 셀. 숨은 탭의 탑재된 셀과, 탑재되지 않은 다른 페이지 셀을 구분한다.
+- 코드 대조: `sed -n 65p frontend/src/AppContent.tsx` → `{/* Tab content panels - all mounted, visibility toggled via CSS */}`, `sed -n 79p` → `<div className="tab-content" style={{ display: activeTab === 'chart-grid' ? 'flex' : 'none' }}>`. 탭 전환은 셀을 내리지 않고 숨기기만 한다는 (참고) 줄의 주장이 맞다.
+- AC-DFR-006 누계 손 검산(6종목, 그리드 4):
+  - (a) 신호 직후 A~D 각 1(신호 조회), E·F 0 → 2페이지로 넘기면 E·F 탑재 조회로 각 1 → 1페이지로 돌아오면 A~D 재탑재 조회로 각 2. 합계 4+2+4 = 10. 문서의 "총 호출 10"과 같다.
+  - (b) 신호 때 탭이 숨어 있어 0 → 첫 복귀에서 A~D 각 1(지연된 신호 조회), E·F는 탑재되지 않아 0 → 두 번째 복귀에서 추가 0. 문서와 같다.
+- 대조 5개 손 검산: ① 보임 판정 제거 → (b) 신호 직후 A~D 1 ≠ 0, RED. ② 지연 1회 제거 → (b) 첫 복귀 A~D 0 ≠ 1, RED. ③ 보일 때마다 조회 → (b) 두 번째 복귀 A~D 2 ≠ 1, RED. ④ 탑재 때 "신호 뒤 미조회" 표시를 새로 세움 → (a) A~D 1(신호)+1(재탑재 조회)+1(재탑재 때 신호 재이행) = 3, E·F 1+1 = 2, RED. ⑤ 신호 미연결 → (a) 신호 직후 A~D 0, RED. 다섯 개 모두 기대값과 다른 값을 만들어 교훈 #9의 "되돌림 RED" 조건을 형식상 갖춘다(실제 관측은 run 단계).
+- 탑재 간 캐시를 더하는 구현이 이 AC에서 실패한다는 문장도 REQ-016 둘째 하위 줄("shall neither be suppressed")과 맞다. `plan.md:124` M2 차트 셀 줄과 §G(`:326`, `:340`)도 같은 규칙으로 바뀌었다. AC-003 표의 `fetchChartData` 행은 "0(신호 시점 활성 탭이 섹터 분석이라 보이는 셀이 없다. 셀 계수는 AC-DFR-006이 판정)"으로 REQ-016과 맞는다.
+- 판정: **RESOLVED**.
+
+## iter-4b 점검 2 — N4-2 (`BASE`와 `main...HEAD`)
+
+- `grep -n "BASE\|main\.\.\.HEAD"`로 다섯 문서를 훑었다. `BASE`가 나오는 곳은 정의(`acceptance.md:17` (1), `plan.md:52` B11, `plan.md:56` §C 머리말, `plan.md:252` §F2 ②③)와 기준선(`plan.md:100` M0, `:110`, `acceptance.md:239-241` AC-016 기준선, `acceptance.md:293` DoD 선행 조건)뿐이다. 각 위치가 "한 번 기록, 재기록 없음"을 말한다(`acceptance.md:17` "다시 기록하지 않는다", `:241` "기준선은 이 한 번만 캡처하고 다시 잡지 않는다", `plan.md:253` "`BASE`와 기준선은 그대로 둔다").
+- "이 카드가 바꿨는가" 판정은 모두 `main...HEAD`다. AC-008 RED 선행(`acceptance.md:124`), AC-011 승인 테스트 diff(`:188`), AC-012 `sector_metrics.py` 무변경(`:197`), 범위 점검(`:269`), 지운 파일 추가 확인(`:272`), §C 다섯째 명령(`plan.md:63`). `BASE...HEAD`는 더 이상 없다(grep 0건).
+- 세 점 diff의 의미 확인: 이 브랜치가 main을 병합한 뒤에는 merge-base가 main 끝이므로 `main...HEAD`는 main에 없는 이 카드의 커밋만 보여 준다. main 병합 전에 쌓은 이 카드의 커밋도 main에 없으므로 그대로 보인다. run 도중 main을 다시 받아도 t38이나 다른 카드의 변경이 섞이지 않는다는 `acceptance.md:17` (2)와 `plan.md:253`의 설명이 맞다. 충돌 해결 줄은 병합 커밋의 일부로 보이지만 그 파일(`CHANGELOG.md`, `StockExplorer.tsx`, `StockTable.tsx`)은 모두 허용 목록에 있다.
+- `progress.md:9` `run_precondition`도 "BASE를 한 번 기록한다(재기록 없음). 이 카드 변경 판정은 main...HEAD"로 같다.
+- 판정: **RESOLVED**.
+
+## iter-4b 점검 3 — O4-1, O4-4, O4-3
+
+- **O4-1 RESOLVED**: `plan.md:268` §F2 표에 `CHANGELOG.md` 행("M6: `[Unreleased]`에 이 SPEC 항목 추가 | t38 §3.1 행 21 | **인접**… 양쪽 항목을 모두 남긴다")이 있고, `:270` 대응 문장도 `CHANGELOG.md`의 `[Unreleased]`를 인접 덩어리로 든다.
+- **O4-4 RESOLVED**: REQ-011 하위 줄 "When an index 1W is missing, the market overview index card shall show "—" in the change position with a tooltip stating the reason (지수 일봉 데이터 없음), without the positive or negative change color, and shall not show a number." AC-011 지수 결측(`acceptance.md:184`)이 같은 것을 단언하고, 대조 ⑤(`:186`)가 `+0.0%`를 겨눈다. `MarketPhaseCard.tsx:23-26` `formatChange`는 `chg >= 0 ? '+' : ''`와 `toFixed(1)`이므로 0은 `+0.0%`가 된다. 현재 백엔드는 `market_service.py:62` `float(row[4] or 0.0)`로 결측을 0으로 접으므로 대조 ⑤의 되돌림이 실제로 존재한다. 색 판정도 `MarketPhaseCard.tsx:57` `kospiChg1w >= 0 ? 'var(--positive)' : 'var(--negative)'`라서 0이면 양 색이 칠해진다 — "색 없음" 단언이 뜻을 가진다. (참고) 줄의 기존 결측 표기 인용(`utils/priceBadges.ts:30,59`, `SectorRankingTable.tsx:69`, `StockTable.tsx:94`, `types/stage.ts:51`, `MarketPhaseCard.tsx:79`)은 `sed -n`으로 모두 맞는 줄임을 확인했다. `MarketPhaseCard.tsx`는 허용 목록 정규식에 걸린다(`OK`).
+- **O4-3 PARTIAL → 새 결함 N4b-1**: REQ-008 첫째·둘째 하위 줄(`spec.md:128-129`)은 "방금"(1분 미만), 분·시간·일 내림, 음수 경과는 "방금"을 정했다. AC-009 (j)는 다섯 경계값을 더했고, AC 수는 16 그대로다(`grep -c "^### AC-DFR-"` → 16, REQ도 16). 경과 문구 기대값은 손 검산과 같다 — 현재 `2026-12-02T03:00:00Z` 기준 경과 초는 (j1) 3540 → `59분 전`, (j2) 3600 → `1시간 전`, (j3) 86399 → `23시간 전`, (j4) 86400 → `1일 전`, (j5) −300 → `방금`. 대조 ⑦(`<`→`<=`이면 j2가 `60분 전`), ⑧(반올림이면 j3이 `24시간 전`)도 맞다. 그러나 배지 기대값이 틀렸다(아래 N4b-1). 또 대조 ⑨는 구현 모양에 따라 RED가 나지 않을 수 있다(아래 O4b-1).
+
+## iter-4b 점검 4 — 회귀 (MP-7, 허용 목록)
+
+- `grep -c "NEEDS CLARIFICATION"` → `spec.md:0`, `plan.md:0`, `acceptance.md:0`, `research.md:0`, `progress.md:0`. MP-7 PASS 유지.
+- 허용 목록: 4회차와 같은 방법으로 `plan.md` §E("### 예상 변경 파일"부터 "#### v0.1.3에서 지운 행" 앞까지) 첫 열 경로 + `CHANGELOG.md`를 다시 뽑았다. 4회차 목록과 `diff` 무출력(`PLAN_LIST_UNCHANGED`). 정규식은 이제 `git diff --name-only main...HEAD | grep -v -E '…'` 줄에서 뽑았고, 걸리지 않는 항목은 와일드카드 문자열 `frontend/src/types/*.ts` 하나뿐이다(정규식의 `types/[A-Za-z]+\.ts$`가 덮는다). 반대 방향(허용 목록 표 → §E)도 바뀐 행이 없다. 지운 파일 다섯 개(`AppContent.tsx`, `DataUpdatedNotice.tsx`, `test_consumer_dates.py`, `sector_metrics.py`, `weekly.py`)는 정규식에 걸리지 않는다. 양방향 일치 유지.
+
+## iter-4b Must-Pass Results
+
+- [PASS] MP-1: REQ-DFR-001~016, AC-DFR-001~016. 바뀐 것은 REQ-008·011·016의 내용과 AC-006·009·011이며 번호는 그대로다(요구 계층 + 검증 계층 번호).
+- [PASS] MP-2: 바뀐 REQ 세 개 모두 GEARS다 — REQ-016 "When the data-updated signal is raised, each chart cell … shall …", REQ-008 "While theme data is displayed, the theme analysis tab shall …", REQ-011 "While the latest weekly bar is a partial week, the stock-level 1W shall not …". 하위 줄도 "When …, the … shall …" 형식이다(요구 계층에서 판정. AC의 Given-When-Then은 검증 계층이라 여기서 보지 않았다).
+- [PASS] MP-3: `spec.md:4` `version: "0.2.1"`, 12개 필드 유지.
+- [N/A] MP-4: 단일 프로젝트.
+- [PASS] MP-5: 참조 SPEC 목록에 변화 없음. BLOCKING 없음(THEME-TAGS-001 미존재는 4회차와 같은 SHOULD).
+- [PASS] MP-6: `syscall` 0건.
+- [PASS] MP-7: `[NEEDS CLARIFICATION]` 다섯 문서 0건.
+
+**머스트패스 실패 없음.**
+
+## iter-4b Category Scores
+
+| Dimension | Score | Rubric Band | Evidence |
+|-----------|-------|-------------|----------|
+| Clarity | 0.90 | 0.75~1.0 | REQ-016이 신호 조회와 탑재 조회를 나눠 하나로 읽힌다(`spec.md` REQ-016 둘째 하위 줄). `BASE`/`main...HEAD` 역할이 둘로 갈렸다(`acceptance.md:17`). AC-009 (j) Given의 "(배지 없음)"이 REQ-008과 어긋난다(N4b-1) |
+| Completeness | 0.95 | 1.0 | §F2 `CHANGELOG.md` 행(`plan.md:268`), 지수 결측 표기(REQ-011), 경과 시간 경계 규칙(REQ-008)이 채워졌다 |
+| Testability | 0.85 | 0.75~1.0 | AC-006 누계와 대조 5개는 손 검산으로 맞다. AC-009 (j3)·(j4)의 배지 단언은 올바른 구현에서 실패한다(N4b-1). 대조 ⑨는 구현 모양에 따라 공허할 수 있다(O4b-1) |
+| Traceability | 0.95 | 1.0 | REQ 16 ↔ AC 16 유지, 새 사례 (j)와 대조 ⑦⑧⑨는 REQ-008 하위 줄에 묶인다 |
+
+종합 0.91. 4회차 0.88보다 높다.
+
+## iter-4b Defects Found
+
+N4b-1. `acceptance.md:144`(AC-DFR-009 (j) Given "현재 시각은 (i)와 같고 `last_updated`도 (i)와 같다(배지 없음)"), `acceptance.md:146`(Then "(j) 배지는 없고") — (j)의 `last_updated`는 (i)와 같은 `2026-12-01T16:05:02.746149`(KST 12-01 16:05:02)다. (j3) `2026-12-01T03:00:01+00:00`와 (j4) `2026-12-01T03:00:00+00:00`는 KST 12-01 12:00:01과 12:00:00으로 그보다 이르다. REQ-008 본문("when that collection time is earlier than the latest DB update time, the tab shall show a staleness badge")대로면 (j3)·(j4)에서 배지가 떠야 한다. 시점 비교 결과(`python -I`, KST 오프셋 고정): j1 no_badge, j2 no_badge, **j3 stale_badge, j4 stale_badge**, j5 no_badge. 이 AC를 그대로 시험으로 옮기면 올바른 구현이 (j3)·(j4)의 "배지 없음" 단언에서 실패한다 — Severity: major — Class: blocking(REQ와 AC의 내부 모순) — Required fix: (권장) (j)의 `last_updated`를 (b)의 값 `2026-11-27T16:00:00.000000`(KST 11-27 16:00)으로 바꾸고 "(배지 없음)"은 그대로 둔다. 다섯 수집 시각이 모두 그보다 늦어 배지가 없고, 경과 문구 기대값과 대조 ⑦⑧⑨는 바뀌지 않는다. 대안: `last_updated`를 그대로 두고 Then을 "(j1)(j2)(j5) 배지 없음, (j3)(j4) 배지 있음"으로 고친다.
+
+O4b-1. `acceptance.md:148` 대조 ⑨("음수 경과를 막지 않는 되돌림에서 (j5) RED(`-5분 전`)") — "방금" 판정을 `경과 < 60초`로 구현하면 음수 경과도 저절로 "방금"이 되어 별도의 음수 처리가 없다. 그런 구현에서는 "음수를 막지 않는 되돌림"이 가리킬 코드가 없어 RED가 나지 않는다. (h)처럼 구현 의존을 밝히지 않았다 — Severity: minor — Class: optional — Required fix: 되돌림을 구현과 무관한 모양으로 적는다(예: "'방금' 판정을 `0 ≤ 경과 < 60초`로 좁히고 음수를 분 단위로 내려 보내는 되돌림"). 아니면 (h)처럼 "구현이 음수를 1분 미만 판정으로 흡수하면 이 대조는 성립하지 않는다"고 적는다.
+
+O4-2(4회차, 범위 밖이라 이번에 보지 않음). 숨은 셀의 지연 1회 해석을 Kickoff에서 알리는 것은 문서 변경이 필요 없는 항목이다. 오케스트레이터 몫으로 남는다.
+
+## iter-4b Recommendation
+
+1. N4b-1은 값 하나(`acceptance.md:144`의 (j) `last_updated`)를 바꾸면 닫힌다. 결정·REQ·다른 AC는 건드리지 않는다. 고친 뒤 `(j3)`·`(j4)` 수집 시각이 새 `last_updated`보다 늦은지만 확인하면 된다.
+2. 이번이 4회차의 마지막 허용 재시도이므로, 반복 상한 규칙에 따라 오케스트레이터가 사용자에게 다음 중 하나를 묻는다: (a) 이 값 하나를 고치고 오케스트레이터가 diff로 확인해 진행, (b) N4b-1을 부채로 기록하고 Kickoff 진행(run 단계에서 AC-009 (j) 시험을 쓰는 순간 드러난다), (c) 추가 감사.
+3. O4b-1과 O4-2는 선택 항목이다.
+
+## iter-4b Regression Check (4회차 결함)
+
+| 결함 | 판정 | 근거 |
+|------|------|------|
+| N4-1 차트 셀 재탑재 계수 | RESOLVED | 점검 1. REQ-016 본문·하위 줄, `spec.md:69` §1.4, `plan.md:124`, AC-006 누계(합계 10)와 대조 5개 손 검산, `AppContent.tsx:65,79` 확인 |
+| N4-2 `BASE` 재기록 | RESOLVED | 점검 2. `BASE`는 기준선·AC-016 값 비교 전용, 재기록 없음. 범위 판정은 모두 `main...HEAD`(`acceptance.md:124,188,197,269,272`, `plan.md:63`) |
+| O4-1 §F2 `CHANGELOG.md` | RESOLVED | `plan.md:268`, `:270` |
+| O4-3 경과 시간 경계 | PARTIAL | 규칙과 경계 사례는 더해졌으나 (j)의 배지 기대값이 REQ-008과 어긋난다(N4b-1) |
+| O4-4 지수 1W 결측 표기 | RESOLVED | REQ-011 하위 줄, AC-011 `:184`, 대조 ⑤와 `formatChange`(`MarketPhaseCard.tsx:23-26`) 일치 |
+
+정체 없음. 4회차 blocking 두 건은 닫혔고, 이번에 나온 blocking은 O4-3 수정에서 생긴 N4b-1 하나다.
+
+## iter-4b 미검증 (Gaps)
+
+- 범위 축소 감사라 이번에 바뀌지 않은 부분은 다시 보지 않았다.
+- AC-006 누계와 AC-009 경계값은 손 검산과 임시 파이썬 계산으로만 확인했다. 앱을 띄우거나 시험을 돌려 관측하지 않았다. 대조 RED는 모두 run 단계 관측이 필요하다.
+- `main...HEAD`의 동작은 git의 세 점 diff 정의(merge-base 기준)로 판단했다. 실제 병합 이력 위에서 실행해 보지는 않았다(t38은 아직 병합 전).
+- 테스트·린트·타입 검사와 교차 모델 감사(codex/GLM)는 하지 않았다. 이 판정은 Claude 단독 감사다.

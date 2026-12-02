@@ -1,7 +1,7 @@
 ---
 id: SPEC-DATA-FRESHNESS-001
 title: "데이터 신선도와 1주 수익률 정의 — DB 업데이트 후 재조회·테마 기준 시각·1W 정의 통일·주봉 잔존 행 점검"
-version: "0.1.3"
+version: "0.2.1"
 status: draft
 created: 2026-12-02
 updated: 2026-12-02
@@ -17,7 +17,7 @@ related_specs: [SPEC-SECTOR-GRID-001, SPEC-SECTOR-UX-001, SPEC-NAVER-THEME-003, 
 
 # SPEC-DATA-FRESHNESS-001 — 데이터 신선도와 1주 수익률 정의
 
-> 이 SPEC은 칸반 카드 t37 `[S4] 데이터 신선도·1주 정의`의 plan 산출물이다. **코드는 변경하지 않았다.** 사용자가 정해야 할 결정 6건(D1~D6, 하위 결정 D3b·D5-셀 포함)은 아직 열려 있고 `plan.md` §G에 선택지와 작업자 권장안이 있다. 결정에 기대는 요구사항에는 "Where <결정>" 조건을 달았고, 결정 전에는 run 단계가 그 부분을 착수할 수 없다(`plan.md` §E 결정 관문). 조사 명령과 측정 원문은 `research.md`와 `evidence/`에 있다.
+> 이 SPEC은 칸반 카드 t37 `[S4] 데이터 신선도·1주 정의`의 plan 산출물이다. **코드는 변경하지 않았다.** 결정 6건(D1~D6)과 하위 결정(D3b·D4a·D4b·D5-셀)은 2026-12-02 사용자가 확정했고(§2, 기록은 `plan.md` §G), 요구사항은 확정된 값만 담는다. run 단계는 카드 t38이 병합된 main을 먼저 받은 뒤 시작한다(`plan.md` §F2). 조사 명령과 측정 원문은 `research.md`와 `evidence/`에 있다.
 
 ## HISTORY
 
@@ -27,6 +27,8 @@ related_specs: [SPEC-SECTOR-GRID-001, SPEC-SECTOR-UX-001, SPEC-NAVER-THEME-003, 
 | 0.1.1 | 2026-12-02 | manager-spec | plan-audit 1회차(FAIL 0.68) 반영. 1W 표면 전수 재조사(미니 히트맵·섹터 버블 추가), A안 창을 t−5 세션으로 고정하고 월·화 재측정, 업데이트 완료 신호를 조회 없는 전용 신호로 분리, 테마 기준 시각 요구를 실제 차이로 재작성, 하위 결정 D3b(필드 전략)·D5-셀(차트 셀) 추가. |
 | 0.1.2 | 2026-12-02 | manager-spec | plan-audit 2회차(FAIL 0.84, 결정 관문 외 SHOULD-FIX 4건) 반영. "저장 `CHG_1W`" 수치 두 개를 일봉 재구성 값으로 바로잡고 실제 저장 값(12-01 ≥10% 230)을 새로 측정, 테마 오래됨을 데이터 갱신 신호 뒤 재판정하고 시각을 문자열이 아니라 시점으로 비교하도록 REQ-008 보강, A안 기준일 정의, 잔존 행 조건 ①의 대표 날짜 범위 명시, D3b 비용·권장 재판단. |
 | 0.1.3 | 2026-12-02 | manager-spec | plan-audit 3회차(FAIL 0.86, 머스트패스 실패는 결정 관문 하나) 반영. D3b=(i)의 기존 테스트 비용을 두 파일(SQL 문자열 단언 1건 + `backend/tests/test_minervini_template.py` 픽스처 함수 1개, 흉내 실행 관측)로 정정하고 두 선택지 비용을 나란히 비교, 권장 (i) 유지. 테마 탭의 업데이트 시각 재조회를 D5 재조회 범위 밖 메타데이터 읽기로 정하고 D5=C 계수 명시. 오래됨 비교 시각을 `metadata.collected_at`으로 고정. 시간대 없는 소수 6자리 업데이트 시각의 정규화와 파싱 실패 처리 정의. SELECT 인용 범위 `:184-188`로 통일. 결정 D1~D6은 계속 미결 |
+| 0.2.0 | 2026-12-02 | manager-spec | 사용자 결정 D1~D6 확정 반영(모두 작업자 권장안). D1=A(일봉 t−5 세션, 지수 일봉 행 없으면 결측), D2=label(섹터 1W는 `anchor(t,7)` 유지, 별도 라벨과 구간), D3=drop, D3b=(i) 새 열, D4a=스크립트만(운영 실행 없음), D4b=(a), D5=A, D5-셀=(a) 보이는 셀만, D6=경과 시간 문구 + 조건부 배지·규칙 (i). 고르지 않은 선택지의 요구사항 가지 삭제, REQ-016을 D5=C 안내 띠에서 차트 셀 재조회 규칙(D5-셀=(a))으로 바꿈, 허용 목록에서 고르지 않은 가지의 파일 4개 제외. 카드 t38 선병합에 따른 run 선행 조건과 기준 커밋 `BASE` 도입(`plan.md` §F2) |
+| 0.2.1 | 2026-12-02 | manager-spec | plan-audit 4회차(범위 축소, FAIL 0.88) 반영. N4-1: REQ-016을 "신호 때문에 생긴 조회"만 세도록 고침(보이는 셀은 신호 때 1회, 탭이 숨어 탑재만 된 셀은 다시 보일 때 1회, 탑재되지 않은 셀은 신호로 조회하지 않고 기존 탑재 조회를 세지 않음), AC-DFR-006 기대값을 종목별 누계로 바꿈. N4-2: `BASE`는 한 번만 기록해 기준선에만 쓰고, 이 카드 변경 판정은 `main...HEAD`로 잼. O4-1: §F2 표에 `CHANGELOG.md` 행. O4-3: REQ-008에 1분 미만·음수 경과("방금") 규칙, AC-DFR-009 (j) 경계 사례. O4-4: 지수 1W 결측 표기를 "—"와 이유 툴팁으로 정함(REQ-011) |
 
 ## 1. 환경과 문제
 
@@ -62,31 +64,36 @@ related_specs: [SPEC-SECTOR-GRID-001, SPEC-SECTOR-UX-001, SPEC-NAVER-THEME-003, 
 ### 1.4 용어
 
 - **업데이트 완료 신호**: 진행 상태 스트림이 보내는, 업데이트가 성공으로 끝났음을 뜻하는 종결 상태. 진행률 숫자만으로 추정한 완료와 구분한다.
-- **데이터 갱신 신호**: 업데이트가 성공으로 끝난 뒤 프론트가 한 번 올리는 **전용** 신호. 이 신호는 그 자체로 어떤 조회·캐시 비움·`refreshTick` 변경도 일으키지 않는다. 재조회와의 연결은 결정 D5에 따른다(REQ-003, REQ-016). 예외 하나: 테마 탭의 DB 마지막 업데이트 시각 재조회(REQ-008)는 화면 데이터 재조회가 아니라 시각 한 개를 읽는 메타데이터 조회이므로 D5와 무관하게(C 포함) 신호 때 한 번 일어난다.
-- **재조회 범위**: 데이터 갱신 신호를 받으면 다시 조회하는 화면 집합(결정 D5와 하위 결정 D5-셀).
-- **기준 시각(테마)**: 테마 캐시가 저장된 시각(`saved_at`)과 응답 자체의 수집 시각(`metadata.collected_at`, UTC ISO 문자열). 표시(REQ-007)는 둘 다 쓰고, 오래됨 판정(REQ-008)은 수집 시각만 쓴다.
-- **오래됨(테마)**: 테마 데이터의 수집 시각(`metadata.collected_at`)이 DB의 마지막 업데이트보다 이른 상태(판정 규칙은 결정 D6).
+- **데이터 갱신 신호**: 업데이트가 성공으로 끝난 뒤 프론트가 한 번 올리는 **전용** 신호. 이 신호는 그 자체로 어떤 조회·캐시 비움·`refreshTick` 변경도 일으키지 않는다. 재조회와의 연결은 REQ-003(화면)과 REQ-016(차트 셀)이 정한다. 테마 탭의 DB 마지막 업데이트 시각 재조회(REQ-008)는 화면 데이터 재조회가 아니라 시각 한 개를 읽는 메타데이터 조회이므로 재조회 범위 밖으로 세며, 신호 때 한 번 일어난다.
+- **재조회 범위**: 데이터 갱신 신호를 받으면 다시 조회하는 화면 집합. 테마 탭을 뺀 모든 화면이다(D5=A, 표는 `plan.md` §G D5).
+- **보이는 차트 셀**: 차트 그리드 탭이 활성 탭이고, 그리드가 지금 그리는 페이지에 속한 차트 셀(D5-셀=(a)). 다른 탭이 활성인 동안 탑재돼 있는 셀은 보이지 않는 셀이다. 다른 페이지의 셀은 탑재되지 않은 셀이다(그리드가 그리지 않는다).
+- **신호 때문에 생긴 조회(차트 셀)**: 데이터 갱신 신호가 없었다면 일어나지 않았을 차트 조회. 셀이 탑재·재탑재될 때 읽는 기존 조회는 신호와 무관하게 일어나므로 여기에 들지 않는다.
+- **기준 시각(테마)**: 테마 캐시가 저장된 시각(`saved_at`)과 응답 자체의 수집 시각(`metadata.collected_at`, UTC ISO 문자열). 표시(REQ-007)는 둘 다 쓰고, 경과 시간과 오래됨 판정(REQ-008)은 수집 시각만 쓴다.
+- **오래됨(테마)**: 테마 데이터의 수집 시각(`metadata.collected_at`)이 DB의 마지막 업데이트보다 이른 상태(D6 규칙 (i)). 두 시각은 시점으로 비교한다(REQ-008).
 - **1W 표면**: 화면에 1W 라벨이 붙은 값, 또는 라벨이 없어도 1주 기간 수익률인 값을 보이는 화면 요소. 목록은 §3.7이다. 1W 기간을 고르는 토글 버튼과 임계값 설명 문구는 값이 아니므로 표면이 아니다(§4).
-- **1W 정의 식별자**: 화면에 표시되는 1W 값이 어떤 정의로 계산됐는지 가리키는 이름. 후보: `weekly_bar`(저장 `CHG_1W`, 부분 주 포함), `trading_days_5`(일봉 t−5 세션 대비), `completed_week`(완성된 마지막 주봉 대비 그 전 주봉), `anchor_7d`(섹터 `anchor(t,7)`).
+- **1W 정의 식별자**: 화면에 표시되는 1W 값이 어떤 정의로 계산됐는지 가리키는 이름. 이 SPEC이 내보내는 것은 두 개다: 종목 단위 `trading_days_5`(일봉 t−5 세션 대비, D1=A)와 섹터 단위 `anchor_7d`(섹터 `anchor(t,7)`, D2=label). 이전 종목 단위 정의 `weekly_bar`(저장 `CHG_1W`, 부분 주 포함)는 화면에 내보내지 않는다(D3=drop).
 - **시장 거래일 달력**: 일봉 DB의 날짜 중 행 수가 최근 120개 날짜 행 수 중앙값의 50% 이상인 날짜. `trading_days_5`의 "5세션 전"은 이 달력에서 센다. 종목 자신의 행으로 세지 않는다.
-- **기준일(종목 1W, A안)**: 일봉 DB 시장 거래일 달력의 마지막 날짜. 1W 구간의 종료일이 이 날짜다. 응답의 `as_of_date`(주봉 정규 격자의 최신 대표 바)와 다를 수 있으며, 그때 화면은 REQ-DFR-009의 구간 날짜로 실제 종료일을 보인다. (참고) 운영 DB에서는 두 날짜가 모두 2026-12-01이다(`evidence/f01_1w_window_t5.txt`, research.md §3.5).
+- **기준일(종목 1W)**: 일봉 DB 시장 거래일 달력의 마지막 날짜. 1W 구간의 종료일이 이 날짜다. 응답의 `as_of_date`(주봉 정규 격자의 최신 대표 바)와 다를 수 있으며, 그때 화면은 REQ-DFR-009의 구간 날짜로 실제 종료일을 보인다. (참고) 운영 DB에서는 두 날짜가 모두 2026-12-01이다(`evidence/f01_1w_window_t5.txt`, research.md §3.5).
 - **1W 구간**: 1W 값을 만든 두 종가의 날짜(시작일, 종료일).
 - **잔존 행(F12)**: 주봉 DB에서 다음 네 조건을 모두 만족하는 행. ① 그 날짜가 자기 ISO 주의 대표 날짜가 아니다. ② 그 날짜의 종목 행 수가 대표 바 행 수 중앙값의 50% 미만이다. ③ 그 종목이 최신 대표 날짜에 행이 없다. ④ 그 행이 그 종목의 마지막 행이다. ③은 ①④에서 따라 나온다(그 종목의 마지막 행이 대표 날짜가 아니면 최신 대표 날짜보다 이르므로 그 종목은 최신 대표 날짜에 행이 없다). 판정을 읽기 쉽게 하려고 남겼으며, 변별력 있는 대조는 ②와 ④로 한다(`evidence/f12_criterion_ablation.txt`). ①의 "대표 날짜"는 격자 규칙 CG-1의 후보(ISO 주의 `MAX(Date)`)이며 CG-3로 격자에서 배제된 날짜도 포함한다. 그래서 주 전체가 잔존 행 하나뿐인 주의 그 행은 ①을 통과하지 못해 잔존 행이 아니다(지우지 않는 쪽). 운영 DB에는 그런 주가 없다(research.md §2.4, `evidence/o1_sparse_only_week.txt`).
 
-## 2. 결정 대기 항목 (상세는 plan.md §G)
+## 2. 확정된 결정 (2026-12-02, 사용자 결정. 기록은 plan.md §G)
 
-| 결정 | 질문 | 작업자 권장 |
-|------|------|-------------|
-| D1 | 종목 단위 1W를 어느 정의로 통일할지 (A 일봉 t−5 세션 / B 완성 주봉 / C 정의 유지 + 화면별 라벨) | A, 구간 날짜를 툴팁으로 표시 |
-| D2 | 섹터 단위 1W(`anchor(t,7)`)를 같은 규칙으로 맞출지, 그대로 두고 라벨로 구분할지 | 라벨로 구분(약한 권장) |
-| D3 | 바꾸기 전 1W(이번 주 누적)를 옵션으로 남길지. 하위 결정 D3b: 스크린 필터가 읽는 `stock_meta`의 1W 열을 새 정의로 바꿀지, 새 열을 둘지(바뀌는 기존 테스트가 갈림) | 남기지 않음. D3b는 새 열(기존 테스트 두 파일 변경: SQL 문자열 단언 1건과 다른 파일의 픽스처 함수 1개. 완료된 SPEC-SECTOR-GRID-001의 가드는 그대로) |
-| D4 | F12 잔존 행 정리 스크립트를 실행할지, 적재 코드도 바꿀지 | 스크립트만 제공, 실행은 사용자 판단. 적재 코드는 바꾸지 않음 |
-| D5 | 업데이트 완료 뒤 재조회할 화면 범위 (A 테마 외 전부 / B 공용 캐시 화면만 / C 안내 띠만). 하위 결정 D5-셀: 차트 셀(보이는 셀만 / 탑재된 셀 전부 / 범위 밖) | A, 차트 셀은 보이는 셀만 |
-| D6 | 테마 오래됨 표시 형식과 판정 규칙 | 문구 + DB 마지막 업데이트가 테마 기준 시각보다 늦으면 오래됨 배지 |
+| 결정 | 질문 | 결정 |
+|------|------|------|
+| D1 | 종목 단위 1W를 어느 정의로 통일할지 | A. 일봉 t−5 세션(`trading_days_5`). 구간 날짜를 툴팁으로 보이고, 지수 1W는 그 지수의 일봉 행이 없으면 결측 |
+| D2 | 섹터 단위 1W(`anchor(t,7)`)를 맞출지, 라벨로 구분할지 | label. 규칙과 값은 그대로, 다른 라벨(예: "섹터 1W(7일 기준)")과 구간 날짜 |
+| D3 | 바꾸기 전 1W(이번 주 누적)를 남길지 | drop. 어느 화면에도 보이지 않음 |
+| D3b | 스크린 필터가 읽는 `stock_meta`의 1W 열 | (i) 새 열(예: `chg_1w_t5`). 승인된 기존 테스트 변경 두 건(SQL 문자열 단언 1건, 다른 파일의 픽스처 함수 1개) |
+| D4a | 잔존 행 정리 스크립트를 운영 DB에 실행할지 | 스크립트만 제공. 이 SPEC에서는 운영 DB에 실행하지 않음 |
+| D4b | 적재 코드를 바꿀지 | (a) 바꾸지 않음 |
+| D5 | 업데이트 완료 뒤 재조회할 화면 범위 | A. 테마 탭을 뺀 전부 |
+| D5-셀 | 차트 셀 | (a) 보이는 셀만 |
+| D6 | 테마 오래됨 표시 형식과 판정 규칙 | 경과 시간 문구 + 조건부 오래됨 배지, 규칙 (i): DB 마지막 업데이트가 테마 수집 시각보다 늦으면 오래됨 |
 
 ## 3. 요구사항 (GEARS)
 
-REQ 16개(Tier M 상한 16). 구현 방법(함수명·클래스·API 스키마)은 run 단계로 미룬다. "Where D#=X"가 붙은 요구사항은 해당 결정이 그 값으로 확정될 때만 효력이 있고, 확정 전에는 구현하지 않는다. "(참고)"로 시작하는 줄은 규범이 아니라 풀이다.
+REQ 16개(Tier M 상한 16). 구현 방법(함수명·클래스·API 스키마)은 run 단계로 미룬다. 모든 요구사항은 §2의 확정된 결정을 반영하며 결정 조건 없이 적용된다. 각 절 제목의 괄호는 그 절이 기대는 결정이다. "(참고)"로 시작하는 줄은 규범이 아니라 풀이다.
 
 ### 3.1 업데이트 완료와 실패 (결정 무관)
 
@@ -98,51 +105,58 @@ REQ 16개(Tier M 상한 16). 구현 방법(함수명·클래스·API 스키마)�
   - When the status stream closes without any terminal state, the frontend shall show a distinct "상태 확인 불가" message rather than a success or the backend error text.
   - The status stream shall keep the existing fields (`phase`, `progress`, `current_stock`, `total`, `eta_seconds`) unchanged and shall only add fields.
 
-### 3.2 업데이트 후 재조회 (결정 D5)
+### 3.2 업데이트 후 재조회 (D5=A, D5-셀=(a))
 
-- **REQ-DFR-003** — Where D5 is A or B, when the data-updated signal is raised, every screen in the approved re-query scope shall fetch its data again, bypassing the frontend TTL caches, so that each displayed as-of date equals the post-update latest date without a page reload.
+- **REQ-DFR-003** — When the data-updated signal is raised, every screen in the re-query scope (every screen except the theme analysis tab) shall fetch its data again, bypassing the frontend TTL caches, so that each displayed as-of date equals the post-update latest date without a page reload.
   - For one data-updated signal, each mounted screen shall issue each of its own queries at most once; the count is taken per screen and call site, not per shared fetch function.
-  - Where D5-셀 includes chart cells, the chart cells in the decided subset shall each fetch their chart data once; where D5-셀 is "out of scope", chart cells shall not fetch.
-  - (참고) 범위 표와 차트 셀 하위 선택지는 `plan.md` §G D5. 테마 탭은 어떤 선택지에서도 범위 밖이다(REQ-DFR-006).
-- **REQ-DFR-004** — Where D5 is decided (A, B, or C), the frontend shall not re-query any screen when an update fails, while an update is running, or when no update has completed; and whenever it re-runs the stock screen—automatically under A or B, or through the notice action under C—it shall reuse the last applied filters and shall not re-run a screen the user never applied.
-- **REQ-DFR-005** — Where D5 is A, when a DB update completes successfully, the backend shall invalidate its per-stock analysis dashboard cache before reporting the terminal success state.
-- **REQ-DFR-016** — Where D5 is C, when the data-updated signal is raised, the frontend shall show a notice that the data was updated together with an action that re-queries the same scope as D5=A, and shall not re-query automatically.
-  - The theme analysis tab's re-read of the latest DB update time on the signal (REQ-DFR-008) is a metadata read outside the re-query scope, so it shall still occur once under C, and the notice action shall not repeat it.
+  - Chart cells are governed by REQ-DFR-016.
+  - (참고) 범위 표는 `plan.md` §G D5. 테마 탭은 범위 밖이다(REQ-DFR-006).
+- **REQ-DFR-004** — The frontend shall not re-query any screen when an update fails, while an update is running, or when no update has completed; and when it re-runs the stock screen on the data-updated signal, it shall reuse the last applied filters and shall not re-run a screen the user never applied.
+- **REQ-DFR-005** — When a DB update completes successfully, the backend shall invalidate its per-stock analysis dashboard cache before reporting the terminal success state.
+- **REQ-DFR-016** — When the data-updated signal is raised, each chart cell that is visible at that moment (§1.4) shall fetch its chart data exactly once because of the signal, and the signal shall cause at most one fetch per chart cell.
+  - When the chart grid tab is not the active tab at the signal, its mounted chart cells shall not fetch at the signal; when such a cell next becomes visible while still mounted, it shall fetch once because of the signal, and it shall not fetch again for the same signal on any later return to visibility.
+  - A chart cell that is not mounted at the signal (a cell of another page) shall not be fetched by the signal. A fetch made when a cell mounts or re-mounts (page change, grid-size change, a different stock) is the existing mount behavior, is not caused by the signal, and shall neither be suppressed nor counted under this requirement.
+  - (참고) 그리드는 현재 페이지 셀만 그리고(`useChartGrid.ts:21` `flatStocks.slice`) 종목 코드를 셀 키로 쓴다(`ChartGrid.tsx:339-340,366`). 셀은 탑재될 때마다 차트를 읽고(`ChartCell.tsx:213`, 효과 의존성 `[stock.code, timeframe]` `:281`), `api/chart.ts`에는 캐시가 없다. 그래서 신호 뒤 다른 페이지를 다녀온 셀은 다시 탑재되면서 기존 탑재 조회로 한 번 더 읽는다. 이 요구사항은 탑재 간 캐시를 만들지 않는다. 탭 전환은 셀을 내리지 않고 숨기기만 하므로(`AppContent.tsx:65,79`, `display: none`) 탭이 숨어 있던 셀은 다시 탑재되지 않으며, 그래서 다시 보일 때의 1회가 신호에 묶인다.
 
-### 3.3 테마 기준 시각과 오래됨 (결정 D6)
+### 3.3 테마 기준 시각과 오래됨 (D6=경과 시간 문구 + 조건부 배지, 규칙 (i))
 
 - **REQ-DFR-006** — The theme analysis tab shall keep its manual refresh model unchanged: the data-updated signal shall neither fetch theme data nor clear or rewrite the theme cache, and no automatic expiry shall be added (REQ-NT3-015/016).
 - **REQ-DFR-007** — While theme data is displayed, the theme analysis tab shall show, in its default entry state, the collection time (`metadata.collected_at`) formatted in the user's local time zone instead of the raw ISO string, and, when the data was read from the local cache, the cache save time (`saved_at`) in the same format together with an indication that the data came from the cache.
   - When the displayed data was fetched from the network in the current view, the tab shall not show the cache indication or a cache save time.
   - (참고) `96fedf0`에서는 수집 시각만 UTC ISO 원문으로 보이고(`ThemeAnalysis.tsx:239-242`), 저장 시각·출처 표시·지역 시간 표기는 없다. 이 요구사항은 그 차이만 다룬다.
-- **REQ-DFR-008** — Where D6 is decided, when the theme data's collection time (`metadata.collected_at`) is earlier than the latest DB update time, the theme analysis tab shall show a staleness indicator in the decided style, and shall not fetch theme data automatically.
-  - The tab shall use the collection time (`metadata.collected_at`) as the theme time for this comparison, and shall not use the cache save time (`saved_at`), also when the data was read from the local cache.
+- **REQ-DFR-008** — While theme data is displayed, the theme analysis tab shall show the elapsed time since the collection time (`metadata.collected_at`), and when that collection time is earlier than the latest DB update time, the tab shall show a staleness badge next to it; it shall not fetch theme data automatically.
+  - The elapsed time shall be shown as "방금" below one minute, whole minutes below 60 minutes ("N분 전"), whole hours below 24 hours ("N시간 전"), and whole days otherwise ("N일 전"), each rounded down, measured against the current time when the tab renders.
+  - When the collection time is later than the current time (clock difference), the tab shall show "방금" and shall not show a negative or zero-unit elapsed time.
+  - The tab shall use the collection time (`metadata.collected_at`) as the theme time for the comparison and as the start of the elapsed time, and shall not use the cache save time (`saved_at`) for either, also when the data was read from the local cache.
   - The tab shall compare the two times as points in time, not as strings: a DB update time without a time-zone offset shall be read as the server's local time, and a theme collection time that carries an offset shall be read with that offset.
   - The tab shall read a DB update time of the form `YYYY-MM-DDTHH:MM:SS` followed by up to six fractional-second digits and no offset as that local wall-clock time with fractional digits beyond milliseconds dropped, so that the result does not depend on how the browser engine parses more than three fractional digits; the value returned by `/api/db/last-updated` shall stay unchanged.
-  - When the data-updated signal is raised, the theme analysis tab shall re-read the latest DB update time once and re-evaluate staleness, whether or not the tab is currently visible, without fetching theme data; this metadata read shall occur under every D5 value, including C.
-  - When the latest DB update time cannot be read, or when either time cannot be parsed into a valid point in time, the tab shall not show the staleness indicator, shall show only the base time, and shall not raise an error.
+  - When the data-updated signal is raised, the theme analysis tab shall re-read the latest DB update time once and re-evaluate staleness, whether or not the tab is currently visible, without fetching theme data; this metadata read is outside the re-query scope of REQ-DFR-003 and is counted separately.
+  - When the latest DB update time cannot be read, or when either time cannot be parsed into a valid point in time, the tab shall not show the staleness badge and shall not raise an error; when the collection time cannot be parsed, it shall also not show the elapsed time.
   - (참고) 테마 탭은 앱 시작 때 한 번 탑재된 뒤 다른 탭이 보이는 동안 숨김 상태로 남는다(`AppContent.tsx:65-93`). 재판정을 신호에 묶지 않으면 이 요구의 핵심 상황인 "업데이트 직후의 옛 테마 데이터"에서 표시가 켜지지 않는다. DB 마지막 업데이트 시각은 시간대 없는 서버 지역 시각 문자열이고(`2026-12-01T16:05:02.746149`, `backend/services/meta_service.py:292` `datetime.now().isoformat()`), 테마 수집 시각은 UTC 오프셋이 붙은 문자열이다(`naver_theme_v2/service.py:136,199`). 브라우저와 서버가 같은 기기에서 돈다는 전제(개발 서버가 `127.0.0.1`에 뜸)에서 "서버 지역 시각"은 브라우저 지역 시각과 같다. 비교에 수집 시각을 쓰는 이유: 캐시 저장 시각은 브라우저가 캐시에 쓴 순간(`ThemeAnalysis.tsx:49` `new Date().toISOString()`)이라, 업데이트 전에 수집됐지만 업데이트 뒤에 저장된 데이터를 신선하다고 잘못 판정한다. 업데이트 시각 원문은 상태 표시줄이 그대로 보이므로(`StatusBar.tsx:28`) API 값은 바꾸지 않고 테마 탭이 읽을 때 정규화한다.
 
-### 3.4 1W 정의 (결정 D1·D2·D3)
+### 3.4 1W 정의 (D1=A, D2=label, D3=drop, D3b=(i))
 
 - **REQ-DFR-009** — Every 1W surface listed in §3.7 shall make its definition identifier and its window (start date and end date) available to the user, for example in a tooltip, and the backend responses that carry these values shall include the definition identifier and window dates as additive fields.
   - Where the 1W surface is a threshold input rather than a value (the screen filter 1W), the surface shall show the definition identifier only.
-  - (참고) D1의 어느 선택지에서도 적용된다. D1=C이면 이것이 주된 산출물이다.
-- **REQ-DFR-010** — Where D1 is A or B, the stock-level 1W surfaces in the approved list (`plan.md` §G D1 표) shall use the decided definition, computed in one backend location, and the stock screen filter `chg_1w_min` shall filter on the same value the stock table displays.
-- **REQ-DFR-011** — Where D1 is A or B, while the latest weekly bar is a partial week, the stock-level 1W shall not reduce to the latest single-day change by construction. Under A, the window shall start at the daily close of the session five sessions before the reference date on the market trading calendar (t−5, five return intervals) and end at the daily close of the reference date. Under B, the window shall compare the last completed weekly bar with the completed bar before it.
-  - Under A, the reference date shall be the last date on the daily DB's market trading calendar (§1.4), and a stock missing a t−5 row shall have a missing 1W rather than a value computed from its own earlier row.
+- **REQ-DFR-010** — The stock-level 1W surfaces in the approved list (`plan.md` §G D1 표) shall use the `trading_days_5` definition, computed in one backend location, and the stock screen filter `chg_1w_min` shall filter on the same value the stock table displays.
+  - (참고) 스크린 필터는 `stock_meta`의 새 열(예: `chg_1w_t5`)을 읽는다(D3b=(i)). 기존 `stock_meta.chg_1w`는 남지만 어떤 화면·필터도 읽지 않는다. 화면 응답의 1W 필드는 이름을 유지한 채 새 정의의 값을 싣는다.
+- **REQ-DFR-011** — While the latest weekly bar is a partial week, the stock-level 1W shall not reduce to the latest single-day change by construction: the window shall start at the daily close of the session five sessions before the reference date on the market trading calendar (t−5, five return intervals) and end at the daily close of the reference date.
+  - The reference date shall be the last date on the daily DB's market trading calendar (§1.4), and a stock missing a t−5 row shall have a missing 1W rather than a value computed from its own earlier row.
+  - The market overview index 1W shall use the same window on the daily index rows, and shall be missing when the daily rows for that index are absent.
   - A missing 1W shall be shown and filtered as missing, never as 0.
+  - When an index 1W is missing, the market overview index card shall show "—" in the change position with a tooltip stating the reason (지수 일봉 데이터 없음), without the positive or negative change color, and shall not show a number.
+  - (참고) 운영 일봉 DB에는 지수 일봉 테이블(`index_prices`)이 아직 없다(research.md §3.5). 그동안 지수 카드의 1W는 결측으로 보인다. "—"와 이유 툴팁은 프론트의 기존 결측 표기를 따른다(`utils/priceBadges.ts:30,59`, `SectorRankingTable.tsx:69`, `StockTable.tsx:94`, `types/stage.ts:51`). 지수 종가는 주봉 DB에서 읽으므로(`market_service.py:44-56`) 종가가 있어도 1W만 결측일 수 있다. KOSDAQ 종가 자체가 없을 때 카드 전체를 숨기는 기존 동작(`MarketPhaseCard.tsx:79`)은 그대로다.
   - (참고) 계산 예: 기준일 2026-11-30(월)의 t−5 세션은 2026-11-23, 기준일 2026-12-01(화)의 t−5 세션은 2026-11-24다. 운영 DB 실측 ≥10% 종목 수는 각각 967, 839(`evidence/f01_1w_window_t5.txt`).
-- **REQ-DFR-012** — Where D2 is "align", the sector-level 1W (sector ranking, market overview mini heatmap, sector detail, sector bubble, Bump history) shall use the same rule as the stock-level 1W; where D2 is "label", the sector-level 1W shall keep the `anchor(t,7)` rule and shall carry a label distinct from the stock-level 1W label.
-- **REQ-DFR-013** — Where D3 is "keep", the previous stock-level 1W (`weekly_bar`) shall remain available as a separately labelled alternative on the surfaces in the approved list; where D3 is "drop", the previous definition shall not be displayed under the 1W label.
-  - (참고) 화면 응답의 1W 필드는 이름을 유지한 채 결정된 정의의 값을 싣는다. 스크린 필터가 읽는 `stock_meta`의 열을 교체할지 새로 둘지는 하위 결정 D3b(`plan.md` §G D3)다.
+- **REQ-DFR-012** — The sector-level 1W (sector ranking, market overview mini heatmap, sector detail, sector bubble, Bump history) shall keep the `anchor(t,7)` rule and its values unchanged, and shall carry a label distinct from the stock-level 1W label (for example "섹터 1W(7일 기준)") together with its window dates.
+  - (참고) 섹터 계산 모듈 `my_chart/analysis/sector_metrics.py`는 바꾸지 않는다. 구간 시작일은 이 모듈이 이미 돌려주는 앵커 날짜(`sector_metrics.py:268-290`)를 쓴다.
+- **REQ-DFR-013** — The previous stock-level 1W (`weekly_bar`) shall not be displayed on any surface, under the 1W label or under any other label.
 
-### 3.5 주봉 잔존 행 (F12, 결정 D4)
+### 3.5 주봉 잔존 행 (F12, D4a=스크립트만, D4b=(a))
 
 - **REQ-DFR-014** — The project shall provide a read-only detection script that lists the weekly-database dates and rows matching the residual-row criterion (§1.4), reports for each row the stock name, date, and whether the stock is still present in the stock registry, and never writes to any database.
 - **REQ-DFR-015** — The project shall provide a cleanup procedure for residual rows that runs in dry-run mode by default, writes a backup copy of the database before any deletion, deletes only rows matching the residual-row criterion, is idempotent, and runs against a database only when the user passes an explicit apply option.
-  - The cleanup procedure shall not be executed against the production database as part of run-phase verification; whether and when to execute it on the production database is decision D4.
-  - (참고) 주봉 적재 코드(`my_chart/db/weekly.py`)는 바꾸지 않는다(D4 권장안). D4에서 적재 코드 변경(선택지 b)이 채택되면 이 SPEC을 개정해 REQ·AC를 추가한 뒤에 착수한다.
+  - The cleanup procedure shall not be executed against the production database as part of this SPEC, including run-phase verification.
+  - (참고) 주봉 적재 코드(`my_chart/db/weekly.py`)는 바꾸지 않는다(D4b=(a)). 운영 DB 실행 여부와 시점은 이 SPEC 밖에서 사용자가 정한다.
 
 ### 3.6 REQ → AC 대응
 
@@ -172,15 +186,15 @@ REQ 16개(Tier M 상한 16). 구현 방법(함수명·클래스·API 스키마)�
 | 화면 요소 | 위치 (컨테이너 경로) | 변경 | 조건 |
 |-----------|---------------------|------|------|
 | DB 업데이트 버튼 옆 오류 문구 | 차트 그리드 탭 → `FilterBar` → `DbUpdateButton` | 백엔드 오류 문구 또는 "상태 확인 불가" 표시 | 항상 |
-| 각 탭의 숫자·기준일 | 시장 개요, 섹터 분석, 종목 탐색, 차트 그리드, 상태 표시줄 | 업데이트 완료 후 새로고침 없이 갱신 | D5=A/B |
-| "데이터가 갱신됐습니다" 안내 띠 | 앱 상단 | 새로 생김 | D5=C |
+| 각 탭의 숫자·기준일 | 시장 개요, 섹터 분석, 종목 탐색, 차트 그리드, 상태 표시줄 | 업데이트 완료 후 새로고침 없이 갱신 | 항상 |
+| 차트 셀 캔들 | 차트 그리드 탭 → `ChartGrid` → `ChartCell` | 업데이트 완료 때 보이는 셀은 바로, 탭이 숨어 탑재만 된 셀은 탭이 다시 보일 때 새 데이터, 다른 페이지 셀은 탑재될 때 기존 조회로 새 데이터 | 항상 |
 | 테마 탭 시각 문구 | 테마 분석 툴바 `🔄 갱신` 버튼 옆(`ThemeAnalysis.tsx:239-242`) | **바뀜**: 지금은 수집 시각 UTC ISO 원문. 지역 시간 형식으로 바뀌고, 캐시에서 읽은 경우 저장 시각과 캐시 표시가 더해진다 | 항상 |
-| 테마 탭 오래됨 표시 | 같은 곳 | 새로 생김 | D6 확정 후 |
+| 테마 탭 경과 시간·오래됨 배지 | 같은 곳 | 새로 생김: 경과 시간 문구, DB보다 오래되면 배지 | 항상 |
 | 1W 툴팁(정의·구간) — 종목 단위 | 종목 탐색 → `StockExplorer` → `StockTable` 1W% 열 / 시장 개요 → `MarketOverview` → `TreemapHeatmap`(Treemap 뷰, 1w) / 섹터 분석 → `SectorAnalysis` → Bubble 하위 탭 → `BubbleChart` → `StockBubbleChart`(섹터 클릭 후 종목 보기) / 시장 개요 → `MarketOverview` → `MarketPhaseCard` KOSPI·KOSDAQ 등락률(화면 라벨 없음, 값은 1W) | 새로 생김 | 항상 |
 | 1W 툴팁(정의만) — 임계값 입력 | 차트 그리드 탭 → `FilterBar` → `ReturnFilter` 1W 입력 | 새로 생김(임계값이라 구간 없음) | 항상 |
-| 1W 툴팁(정의·구간) — 섹터 단위 | 시장 개요 → `MarketOverview` → `MiniHeatmap` "Sector Performance (1W)"(기본 뷰) / 섹터 분석 → `SectorAnalysis` → `SectorRankingTable` 1W 열 / → `SectorDetailPanel` 1W 막대 / → Bubble 하위 탭 → `BubbleChart` → `SectorBubbleChart` 색(기간 1W일 때) / → Bump 하위 탭 → `BumpChart` 순위 기준 초과수익률 툴팁(기간 1W일 때) | 새로 생김. 라벨 문구는 D2 | 항상 |
-| 종목 단위 1W 값 자체 | 위 종목 단위 표면 중 D1 승인 표면 | 정의 변경 | D1=A/B |
-| 섹터 단위 1W 값 자체 | 위 섹터 단위 표면 | 정의 변경 | D2=align |
+| 1W 툴팁(정의·구간) — 섹터 단위 | 시장 개요 → `MarketOverview` → `MiniHeatmap` "Sector Performance (1W)"(기본 뷰) / 섹터 분석 → `SectorAnalysis` → `SectorRankingTable` 1W 열 / → `SectorDetailPanel` 1W 막대 / → Bubble 하위 탭 → `BubbleChart` → `SectorBubbleChart` 색(기간 1W일 때) / → Bump 하위 탭 → `BumpChart` 순위 기준 초과수익률 툴팁(기간 1W일 때) | 새로 생김. 라벨은 종목 단위와 다름(예: "섹터 1W(7일 기준)") | 항상 |
+| 종목 단위 1W 값 자체 | 위 종목 단위 표면(필터 바 입력 제외) | 정의 변경(`trading_days_5`). 지수 카드는 지수 일봉 행이 없으면 결측 | 항상 |
+| 섹터 단위 1W 값 자체 | 위 섹터 단위 표면 | **바뀌지 않음**(D2=label) | — |
 
 ## 4. 제외 항목
 
@@ -192,8 +206,8 @@ REQ 16개(Tier M 상한 16). 구현 방법(함수명·클래스·API 스키마)�
 ### Out of Scope — 주봉 적재와 격자
 
 - `my_chart/db/weekly.py`, `my_chart/price.py`, `my_chart/analysis/weekly_grid.py`를 수정하지 않는다. 잔존 행은 적재 결함이 아니고 1W에 영향이 없음을 조사로 확인했다(research.md §2).
-- 상장폐지 종목을 적재 단계에서 자동 삭제하는 기능은 만들지 않는다(D4 선택지 b, 채택 시 SPEC 개정 필요).
-- 운영 DB 쓰기는 run 단계 검증에 포함하지 않는다. 정리 스크립트의 운영 DB 실행은 사용자가 직접 결정한다.
+- 상장폐지 종목을 적재 단계에서 자동 삭제하는 기능은 만들지 않는다(D4b=(a)).
+- 운영 DB 쓰기는 이 SPEC에 포함하지 않는다. 정리 스크립트의 운영 DB 실행은 이 SPEC 밖에서 사용자가 정한다(D4a).
 
 ### Out of Scope — 1W 표면이 아닌 것
 
@@ -207,6 +221,15 @@ REQ 16개(Tier M 상한 16). 구현 방법(함수명·클래스·API 스키마)�
 - 종목 표 거래대금 열의 집계 구간(`anchor(t,7)`, `backend/services/stage_service.py:171-176`)은 1W라는 이름으로 표시되지 않으므로 이 SPEC에서 다루지 않는다.
 - 주봉 12-01 종가와 일봉 12-01 종가가 487종목에서 다른 현상은 관측으로만 기록한다(research.md §3.4). 원인 조사와 수정은 후속 카드로 올린다.
 
+### Out of Scope — 고르지 않은 결정 선택지
+
+- 업데이트 완료 안내 띠와 "지금 갱신" 동작(D5=C), 공용 캐시 화면만 재조회(D5=B)는 만들지 않는다.
+- 숨은 차트 셀까지 신호 때 재조회하는 동작(D5-셀 (b))은 만들지 않는다.
+- 완성 주봉 정의(D1=B)와 정의 유지 + 라벨만(D1=C)은 채택하지 않았다.
+- 섹터 1W를 종목 정의로 맞추는 변경(D2=align)은 하지 않는다.
+- 이전 1W(`weekly_bar`)를 별도 라벨로 남기는 표시(D3=keep), 기존 `stock_meta.chg_1w`의 출처 교체(D3b=(ii))는 하지 않는다.
+- 저장 후 경과 시간만으로 오래됨을 판정하는 규칙(D6 (ii)·(iii))은 쓰지 않는다. 테마 탭이 열려 있는 동안 경과 시간 문구를 주기적으로 다시 그리는 동작도 만들지 않는다.
+
 ### Out of Scope — 기타
 
 - `compute_rrg_data`의 `weeks<=0` 경로가 잔존 날짜까지 세는 문제(`my_chart/analysis/sector_advanced.py:450-455`)는 관측만 기록한다. 화면 결함으로 확인되지 않았다.
@@ -216,4 +239,5 @@ REQ 16개(Tier M 상한 16). 구현 방법(함수명·클래스·API 스키마)�
 
 - 카드 t37 원문, 근거 장부 `swing-scan-feedback-2026-12-01.md` v3 §3 S4와 장부 행 F01·F02·F08·F12.
 - 조사 근거: `research.md`, `evidence/`. 결정 선택지와 계획: `plan.md`. 검증: `acceptance.md`. 1회차 감사: `plan-audit.md`.
+- 병합 순서: 카드 t38(SPEC-THEME-TAGS-001)이 먼저 병합된다(`plan.md` §F2).
 - 관련 설계: SPEC-SECTOR-GRID-001(정규 주봉 격자, REQ-SGR-010 supersede), SPEC-SECTOR-UX-001(데이터 적재 계층·TTL·⟳ 새로고침), SPEC-NAVER-THEME-003(REQ-NT3-015/016), SPEC-DAILY-INDEX-001(일봉 지수 테이블).
