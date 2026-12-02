@@ -12,6 +12,8 @@ import { buildQueryKey, useQuery } from '../../contexts/DataLoadContext'
 import { DataStatusBar } from '../common/DataStatusBar'
 import { EmptyStateWithCause } from '../common/EmptyStateWithCause'
 import { filterCandidates } from './stockFilter'
+import { WeakBaseListBar } from './WeakBaseListBar'
+import type { WeakBaseListId } from './WeakBaseListBar'
 import { usePublishVisibleCount } from '../../contexts/ScreenContext'
 import { useThemeTags } from './useThemeTags'
 import { ThemeTagsCollectBar } from './ThemeTagsCollectBar'
@@ -52,6 +54,9 @@ export function StockExplorer(): ReactElement {
   const [stageFilter, setStageFilter] = useState<number | 'unclassified' | null>(null)
   // sectorFilter 는 지역 상태가 아니다 — 스코프 추종 토글이 true 일 때만 전역 selectedSector 로 필터 (AC-SUX-007).
   const sectorFilter = sectorScopeFollow ? selectedSector : null
+  // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-012 (D1=A) — 목록 칩 상태. 기본은 꺼짐(null)이고
+  // 꺼진 상태의 표·열·푸터는 이 SPEC 이전과 같다(REQ-WBL-016).
+  const [weakBaseList, setWeakBaseList] = useState<WeakBaseListId | null>(null)
   const [selectedStocks, setSelectedStocks] = useState<Set<string>>(new Set())
   // @MX:NOTE: 행이 아니라 컨테이너가 태그를 넘긴다 — 웨이브 3 전례(pbg_thresholds 미전달), AC-TTG-010
   const themeTags = useThemeTags(activeTab === 'stock-explorer')
@@ -161,7 +166,7 @@ export function StockExplorer(): ReactElement {
   const visibleRows = data
     ? filterCandidates(
         data.all_stocks?.length ? data.all_stocks : data.stage2_candidates,
-        { stageFilter, sectorFilter, marketFilter: market },
+        { stageFilter, sectorFilter, marketFilter: market, weakBaseList },
       )
     : null
 
@@ -247,6 +252,16 @@ export function StockExplorer(): ReactElement {
 
       <ThemeTagsCollectBar themeTags={themeTags} />
 
+      {/* SPEC-WEAK-BASE-LISTS-001 REQ-WBL-012 (D1=A) — 목록 선택 칩. 응답 메타가
+          없으면 칩 바는 렌더되지 않는다(선택 필드). 컨테이너가 응답의 메타를 실제로
+          넘긴다 — 웨이브 3 전례(pbg_thresholds 미전달) 재발 방지(AC-WBL-013). */}
+      <WeakBaseListBar
+        weakBaseThresholds={data.weak_base_thresholds ?? null}
+        activeList={weakBaseList}
+        onListChange={setWeakBaseList}
+      />
+
+
       {/* Stage distribution bar — AC-SUX-029: sectorScopeFollow 시 선택 섹터 분포(by_sector) 사용 */}
       <StageDistributionBar
         distribution={sectorDistribution ?? data.distribution}
@@ -272,6 +287,10 @@ export function StockExplorer(): ReactElement {
             sectorFilter
               ? { label: `섹터 ${sectorFilter}`, actionLabel: '[섹터 스코프 해제]', onClear: () => setSectorScopeFollow(false) }
               : null,
+            // SPEC-WEAK-BASE-LISTS-001 (REQ-WBL-012) — 목록 칩이 막은 조건도 이름으로 보인다.
+            weakBaseList
+              ? { label: weakBaseList === 'collapsed' ? '무너진 옛 주도주' : '베이스 후보', actionLabel: '[목록 칩 해제]', onClear: () => setWeakBaseList(null) }
+              : null,
           ]}
         />
       )}
@@ -292,6 +311,11 @@ export function StockExplorer(): ReactElement {
           collapseLevel={collapseLevel}
           pbgThresholds={data.pbg_thresholds ?? null}
           themeTags={themeTags}
+          // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-012/013 — 목록 칩 상태와 임계값 메타를
+          // 표에 실제로 넘긴다(컨테이너 렌더 규칙). weak_base 값은 candidates 안에
+          // 실려 같이 온다.
+          weakBaseList={weakBaseList}
+          weakBaseThresholds={data.weak_base_thresholds ?? null}
           // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/010) — stage 응답 루트의 1W 정의·구간을
           // 표에 넘긴다(컨테이너 렌더 규칙 — 응답 필드는 컨테이너가 자식에게 전달).
           w1Definition={data}

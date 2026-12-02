@@ -31,3 +31,17 @@ export function hiddenColumnKeys(collapseLevel: number): ReadonlySet<string> {
   const n = Math.max(0, Math.min(COLLAPSE_ORDER.length, collapseLevel))
   return new Set(COLLAPSE_ORDER.slice(0, n))
 }
+
+// SPEC-WEAK-BASE-LISTS-001 REQ-WBL-014 — 목록 모드의 새 근거 열 키(이 상수 한 곳).
+// 목록이 켜졌을 때만 StockTable 이 이 열들을 기존 열 뒤에 더하고, 접기 단계
+// (hiddenColumnKeys) 결과에는 절대 나오지 않는다 — 새 근거 열은 접히지 않는
+// 열(목록 모드 한정)이다. COLLAPSE_ORDER·INVARIANT_COLUMN_KEYS 배열은 불변.
+export const WEAK_BASE_EXTRA_COLUMN_KEYS = [
+  'wb_rs_12m_13w_ago', // RS 13주 전 (무너진)
+  'wb_drawdown',       // 낙폭 — 52주 고점 대비 (무너진·베이스 공용)
+  'wb_slope',          // 30주선 기울기 (베이스)
+  'wb_box_width',      // 박스 폭 (베이스)
+  'wb_rs_3m_change',   // RS3M 변화 (베이스)
+] as const
+
+export type WeakBaseExtraColumnKey = (typeof WEAK_BASE_EXTRA_COLUMN_KEYS)[number]

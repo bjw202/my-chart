@@ -4,6 +4,11 @@ import type { Stage2Candidate, W1DefinitionFields } from '../../types/stage'
 // SPEC-DATA-FRESHNESS-001 REQ-DFR-009 — 1W 정의·구간 툴팁 문장은 types 의 한 곳.
 import { w1TooltipTitle } from '../../types/stage'
 import { COLLAPSE_ORDER, hiddenColumnKeys, INVARIANT_COLUMN_KEYS } from './stockTableColumns'
+// SPEC-WEAK-BASE-LISTS-001 REQ-WBL-013/014 — 목록별 새 근거 열(data-col-key "wb_*").
+// 접기 비대상 — 접기 단위 시험이 stockTableColumns.ts 의 WEAK_BASE_EXTRA_COLUMN_KEYS
+// 상수로 hiddenColumnKeys 결과에 없음을 검증한다.
+import type { WeakBaseListId } from './WeakBaseListBar'
+import type { WeakBaseMetric } from '../../types/stage'
 // D6 / AC-SUX-052: 셀 5상태는 공용 MetricCell 이 전담한다 (화면별 표기 발산 방지).
 import { MetricCell, percent1, percent2, rating0 } from '../common/MetricCell'
 // REQ-SDU-003: s2-strong 술어 임계값 상수 — 라벨 없던 술어에 상수 유래 title 을 붙인다.
@@ -51,6 +56,11 @@ interface StockTableProps {
   // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009, D1=A): 1W% 열의 정의·구간. 컨테이너가
   // stage 응답 루트에서 받아 넘긴다. 없으면 툴팁 없이 기존 표기만 유지한다.
   w1Definition?: W1DefinitionFields | null
+  // SPEC-WEAK-BASE-LISTS-001 (REQ-WBL-012/013): 목록 칩 상태와 임계값 메타. 컨테이너
+  // (StockExplorer)가 실제로 넘긴다 — 웨이브 3 배선 누락 전례 재발 방지.
+  // weak_base 값 자체는 candidates 의 각 행에 실려 온다.
+  weakBaseList?: WeakBaseListId | null
+  weakBaseThresholds?: Record<string, number> | null
 }
 
 type SortKey = 'name' | 'market' | 'stage' | 'rs_12m' | 'chg_1m' | 'volume_ratio'
@@ -134,6 +144,59 @@ const RS_REASON_TITLE: Record<NonNullable<Stage2Candidate['rs_missing_reason']>,
   excluded: 'RS 순위 계산 대상에서 제외됐습니다',
 }
 
+// SPEC-WEAK-BASE-LISTS-001 (REQ-WBL-013) — 새 근거 열 결측 칸의 사유 문장(칸 설명
+// title). 이유 코드는 백엔드 weak_base.py 의 코드와 같다.
+const WB_REASON_TITLE: Record<string, string> = {
+  missing_rs_13w: '13주 전 RS 등급을 계산할 수 없다(이력 부족 등)',
+  missing_rs_now: '기준일 RS 등급 행이 없다',
+  missing_avg_tv: '5일 평균 거래대금이 결측이다',
+  missing_drawdown: '52주 고점(MAX52)이 결측이라 낙폭을 계산할 수 없다',
+  missing_slope_state: '30주선 기울기 상태가 결측이다',
+  missing_box_width: '13주 박스 폭을 계산할 수 없다(이력 부족 등)',
+  missing_rs_3m_change: 'RS 3개월 등급의 현재 또는 13주 전 값이 결측이다',
+  calc_unavailable: '계산 예외로 판정을 건너뛰었다',
+  no_valid_members: '유효한 구성 종목이 없다',
+}
+
+function wbReasonTitle(metric: WeakBaseMetric | undefined): string {
+  const reason = metric?.reason
+  return reason ? (WB_REASON_TITLE[reason] ?? reason) : '결측'
+}
+
+// 결측이 아니면 형식화된 값을, 결측이면 "—" + 사유 title 을 그린다(REQ-WBL-013).
+function WbMetricCell({ metric, format }: {
+  metric: WeakBaseMetric | undefined
+  format: (n: number) => string
+}): ReactElement {
+  const v = metric?.value
+  if (v == null || typeof v !== 'number') {
+    return <span title={wbReasonTitle(metric)}>—</span>
+  }
+  return <span>{format(v)}</span>
+}
+
+// 30주선 기울기 칸 — 값(sma30_slope_4w_pct)과 상태 라벨을 함께 보인다(REQ-WBL-013).
+const SLOPE_STATE_LABEL: Record<string, string> = {
+  rising: '상승',
+  flat: '평평',
+  falling: '하락',
+}
+
+function WbSlopeCell({ candidate }: { candidate: Stage2Candidate }): ReactElement {
+  const slope = candidate.weekly30?.sma30_slope_4w_pct
+  const state = candidate.weekly30?.slope_state
+  if (slope?.value == null || state?.value == null) {
+    const reason = slope?.reason ?? state?.reason
+    return <span title={reason ? (WB_REASON_TITLE[reason] ?? reason) : '결측'}>—</span>
+  }
+  const label = SLOPE_STATE_LABEL[state.value] ?? state.value
+  return (
+    <span title={`30주선 4주 기울기 — ${slope.value.toFixed(2)}% (${label})`}>
+      {slope.value.toFixed(2)}% {label}
+    </span>
+  )
+}
+
 export function StockTable({
   candidates,
   stageFilter,
@@ -146,6 +209,8 @@ export function StockTable({
   pbgThresholds = null,
   themeTags,
   w1Definition = null,
+  weakBaseList = null,
+  weakBaseThresholds = null,
 }: StockTableProps): ReactElement {
   const [sortKey, setSortKey] = useState<SortKey>('rs_12m')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
@@ -160,7 +225,25 @@ export function StockTable({
   }
 
   // 모집단 판정은 stockFilter.ts 단일 출처를 쓴다 — 푸터 종목 수도 같은 술어를 통과한다.
-  const filtered = filterCandidates(candidates, { stageFilter, sectorFilter, marketFilter })
+  const filtered = filterCandidates(candidates, { stageFilter, sectorFilter, marketFilter, weakBaseList })
+
+  // SPEC-WEAK-BASE-LISTS-001 (REQ-WBL-013): 목록이 켜졌을 때만 기존 열 뒤에 그 목록의
+  // 새 근거 열을 더한다. 꺼진 상태(weakBaseList=null)의 표·열·순서는 이 SPEC 이전과
+  // 같다(REQ-WBL-016).
+  const showCollapsedColumns = weakBaseList === 'collapsed'
+  const showBaseColumns = weakBaseList === 'base'
+  const drawdownTitle = weakBaseThresholds != null && weakBaseThresholds.drawdown_max_pct != null
+    ? `52주 고점 대비 낙폭 ${weakBaseThresholds.drawdown_max_pct}% 이하`
+    : '52주 고점 대비 낙폭'
+  const rs13wTitle = weakBaseThresholds != null && weakBaseThresholds.rs_12m_strong_min != null
+    ? `13주 전 RS 등급 (목록 기준 ${weakBaseThresholds.rs_12m_strong_min} 이상)`
+    : '13주 전 RS 등급'
+  const boxTitle = weakBaseThresholds != null && weakBaseThresholds.box_width_max_pct != null
+    ? `13주 박스 폭 ${weakBaseThresholds.box_width_max_pct}% 이내`
+    : '13주 박스 폭'
+  const rs3mTitle = weakBaseThresholds != null && weakBaseThresholds.rs_3m_change_min != null
+    ? `RS 3개월 등급 변화 +${weakBaseThresholds.rs_3m_change_min}포인트 이상`
+    : 'RS 3개월 등급 변화'
 
   // Apply sorting
   const sorted = [...filtered].sort((a, b) => {
@@ -257,6 +340,22 @@ export function StockTable({
             <th data-col-key="ud_tv_ratio" data-collapsed={colHidden('ud_tv_ratio') || undefined}>
               상승/하락 대금비
             </th>
+            {/* SPEC-WEAK-BASE-LISTS-001 (REQ-WBL-013): 목록이 켜졌을 때만 기존 열 뒤에
+                새 근거 열을 더한다(D2=A). 새 열은 접기 비대상(REQ-WBL-014)이다. */}
+            {showCollapsedColumns && (
+              <>
+                <th data-col-key="wb_rs_12m_13w_ago" title={rs13wTitle}>RS 13주 전</th>
+                <th data-col-key="wb_drawdown" title={drawdownTitle}>낙폭</th>
+              </>
+            )}
+            {showBaseColumns && (
+              <>
+                <th data-col-key="wb_slope" title="30주선 4주 기울기(%)와 상태">30주선 기울기</th>
+                <th data-col-key="wb_box_width" title={boxTitle}>박스 폭</th>
+                <th data-col-key="wb_rs_3m_change" title={rs3mTitle}>RS3M 변화</th>
+                <th data-col-key="wb_drawdown" title={drawdownTitle}>낙폭</th>
+              </>
+            )}
             <th>Check</th>
           </tr>
         </thead>
@@ -443,6 +542,34 @@ export function StockTable({
                 >
                   <MetricCell value={c.ud_tv_ratio?.value ?? null} format={(n) => n.toFixed(2)} />
                 </td>
+                {/* SPEC-WEAK-BASE-LISTS-001 (REQ-WBL-013): 목록별 근거 열 셀. 결측 칸은
+                    "—"이고 칸 설명(title)에 이유 코드 설명이 있다. */}
+                {showCollapsedColumns && (
+                  <>
+                    <td data-col-key="wb_rs_12m_13w_ago">
+                      <WbMetricCell metric={c.weak_base?.rs_12m_13w_ago} format={(n) => n.toFixed(0)} />
+                    </td>
+                    <td data-col-key="wb_drawdown">
+                      <WbMetricCell metric={c.weak_base?.drawdown_52w_pct} format={(n) => `${n.toFixed(1)}%`} />
+                    </td>
+                  </>
+                )}
+                {showBaseColumns && (
+                  <>
+                    <td data-col-key="wb_slope">
+                      <WbSlopeCell candidate={c} />
+                    </td>
+                    <td data-col-key="wb_box_width">
+                      <WbMetricCell metric={c.weak_base?.box_width_13w_pct} format={(n) => `${n.toFixed(1)}%`} />
+                    </td>
+                    <td data-col-key="wb_rs_3m_change">
+                      <WbMetricCell metric={c.weak_base?.rs_3m_change} format={(n) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}`} />
+                    </td>
+                    <td data-col-key="wb_drawdown">
+                      <WbMetricCell metric={c.weak_base?.drawdown_52w_pct} format={(n) => `${n.toFixed(1)}%`} />
+                    </td>
+                  </>
+                )}
                 <td className="checklist-cell">
                   <CheckDot pass={checklist.ma} label="MA Aligned (close > SMA50 > SMA200)" checkKey="ma" />
                   <CheckDot pass={checklist.vol} label="Vol Surge (ratio ≥ 1.5)" checkKey="vol" />

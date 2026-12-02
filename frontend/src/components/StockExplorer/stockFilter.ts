@@ -17,11 +17,29 @@ export interface StockFilterState {
   sectorFilter: string | null
   // AC-SUX-018/054: 헤더 시장 토글 — 'all' 이면 필터하지 않는다.
   marketFilter?: 'all' | 'kospi' | 'kosdaq'
+  // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-012 (D1=A) — 목록 칩. 'collapsed'=무너진 옛
+  // 주도주, 'base'=베이스 후보, null=목록 필터 없음. 판정 value가 true인 종목만
+  // 통과하고 결측(null)·false는 제외된다(판정 null 종목은 제외 — AC-WBL-010).
+  weakBaseList?: 'collapsed' | 'base' | null
+}
+
+/** SPEC-WEAK-BASE-LISTS-001 — 목록 칩의 판정 읽기. value가 정확히 true인 종목만
+ * 통과한다(결측 null·미완 false는 제외). weak_base 필드 자체가 없는 응답이면
+ * 통과 종목이 없다(선택 필드 — 기존 응답 소비자는 기존과 같게 동작). */
+export function weakBaseListPasses(
+  c: Stage2Candidate,
+  weakBaseList: 'collapsed' | 'base' | null,
+): boolean {
+  if (weakBaseList === null) return true
+  const judgment = weakBaseList === 'collapsed'
+    ? c.weak_base?.collapsed_leader
+    : c.weak_base?.base_candidate
+  return judgment?.value === true
 }
 
 export function filterCandidates(
   candidates: Stage2Candidate[],
-  { stageFilter, sectorFilter, marketFilter = 'all' }: StockFilterState,
+  { stageFilter, sectorFilter, marketFilter = 'all', weakBaseList = null }: StockFilterState,
 ): Stage2Candidate[] {
   return candidates.filter((c) => {
     if (stageFilter === 'unclassified') {
@@ -31,6 +49,7 @@ export function filterCandidates(
     }
     if (sectorFilter && c.sector_major !== sectorFilter) return false
     if (marketFilter !== 'all' && (c.market ?? '').toLowerCase() !== marketFilter) return false
+    if (!weakBaseListPasses(c, weakBaseList)) return false
     return true
   })
 }

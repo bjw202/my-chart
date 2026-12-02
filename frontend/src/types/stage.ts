@@ -66,6 +66,27 @@ export interface Stage2Candidate {
   // (백엔드 StageStock.rs_missing_reason 짝). 등급이 있으면 null/undefined.
   // rs_12m 은 0.0 유지다(REQ-NLG-006) — 사유는 이 필드로만 전달한다.
   rs_missing_reason?: 'halted' | 'insufficient_history' | 'excluded' | null
+  // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-001 — 약세·베이스 판정·근거(3상태). 선택 필드
+  // 로, 없는 응답(undefined)을 받아도 기존 클라이언트는 기존과 같게 동작한다.
+  weak_base?: WeakBase | null
+}
+
+// SPEC-WEAK-BASE-LISTS-001 REQ-WBL-001 — 약세·베이스 값의 3상태({value, reason}).
+// value 는 수(근거값) 또는 불리언(판정) 또는 null(결측). 결측이면 value: null + 이유
+// 코드이고 0·빈 문자열·false 로 채우지 않는다(REQ-WBL-010).
+export interface WeakBaseMetric {
+  value: number | boolean | null
+  reason: string | null
+}
+
+// 종목별 약세·베이스 판정과 근거값 — 백엔드 StageStock.weak_base 짝. 모두 선택 필드.
+export interface WeakBase {
+  rs_12m_13w_ago?: WeakBaseMetric
+  box_width_13w_pct?: WeakBaseMetric
+  drawdown_52w_pct?: WeakBaseMetric
+  rs_3m_change?: WeakBaseMetric
+  collapsed_leader?: WeakBaseMetric
+  base_candidate?: WeakBaseMetric
 }
 
 // SPEC-PRICE-BADGES-001 — 가격 구조 배지 결측 3상태({value, reason}).
@@ -127,6 +148,9 @@ export interface StageOverviewResponse {
   w1_label?: string | null
   w1_window_start?: string | null
   w1_window_end?: string | null
+  // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-008 — 약세·베이스 임계값 메타(85·60·−20·30·5·
+  // 섹터 방향 경계 1.0 + leader_floor 복사). 프론트는 이 메타로만 임계값을 안다.
+  weak_base_thresholds?: Record<string, number> | null
 }
 
 // SPEC-DATA-FRESHNESS-001 REQ-DFR-009 — 1W 정의 메타(응답 루트 추가 필드의 프런트형).
