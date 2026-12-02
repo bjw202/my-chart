@@ -29,6 +29,51 @@ def _pct_or_zero(m: MetricValue) -> float:
     return round(m.value, 2) if m.value is not None else 0.0
 
 
+def _apply_group_metrics(item, g) -> None:
+    """그룹 지표 1건을 섹터 표 두 표면(SectorRankItem·SectorAggregateModel)에 나른다.
+    값은 같게 — AC-VLD-004d 가 두 표면 일치를 검사한다. 원시 값(무반올림)을 넣는다 —
+    AC-VLD-012a 의 비중 합 100%(허용 오차 1e-9)이 반올림으로 깨지지 않게 한다."""
+    from backend.schemas.envelope import tv_metric_model, tv_str_metric_model
+
+    item.tv_leader_name = tv_str_metric_model(g.leader)
+    item.tv_top1_share = tv_metric_model(g.top1_share)
+    item.tv_concentrated = g.concentrated
+    item.tv_single_member = g.single_member
+    item.tv_breadth_5d = tv_metric_model(g.breadth)
+    item.tv_multiple_5d_60d = tv_metric_model(g.multiple)
+    item.group_action = g.action
+    item.tv_share_change_1w = tv_metric_model(g.share_change)
+
+
+def _apply_tv_fields(response, *, weekly_db_path: str, daily_db_path: str | None,
+                     date: str, market: str) -> None:
+    """거래대금 지표를 응답 두 표면에 배선한다(SPEC-VALUE-LEADERS-001 M5).
+
+    계산 예외는 잡아 기존 필드를 지킨다 — Close/Change 열이 없는 구형 픽스처의
+    기존 회귀가 깨지지 않게 한다(인계 메모 §E.2 M5 참고). ``daily_db_path`` 가
+    없으면 아예 계산하지 않는다(전부 기본 결측).
+    """
+    if not daily_db_path:
+        return
+    try:
+        from my_chart.analysis import trading_value_metrics as tvm
+
+        snapshot = tvm.compute_tv_snapshot(
+            weekly_db_path, daily_db_path, date, market=market)
+        for item in response.sectors:
+            g = snapshot.group_metrics.get(item.name)
+            if g is not None:
+                _apply_group_metrics(item, g)
+        for model in response.data:
+            g = snapshot.group_metrics.get(model.name)
+            if g is not None:
+                _apply_group_metrics(model, g)
+        response.tv_thresholds, response.tv_windows = tvm.tv_response_meta(snapshot)
+    except Exception as exc:
+        logger.warning(
+            "섹터 표 거래대금 지표 계산을 건너뛴다 — %s: %s", type(exc).__name__, exc)
+
+
 def _rank_item(a: SectorAggregate) -> SectorRankItem:
     """순위가 매겨진 집계 1건 → 하위 호환 ``SectorRankItem``(반올림은 직렬화 시점 1회).
 
@@ -119,7 +164,7 @@ def get_sector_ranking(
     grid = compute_weekly_grid(weekly_db_path, as_of)
     partial = grid.latest.is_partial_week if grid.latest is not None else None
 
-    return SectorRankingResponse(
+    response = SectorRankingResponse(
         date=date,
         sectors=sector_items,
         **envelope_fields(
@@ -135,3 +180,7 @@ def get_sector_ranking(
             baseline_date=agg.baseline_date,
         ),
     )
+    _apply_tv_fields(
+        response, weekly_db_path=weekly_db_path, daily_db_path=daily_db_path,
+        date=date, market=market)
+    return response

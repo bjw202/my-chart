@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from typing import Any
 
-from backend.schemas.envelope import EnvelopeMixin
+from pydantic import BaseModel, Field
+
+from backend.schemas.envelope import EnvelopeMixin, MetricValueModel
 
 
 class StageDistribution(BaseModel):
@@ -58,6 +60,14 @@ class StageStock(BaseModel):
     weight_in_sector: float | None = None
     trading_value: float | None = None
     near_52w_high: bool | None = None
+    # SPEC-VALUE-LEADERS-001 — 종목 거래대금 지표(design.md §3). 서비스가 응답
+    # 생성 뒤 채운다. U(m) 밖 종목의 비중·순위는 not_in_group_universe 결측이다.
+    avg_tv_5d: MetricValueModel = Field(default_factory=MetricValueModel)
+    avg_tv_60d: MetricValueModel = Field(default_factory=MetricValueModel)
+    tv_share_in_group: MetricValueModel = Field(default_factory=MetricValueModel)
+    tv_rank_in_group: int | None = None
+    is_tv_leader: bool | None = None
+    ud_tv_ratio: MetricValueModel = Field(default_factory=MetricValueModel)
 
 
 # Keep backward-compatible alias
@@ -71,3 +81,7 @@ class StageOverviewResponse(EnvelopeMixin):
     by_sector: list[SectorStageBreakdown]
     stage2_candidates: list[StageStock]
     all_stocks: list[StageStock] = []
+    # SPEC-VALUE-LEADERS-001 — 응답 메타(REQ-VLD-016). EnvelopeMixin 이 아니라
+    # 응답 모델에 직접 둔다(기존 봉투 키 집합 검사 불변).
+    tv_thresholds: dict[str, float] | None = None
+    tv_windows: dict[str, Any] | None = None

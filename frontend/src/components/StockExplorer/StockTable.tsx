@@ -78,6 +78,28 @@ function getStageBadgeClass(candidate: Stage2Candidate): string {
   return 'stage-badge--s1'
 }
 
+// ---------------------------------------------------------------------------
+// SPEC-VALUE-LEADERS-001 (D-8): 종목 표 거래대금 3열 — 5일대금(억) · 거래대금비중(★) ·
+// 상승/하락 대금비. 결측 칸은 "—"이고 td title 에 이유 문장이 들어간다(D-4).
+// ---------------------------------------------------------------------------
+
+const TV_REASON_TITLE: Record<string, string> = {
+  insufficient_history: '거래 이력이 부족하다 (60거래일 미만 등)',
+  no_down_days: '하락일이 없다',
+  no_trades: '거래가 없었다',
+  not_in_group_universe: '그룹 유니버스 밖 종목 — 비중·순위 없음',
+}
+
+function tvCellTitle(
+  field: { value: number | null; reason: string | null } | undefined, label: string,
+): string | undefined {
+  if (field?.reason) {
+    const known = TV_REASON_TITLE[field.reason]
+    return `${label} — ${known ?? field.reason}`
+  }
+  return undefined
+}
+
 // @MX:NOTE: [AUTO] StockTable renders filtered/sorted stage candidates with multi-select support.
 // AC-SUX-031 (REQ-SUX-029/030): 1W%/1M%/3M%/섹터비중 4열 상설 + ⊤(weight_capped) 마커.
 // AC-SUX-061 (REQ-SUX-058): 좁은 화면 열 접기 — 섹터비중→Vol배→52W고 단일 상수 순서.
@@ -192,6 +214,16 @@ export function StockTable({
             <th data-col-key="weight_in_sector" data-collapsed={colHidden('weight_in_sector') || undefined}>
               섹터비중
             </th>
+            {/* SPEC-VALUE-LEADERS-001 (D-8): 거래대금 3열 — 좁은 화면에서 새 열부터 접힌다 */}
+            <th data-col-key="avg_tv_5d" data-collapsed={colHidden('avg_tv_5d') || undefined}>
+              5일대금(억)
+            </th>
+            <th data-col-key="tv_share_in_group" data-collapsed={colHidden('tv_share_in_group') || undefined}>
+              거래대금비중
+            </th>
+            <th data-col-key="ud_tv_ratio" data-collapsed={colHidden('ud_tv_ratio') || undefined}>
+              상승/하락 대금비
+            </th>
             <th>Check</th>
           </tr>
         </thead>
@@ -214,6 +246,9 @@ export function StockTable({
             if (colHidden('weight_in_sector') && c.weight_in_sector != null) {
               collapsedSummary.push(`섹터비중 ${(c.weight_in_sector * 100).toFixed(1)}%${c.weight_capped ? ' ⊤' : ''}`)
             }
+            if (colHidden('avg_tv_5d') && c.avg_tv_5d?.value != null) collapsedSummary.push(`5일대금 ${c.avg_tv_5d.value.toFixed(1)}억`)
+            if (colHidden('tv_share_in_group') && c.tv_share_in_group?.value != null) collapsedSummary.push(`거래대금비중 ${c.tv_share_in_group.value.toFixed(1)}%`)
+            if (colHidden('ud_tv_ratio') && c.ud_tv_ratio?.value != null) collapsedSummary.push(`상승/하락 대금비 ${c.ud_tv_ratio.value.toFixed(2)}`)
             if (colHidden('volume_ratio') && c.volume_ratio != null) collapsedSummary.push(`Vol배 ${c.volume_ratio.toFixed(2)}`)
             if (colHidden('near_52w_high')) collapsedSummary.push(`52W고 ${c.near_52w_high ? '근접' : '–'}`)
 
@@ -273,6 +308,35 @@ export function StockTable({
                   <MetricCell value={c.weight_in_sector} format={(n) => `${(n * 100).toFixed(1)}%`} />
                   {/* AC-SUX-031 (REQ-SUX-030): 상한 적용 종목 ⊤ 마커 (본문 상설) */}
                   {c.weight_capped && <span className="weight-cap-marker" aria-label="시총 상한 적용">⊤</span>}
+                </td>
+                {/* SPEC-VALUE-LEADERS-001 (D-8): 5일대금(억) */}
+                <td
+                  data-col-key="avg_tv_5d"
+                  data-collapsed={colHidden('avg_tv_5d') || undefined}
+                  title={tvCellTitle(c.avg_tv_5d, '5일 평균 거래대금')}
+                >
+                  <MetricCell value={c.avg_tv_5d?.value ?? null} format={(n) => n.toFixed(1)} />
+                </td>
+                {/* 거래대금비중 — 대장이면 ★ (AC-VLD-016 (4)) */}
+                <td
+                  data-col-key="tv_share_in_group"
+                  data-collapsed={colHidden('tv_share_in_group') || undefined}
+                  title={tvCellTitle(c.tv_share_in_group, '그룹 내 거래대금 비중')}
+                >
+                  <MetricCell value={c.tv_share_in_group?.value ?? null} format={(n) => `${n.toFixed(1)}%`} />
+                  {c.is_tv_leader === true && (
+                    <span className="tv-leader-star" data-testid="tv-leader-star" title="그룹 대장 — 1위이면서 5일 평균 거래대금 50억 이상">
+                      ★
+                    </span>
+                  )}
+                </td>
+                {/* 상승/하락 대금비 */}
+                <td
+                  data-col-key="ud_tv_ratio"
+                  data-collapsed={colHidden('ud_tv_ratio') || undefined}
+                  title={tvCellTitle(c.ud_tv_ratio, '상승일/하락일 거래대금 비')}
+                >
+                  <MetricCell value={c.ud_tv_ratio?.value ?? null} format={(n) => n.toFixed(2)} />
                 </td>
                 <td className="checklist-cell">
                   <CheckDot pass={checklist.ma} label="MA Aligned (close > SMA50 > SMA200)" checkKey="ma" />

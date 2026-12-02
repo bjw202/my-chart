@@ -64,6 +64,60 @@ const BADGE_TITLE: Record<NonNullable<WeightBadge>, string> = {
   E: '등가중',
 }
 
+// ---------------------------------------------------------------------------
+// SPEC-VALUE-LEADERS-001 (D-8·D-11): 그룹 거래대금 3열 — 그룹액션 · 쏠림 · 대금비중Δ.
+// 결측 칸은 "—"이고 td title 에 이유 문장이 들어간다(D-4). 대금비중Δ 의 툴팁·보조
+// 라벨은 "5거래일 변화"이며 "주간"이라는 낱말을 쓰지 않는다(D-11).
+// ---------------------------------------------------------------------------
+
+const TV_CONCENTRATION_THRESHOLD = 80
+
+const TV_REASON_TITLE: Record<string, string> = {
+  insufficient_history: '거래 이력이 부족하다 (60거래일 미만 등)',
+  zero_denominator: '분모가 0이다 (그룹 전체 거래정지 등)',
+  no_valid_members: '유효 구성원이 없다 (전 종목 거래정지)',
+  below_liquidity_floor: '1위 종목이 유동성 하한 미달',
+  not_in_group_universe: '그룹 유니버스 밖 종목',
+}
+
+function tvReasonTitle(
+  field: { reason: string | null } | undefined, prefix: string,
+): string | undefined {
+  if (field?.reason) {
+    const known = TV_REASON_TITLE[field.reason]
+    return `${prefix} — ${known ?? field.reason}`
+  }
+  return prefix
+}
+
+// AC-VLD-016 (9): 그룹액션 칸의 title 에 동반 상승 비율(%)과 배수(×)가 모두 있다.
+function groupActionTitle(sector: SectorRankItem): string | undefined {
+  if (sector.group_action == null) {
+    return tvReasonTitle(sector.tv_breadth_5d ?? sector.tv_multiple_5d_60d,
+      '그룹액션 판정 불가')
+  }
+  const breadth = sector.tv_breadth_5d?.value
+  const multiple = sector.tv_multiple_5d_60d?.value
+  const parts: string[] = ['그룹액션 조건: 동반 상승']
+  if (breadth != null) parts.push(`${breadth.toFixed(0)}%`)
+  if (multiple != null) parts.push(`· 배수 ${multiple.toFixed(1)}×`)
+  return parts.join(' ')
+}
+
+// AC-VLD-016 (10): 쏠림 칸 — 대장 이름 + 1위 비중 %, θc(80%) 이상 ⚠, 단일 종목 표지.
+function concentrationTitle(sector: SectorRankItem): string | undefined {
+  if (sector.tv_top1_share?.reason) {
+    return tvReasonTitle(sector.tv_top1_share, '쏠림 결측')
+  }
+  if (sector.tv_single_member === true) return '단일 종목 그룹 — 쏠림 경고 대상 아님'
+  return `1위 종목 거래대금 비중 (${TV_CONCENTRATION_THRESHOLD}% 이상이면 ⚠)`
+}
+
+// AC-VLD-016 (7): 대금비중Δ 툴팁은 "5거래일 변화"다("주간" 금지).
+function shareChangeTitle(sector: SectorRankItem): string | undefined {
+  return tvReasonTitle(sector.tv_share_change_1w, '섹터 거래대금 비중의 5거래일 변화(%p)')
+}
+
 // M7 (REQ-SDU-009): 활성 기간 → 수익률 열 필드 매핑. 세 열은 전부 유지된다(DEC-F4).
 const PERIOD_COLUMN_FIELD: Record<'1w' | '1m' | '3m', string> = {
   '1w': 'excess_w1',
@@ -190,6 +244,11 @@ export function SectorRankingTable({
                 )}
               </th>
             ))}
+            {/* SPEC-VALUE-LEADERS-001 (D-8): 그룹 거래대금 3열 — 기존 정렬 경로를
+                건드리지 않게 COLUMNS 밖에서 정적 헤더로 붙인다(정렬 불가). */}
+            <th style={{ textAlign: 'right' }} title="동반 상승·배수 조건 충족 여부">그룹액션</th>
+            <th style={{ textAlign: 'left' }} title={`대장 종목과 1위 거래대금 비중 (${TV_CONCENTRATION_THRESHOLD}% 이상 ⚠)`}>쏠림</th>
+            <th style={{ textAlign: 'right' }} title="섹터 거래대금 비중의 5거래일 변화(%p)">대금비중Δ</th>
           </tr>
         </thead>
         <tbody>
@@ -281,6 +340,53 @@ export function SectorRankingTable({
               </td>
               {/* Composite score (plan M4) */}
               <td style={{ textAlign: 'right' }}><MetricCell value={sector.composite_score} format={(n) => n.toFixed(2)} /></td>
+              {/* SPEC-VALUE-LEADERS-001 (D-8): 그룹액션 — ✓/✗/—, 툴팁에 동반 상승 %·배수 × */}
+              <td
+                className="tv-action-cell"
+                style={{ textAlign: 'right' }}
+                data-testid="tv-action-cell"
+                title={groupActionTitle(sector)}
+              >
+                {sector.group_action === true ? '✓' : sector.group_action === false ? '✗' : '—'}
+              </td>
+              {/* 쏠림 — 대장 이름 + 1위 비중 %, 80% 이상 ⚠, 단일 종목 표지 */}
+              <td
+                className="tv-concentration-cell"
+                style={{ textAlign: 'left' }}
+                data-testid="tv-concentration-cell"
+                title={concentrationTitle(sector)}
+              >
+                {sector.tv_leader_name?.value ?? '—'}
+                {sector.tv_top1_share?.value != null && (
+                  <span className="tv-top1-share"> {sector.tv_top1_share.value.toFixed(1)}%</span>
+                )}
+                {sector.tv_concentrated === true && (
+                  <span
+                    className="tv-concentration-warn"
+                    data-testid="tv-concentration-warn"
+                    title={`1위 비중 ${TV_CONCENTRATION_THRESHOLD}% 이상`}
+                  >
+                    ⚠
+                  </span>
+                )}
+                {sector.tv_single_member === true && (
+                  <span className="tv-single-member-marker" data-testid="tv-single-member-marker">
+                    단일
+                  </span>
+                )}
+              </td>
+              {/* 대금비중Δ — %p, 툴팁·보조 라벨 "5거래일 변화" (D-11) */}
+              <td
+                className="tv-share-change-cell"
+                style={{ textAlign: 'right' }}
+                data-testid="tv-share-change-cell"
+                title={shareChangeTitle(sector)}
+              >
+                <MetricCell
+                  value={sector.tv_share_change_1w?.value ?? null}
+                  format={(n) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}%p`}
+                />
+              </td>
             </tr>
           ))}
         </tbody>

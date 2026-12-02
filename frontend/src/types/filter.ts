@@ -36,6 +36,10 @@ export interface ScreenRequest {
   sectors: string[]
   codes: string[] // Stock codes to filter by (from cross-tab navigation)
   minervini_trend_template?: boolean | null
+  // SPEC-VALUE-LEADERS-001 (REQ-VLD-013·D-9): 5일 평균 거래대금 하한(억원).
+  // null = 필터 꺼짐(기존 스크린 동일). 음수는 백엔드 422. optional — 구 리터럴 호환
+  // (minervini_trend_template 과 같은 관용).
+  avg_tv_5d_min?: number | null
 }
 
 export interface StockItem {
@@ -84,4 +88,5 @@ export const DEFAULT_SCREEN_REQUEST: ScreenRequest = {
   sectors: [],
   codes: [],
   minervini_trend_template: null,
+  avg_tv_5d_min: null,
 }

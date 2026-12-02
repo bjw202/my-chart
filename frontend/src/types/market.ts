@@ -128,6 +128,17 @@ export interface SectorRankItem {
   composite_score: number
   rank: number
   rank_change: number | null   // AC-SUX-025: null = 신규 진입. 기존 number 호환
+  // SPEC-VALUE-LEADERS-001 (design.md §3·D-8): 그룹 거래대금 지표. 값 필드는
+  // {value, reason} 결측 3상태, 플래그는 true/false/null(판정 불가). 결측 칸은
+  // "—"이고 툴팁에 이유 문장이 들어간다. 전부 optional — 구 응답 호환.
+  tv_leader_name?: { value: string | null; reason: string | null }
+  tv_top1_share?: { value: number | null; reason: string | null }
+  tv_concentrated?: boolean | null
+  tv_single_member?: boolean | null
+  tv_breadth_5d?: { value: number | null; reason: string | null }
+  tv_multiple_5d_60d?: { value: number | null; reason: string | null }
+  group_action?: boolean | null
+  tv_share_change_1w?: { value: number | null; reason: string | null }
 }
 
 // 순위 대상 제외 섹터 (② 봉투 ExcludedSectorModel: sector/reason/count).

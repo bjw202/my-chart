@@ -41,6 +41,11 @@ class ScreenRequest(BaseModel):
         default=None,
         description="Minervini Trend Template 8조건 전체를 AND 결합으로 적용",
     )
+    # SPEC-VALUE-LEADERS-001 (REQ-VLD-013) — 5일 평균 거래대금 하한(억원).
+    # None 이면 필터 없이 기존 SQL 그대로고, 음수는 거부된다(D-9 기본 꺼짐).
+    avg_tv_5d_min: float | None = Field(
+        default=None, ge=0,
+        description="5일 평균 거래대금 하한(억원). None 이면 필터 없음")
 
 
 class StockItem(BaseModel):

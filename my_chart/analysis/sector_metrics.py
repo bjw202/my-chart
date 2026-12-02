@@ -753,6 +753,52 @@ def build_shared_inputs(
         registry_mapping=_load_registry_mapping(None))
 
 
+# @MX:ANCHOR: [AUTO] 화면 유니버스 U(m) 구조 조건의 공개 입구 — 섹터 표 집계(`_compute_sector_aggregates_core`
+#   807-819행)와 같은 구성원 술어. 전환 알림 거래대금 조건·그룹 거래대금 지표·종목 표 대장 조인이 쓴다.
+# @MX:REASON: 섹터 표와 술어가 갈라지면 섹터 표 대장과 종목 표 대장이 달라진다(SPEC-VALUE-LEADERS-001 A4-1).
+# @MX:SPEC: SPEC-VALUE-LEADERS-001
+def compute_group_universe(
+    weekly_db_path: str,
+    date: str,
+    daily_db_path: str | None = None,
+    market: str = "all",
+    registry_path: str | None = None,
+    shared: _SharedInputs | None = None,
+) -> dict[str, list[str]]:
+    """``{섹터: [종목]}`` — 섹터 표 집계가 구성원으로 받아들이는 종목(U(m) 구조 조건).
+
+    레지스트리 종목 ∩ 기준일 ``date`` 주봉 스냅숏 ∩ 유효 유니버스 ∩ 시장 필터, 지수 제외.
+    섹터 표 집계와 같은 술어이며 AG-5(구성원 5개 미만) 제외는 적용하지 않는다. "t 에 일봉
+    행이 있는 종목" 조건은 거래대금 계산 쪽이 더한다. 구성원이 없는 섹터는 담지 않는다.
+    """
+    sector_to_stocks, market_of = (
+        shared.registry_mapping if shared is not None
+        else _load_registry_mapping(registry_path))
+    universe = (
+        shared.universe if shared is not None
+        else _valid_universe(weekly_db_path, daily_db_path, registry_path, date))
+    conn = sqlite3.connect(weekly_db_path, check_same_thread=False)
+    try:
+        snapshot = {
+            str(r[0]) for r in conn.execute(
+                "SELECT DISTINCT Name FROM stock_prices WHERE Date = ?", (date,))}
+    finally:
+        conn.close()
+    market_key = (market or "all").lower()
+    out: dict[str, list[str]] = {}
+    for sector_name, stock_names in sector_to_stocks.items():
+        members = [
+            name for name in stock_names
+            if name in snapshot
+            and name not in _INDEX_NAMES
+            and (universe is None or name in universe)
+            and _market_matches(market_of.get(name), market_key)
+        ]
+        if members:
+            out[sector_name] = members
+    return out
+
+
 def _compute_sector_aggregates_core(
     weekly_db_path: str,
     date: str,

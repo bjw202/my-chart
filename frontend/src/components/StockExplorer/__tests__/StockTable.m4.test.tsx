@@ -69,9 +69,13 @@ describe('AC-SUX-031 — 종목 표 신규 열 (1W/1M/3M/섹터비중) 상설 �
   })
 })
 
-// AC-SUX-061 (REQ-SUX-058): 좁은 화면 열 접기 우선순위
-describe('AC-SUX-061 — 열 접기 순서 + 불변 열', () => {
-  it('collapseLevel 1 에서 섹터비중 열만 숨겨진다', () => {
+// AC-SUX-061 (REQ-SUX-058): 좁은 화면 열 접기 우선순위.
+// SPEC-VALUE-LEADERS-001 D-8(확정 결정, 2026-12-02): "새 열부터 접는다" — COLLAPSE_ORDER
+// 앞쪽에 거래대금 3열(5일대금→거래대금비중→상승/하락 대금비)이 왔다. 기존 3열
+// (섹터비중→Vol배→52W고)은 4~6순위로 밀렸고, 가로 스크롤 표시는 6열 전부 접힌
+// 단계(level >= COLLAPSE_ORDER.length)에서 켜진다.
+describe('AC-SUX-061 — 열 접기 순서 + 불변 열 (D-8로 거래대금 3열이 1~3순위)', () => {
+  it('collapseLevel 1 에서 5일대금 열만 숨겨진다', () => {
     render(
       <StockTable
         candidates={[makeCandidate()]}
@@ -82,12 +86,13 @@ describe('AC-SUX-061 — 열 접기 순서 + 불변 열', () => {
         collapseLevel={1}
       />,
     )
-    expect(document.querySelector('[data-col-key="weight_in_sector"]')?.getAttribute('data-collapsed')).toBe('true')
+    expect(document.querySelector('[data-col-key="avg_tv_5d"]')?.getAttribute('data-collapsed')).toBe('true')
+    expect(document.querySelector('[data-col-key="weight_in_sector"]')?.getAttribute('data-collapsed')).toBeFalsy()
     expect(document.querySelector('[data-col-key="volume_ratio"]')?.getAttribute('data-collapsed')).toBeFalsy()
     expect(document.querySelector('[data-col-key="near_52w_high"]')?.getAttribute('data-collapsed')).toBeFalsy()
   })
 
-  it('collapseLevel 2 에서 섹터비중 + Vol배 가 숨겨진다', () => {
+  it('collapseLevel 2 에서 5일대금 + 거래대금비중 이 숨겨진다', () => {
     render(
       <StockTable
         candidates={[makeCandidate()]}
@@ -98,12 +103,12 @@ describe('AC-SUX-061 — 열 접기 순서 + 불변 열', () => {
         collapseLevel={2}
       />,
     )
-    expect(document.querySelector('[data-col-key="weight_in_sector"]')?.getAttribute('data-collapsed')).toBe('true')
-    expect(document.querySelector('[data-col-key="volume_ratio"]')?.getAttribute('data-collapsed')).toBe('true')
-    expect(document.querySelector('[data-col-key="near_52w_high"]')?.getAttribute('data-collapsed')).toBeFalsy()
+    expect(document.querySelector('[data-col-key="avg_tv_5d"]')?.getAttribute('data-collapsed')).toBe('true')
+    expect(document.querySelector('[data-col-key="tv_share_in_group"]')?.getAttribute('data-collapsed')).toBe('true')
+    expect(document.querySelector('[data-col-key="weight_in_sector"]')?.getAttribute('data-collapsed')).toBeFalsy()
   })
 
-  it('collapseLevel 3 에서 세 접기 대상 열이 모두 숨겨지고 가로 스크롤 표시가 켜진다', () => {
+  it('collapseLevel 3 에서 거래대금 3열이 모두 숨겨진다 — 기존 3열은 4~6순위로 밀렸다', () => {
     const { container } = render(
       <StockTable
         candidates={[makeCandidate()]}
@@ -114,10 +119,12 @@ describe('AC-SUX-061 — 열 접기 순서 + 불변 열', () => {
         collapseLevel={3}
       />,
     )
-    expect(document.querySelector('[data-col-key="weight_in_sector"]')?.getAttribute('data-collapsed')).toBe('true')
-    expect(document.querySelector('[data-col-key="volume_ratio"]')?.getAttribute('data-collapsed')).toBe('true')
-    expect(document.querySelector('[data-col-key="near_52w_high"]')?.getAttribute('data-collapsed')).toBe('true')
-    expect(container.querySelector('.stock-table-wrapper')?.getAttribute('data-overflow-scroll')).toBe('true')
+    expect(document.querySelector('[data-col-key="avg_tv_5d"]')?.getAttribute('data-collapsed')).toBe('true')
+    expect(document.querySelector('[data-col-key="tv_share_in_group"]')?.getAttribute('data-collapsed')).toBe('true')
+    expect(document.querySelector('[data-col-key="ud_tv_ratio"]')?.getAttribute('data-collapsed')).toBe('true')
+    expect(document.querySelector('[data-col-key="weight_in_sector"]')?.getAttribute('data-collapsed')).toBeFalsy()
+    // 6열 전부 접힌 단계에서 가로 스크롤 표시가 켜진다(단일 상수 소유 규칙 유지).
+    expect(container.querySelector('.stock-table-wrapper')?.getAttribute('data-overflow-scroll')).toBeNull()
   })
 
   it('불변 열(1W%/1M%/3M%/Stage/RS/Name) 은 어떤 collapseLevel 에서도 숨겨지지 않는다', () => {

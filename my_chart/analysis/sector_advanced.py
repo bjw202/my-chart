@@ -6,6 +6,9 @@ weekly SQLite DB 데이터를 기반으로 동작한다.
 
 from __future__ import annotations
 
+import bisect
+import logging
+import os
 import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
@@ -15,6 +18,8 @@ from my_chart.analysis.stage_classifier import classify_stage, _compute_slope
 from my_chart.analysis.weekly_grid import compute_weekly_grid
 from my_chart.analysis.weighting import capped_weights_detail
 from my_chart.config import DEFAULT_DB_DAILY
+
+logger = logging.getLogger(__name__)
 
 # M6-gap G23 — AC-SAG-041 근접 신고가 판정. `sector_metrics._NH_THRESHOLD` /
 # `stage_service._NEAR_52W_THRESHOLD` 와 동일 관용(2% 이내).
@@ -558,8 +563,9 @@ def compute_sector_bubble(
         stock_meta vs registry), RS 결측(0-대체 vs 가용평균), 거래대금(주간 1봉
         Close*Volume[원] vs 일봉 VolumeWon 기간 합산[억]) 원천이 봉투와 다시 갈라진다.
 
-        삭제 금지 — ``detect_sector_transitions``(:951 근처)가 ``/market/overview``
-        경로에서 이 함수를 소비한다. 신규 사용도 금지.
+        SPEC-VALUE-LEADERS-001(AC-VLD-014) 이후 ``detect_sector_transitions`` 도 이 함수를
+        쓰지 않는다 — 전환 알림 거래대금 조건은 일봉 ``VolumeWon`` 주 창 비교
+        (:func:`_sector_tv_ratios`)로 바뀌었다. 삭제 금지(기존 특성 테스트가 참조), 신규 사용도 금지.
 
     Args:
         db_path: weekly SQLite DB 경로
@@ -966,6 +972,73 @@ def _transition_rankings(
     return _by_name(current_date), _by_name(prev_date)
 
 
+#: 전환 알림 조건 4 기준(design.md §4.1) — 비율이 이 값 이상이면 강세, 이 값 이하이면 약세.
+_TV_STRONG_RATIO = 1.5
+_TV_WEAK_RATIO = 0.5
+#: 조건 4가 쓰는 주 창 수(현재 1 + 기준 4)와 그 경계에 필요한 격자 날짜 수.
+_TV_WINDOWS = 5
+
+
+# @MX:NOTE: [AUTO] 전환 알림 조건 4 원천 — 일봉 `VolumeWon`(억원) 주 창 일평균 합. 종전에는 주봉
+#   1봉 종가×거래량을 기준값=현재값으로 비교해 비율이 늘 1.0 이었다(신호가 절대 안 나옴).
+#   일평균으로 비교하므로 공휴일로 짧은 주가 가짜 급감을 만들지 않는다(AC-VLD-014c).
+#   구성원은 섹터 표 소속 U(all)(레지스트리)이며 다섯 창 모두 같은 집합이다(AC-VLD-014d).
+# @MX:SPEC: SPEC-VALUE-LEADERS-001
+def _sector_tv_ratios(
+    db_path: str, grid_dates: list[str], daily_db_path: str | None,
+) -> dict[str, float]:
+    """섹터명 → R = V_1 ÷ mean(V_2..V_5). 평가할 수 없는 섹터는 담지 않는다.
+
+    주 창 k = 일봉 거래일 달력의 (G[−k−1], G[−k]] 구간(k=1 현재 주, 2..5 기준 4주).
+    V_k = 창 k 동안 구성원 ``VolumeWon`` 합 ÷ 창 k 거래일 수(행 없는 종목·날은 0 기여).
+
+    건너뜀(빈 dict): 격자 날짜 6개 미만, ``daily_db_path is None``, 어느 창이든 거래일 0.
+    섹터 단위 건너뜀: 기준값 B == 0. 일봉 파일이 없으면 ``FileNotFoundError`` 를 낸다
+    (``sqlite3.connect`` 가 빈 파일을 새로 만들지 않게) — 호출부가 경고로 남긴다.
+    """
+    dates = list(grid_dates[-(_TV_WINDOWS + 1):])
+    if len(dates) < _TV_WINDOWS + 1 or daily_db_path is None:
+        return {}
+    if not os.path.exists(daily_db_path):
+        raise FileNotFoundError(daily_db_path)
+
+    # 순환 import 방지 — `_transition_rankings` 와 같은 관용
+    from my_chart.analysis.sector_metrics import compute_group_universe  # noqa: PLC0415
+
+    members_by_sector = compute_group_universe(db_path, dates[-1], daily_db_path)
+
+    conn = sqlite3.connect(daily_db_path)
+    try:
+        rows = conn.execute(
+            "SELECT Name, Date, VolumeWon FROM stock_prices WHERE Date > ? AND Date <= ?",
+            (dates[0], dates[-1]),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    # 창 인덱스 w(0..4) = (dates[w], dates[w+1]]. w=4 가 현재 주.
+    trading_days: list[set[str]] = [set() for _ in range(_TV_WINDOWS)]
+    tv_by_window: list[dict[str, float]] = [{} for _ in range(_TV_WINDOWS)]
+    for name, d, volume_won in rows:
+        w = bisect.bisect_left(dates, d) - 1
+        trading_days[w].add(d)
+        tv_by_window[w][name] = tv_by_window[w].get(name, 0.0) + float(volume_won or 0.0)
+    if any(not days for days in trading_days):
+        return {}
+
+    ratios: dict[str, float] = {}
+    for sector_name, members in members_by_sector.items():
+        v = [
+            sum(tv_by_window[w].get(n, 0.0) for n in members) / len(trading_days[w])
+            for w in range(_TV_WINDOWS)
+        ]
+        baseline = sum(v[:-1]) / (_TV_WINDOWS - 1)
+        if baseline == 0:
+            continue
+        ratios[sector_name] = v[-1] / baseline
+    return ratios
+
+
 def detect_sector_transitions(db_path: str, daily_db_path: str | None = None) -> SectorAlerts:
     """섹터 강세/약세 전환을 감지한다.
 
@@ -973,7 +1046,7 @@ def detect_sector_transitions(db_path: str, daily_db_path: str | None = None) ->
       1. 4주간 순위 3단계 이상 상승
       2. 4주간 RS 평균 10포인트 이상 상승
       3. 4주간 Stage 2 비율 10%p 이상 상승
-      4. 거래대금 4주 평균 대비 1.5배 이상
+      4. 거래대금 4주 평균 대비 1.5배 이상 (현재 주 일평균 ÷ 직전 4주 일평균의 평균)
       5. RRG 사분면이 Lagging/Improving → Leading으로 이동
 
     약세 전환(emerging weakness): 3개 이상 조건 충족 시
@@ -988,6 +1061,7 @@ def detect_sector_transitions(db_path: str, daily_db_path: str | None = None) ->
         daily_db_path: 일봉 DB 경로(시총가중 원천). ``None`` 이면 시총 결측 → 등가중
             폴백(표 집계와 같은 규칙). 순위·RS·Stage 2 는 섹터 표와 같은
             ``compute_sector_aggregates(period=None)`` 값이다(:func:`_transition_rankings`).
+            거래대금 조건(4)의 원천이기도 하다 — ``None`` 이면 조건 4를 평가하지 않는다.
 
     Returns:
         SectorAlerts (강세/약세 전환 섹터 목록)
@@ -1020,16 +1094,14 @@ def detect_sector_transitions(db_path: str, daily_db_path: str | None = None) ->
     except Exception:
         rrg_by_name = {}
 
-    # 섹터별 거래대금: 현재 vs 4주 전 평균
+    # 섹터별 거래대금 비율 R = 현재 주 일평균 ÷ 직전 4주 일평균의 평균 (design.md §4, D-13).
+    # 계산 예외는 조건 4만 모든 섹터에서 건너뛰고 경고를 남긴다(순위·RRG 처리와 무관).
     try:
-        current_bubbles = compute_sector_bubble(db_path, period="1w")
-        current_tv_by_name = {b.name: b.trading_value for b in current_bubbles}
-        # 4주 전 거래대금 근사: sector_bubble은 최신 날짜만 지원하므로
-        # 현재 값과 비교할 기준값으로 현재 평균 사용 (근사)
-        prev_tv_by_name: dict[str, float] = current_tv_by_name  # 단순화된 근사
-    except Exception:
-        current_tv_by_name = {}
-        prev_tv_by_name = {}
+        tv_ratio_by_name = _sector_tv_ratios(db_path, grid.dates, daily_db_path)
+    except Exception as exc:
+        logger.warning(
+            "섹터 전환 알림 거래대금 조건을 건너뛴다 — %s: %s", type(exc).__name__, exc)
+        tv_ratio_by_name = {}
 
     emerging_leaders: list[SectorAlert] = []
     weakening_sectors: list[SectorAlert] = []
@@ -1045,12 +1117,8 @@ def detect_sector_transitions(db_path: str, daily_db_path: str | None = None) ->
         prev_rs = prev.rs_avg if prev else cur_rs
         cur_stage2 = cur.stage2_pct
         prev_stage2 = prev.stage2_pct if prev else cur_stage2
-        cur_tv = current_tv_by_name.get(sector_name, 0.0)
-        # 거래대금 비교를 위한 이전 값 (없으면 현재 값으로 동일 처리)
-        prev_tv = prev_tv_by_name.get(sector_name, cur_tv)
-
-        # 거래대금 평균 계산 (이전 4주 평균 근사)
-        avg_tv = (cur_tv + prev_tv) / 2 if prev_tv > 0 else cur_tv
+        # 거래대금 비율(없으면 조건 4 미평가 — 이력 부족·기준값 0·계산 예외)
+        tv_ratio = tv_ratio_by_name.get(sector_name)
 
         # 현재 사분면
         cur_quadrant = rrg.quadrant if rrg else None
@@ -1079,7 +1147,7 @@ def detect_sector_transitions(db_path: str, daily_db_path: str | None = None) ->
             strength_signals.append(f"Stage 2 비율 {stage2_delta:.1f}%p 상승")
 
         # 조건 4: 거래대금 4주 평균 대비 1.5배 이상
-        if avg_tv > 0 and cur_tv >= avg_tv * 1.5:
+        if tv_ratio is not None and tv_ratio >= _TV_STRONG_RATIO:
             strength_signals.append("거래대금 4주 평균 대비 1.5배 이상")
 
         # 조건 5: RRG 사분면 → Leading
@@ -1108,7 +1176,7 @@ def detect_sector_transitions(db_path: str, daily_db_path: str | None = None) ->
             weakness_signals.append(f"Stage 2 비율 {abs(stage2_delta):.1f}%p 하락")
 
         # 조건 4: 거래대금 4주 평균 대비 0.5배 이하
-        if avg_tv > 0 and cur_tv <= avg_tv * 0.5:
+        if tv_ratio is not None and tv_ratio <= _TV_WEAK_RATIO:
             weakness_signals.append("거래대금 4주 평균 대비 0.5배 이하")
 
         # 조건 5: RRG 사분면 → Lagging
