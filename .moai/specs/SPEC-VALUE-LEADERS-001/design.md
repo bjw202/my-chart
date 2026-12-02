@@ -42,11 +42,14 @@
 | 종목 | 종목 표 `Stage2Candidate` | `avg_tv_5d`, `avg_tv_60d` | REQ-VLD-001 (억원, `{value, reason}`). `avg_tv_60d`는 API 전용(화면 자리 없음) |
 | 종목 | 종목 표 | `tv_share_in_group`, `tv_rank_in_group`, `is_tv_leader` | REQ-VLD-005. `tv_rank_in_group`은 API 전용(화면 자리 없음) |
 | 종목 | 종목 표 | `ud_tv_ratio` | REQ-VLD-004 |
-| 그룹 | 섹터 표 `SectorRankItem` | `tv_leader_name`, `tv_top1_share`, `tv_concentrated`, `tv_single_member` | REQ-VLD-005·006 |
-| 그룹 | 섹터 표 | `tv_breadth_5d`, `tv_multiple_5d_60d`, `group_action` | REQ-VLD-007·008·009 |
-| 그룹 | 섹터 표 | `tv_share_change_1w` | REQ-VLD-010 (%p) |
+| 그룹 | 섹터 표 `SectorRankItem`(sectors[]) **와** `SectorAggregateModel`(data[]) | `tv_leader_name`, `tv_top1_share`, `tv_concentrated`, `tv_single_member` | REQ-VLD-005·006 |
+| 그룹 | 섹터 표 두 표면 모두 | `tv_breadth_5d`, `tv_multiple_5d_60d`, `group_action` | REQ-VLD-007·008·009 |
+| 그룹 | 섹터 표 두 표면 모두 | `tv_share_change_1w` | REQ-VLD-010 (%p) |
 | 메타 | 두 응답 공통 | `tv_thresholds`, `tv_windows`(실제 t 포함) | REQ-VLD-016. 화면 표시 없음, 프론트 타입에도 선언하지 않음(`market.ts` 블록 제한) |
 | 요청 | `ScreenRequest` | `avg_tv_5d_min` | REQ-VLD-013 (억원, `None`이면 필터 없음, 음수 거부) |
+
+- **run 단계 보정 (0.3.2)**: 그룹 필드는 섹터 표의 두 표면(`sectors[]` = `SectorRankItem`, `data[]` = `SectorAggregateModel`)에 **같은 값으로** 들어간다. 0.3.1까지는 `SectorRankItem`만 적었다. `data[]` 항목은 `aggregate_types.SectorAggregate` dataclass(허용 목록 밖, 수정 금지)에서 만들어지므로, 서비스가 응답 모델을 만든 뒤 모델 필드를 직접 채운다(`aggregate_model()` 변환 뒤). 두 표면의 값이 다르면 안 된다(AC-VLD-004d는 이를 검사한다).
+- `tv_leader_name`은 값이 문자열(종목 이름)이므로 `MetricValueModel`(값이 float)에 담을 수 없다. 값이 `str | None`인 문자열용 `{value, reason}` 모델을 `backend/schemas/envelope.py`에 하나 더한다(예: `MetricValueStrModel`). 이유 코드는 문자열 모델도 `str | None`으로 받는다.
 
 - 값 필드는 `MetricValueModel` 형태(`{value, reason}`)다. 플래그는 `true`/`false`/`null`(판정 불가)이다.
 - 기존 필드는 이름·값·위치를 바꾸지 않는다(REQ-VLD-012). 봉투 공통 필드는 추가 전용이다(`backend/schemas/envelope.py` 하위 호환 방침).
@@ -111,6 +114,8 @@ D-13은 2026-12-02에 위 확정안으로 정해졌다. 아래 대안은 채택�
 | `no_trades` | 상승일·하락일 합이 모두 0이다 | 상승/하락 대금비 |
 | `below_liquidity_floor` | 1위 종목의 `avg5`가 L 미만이다 | 대장 이름 |
 | `not_in_group_universe` | 종목 표 종목이 U(m)에 없다 | 종목 표의 비중·순위 |
+
+- **run 단계 보정 (0.3.2)**: 위 이유 코드 7개는 새 모듈 `trading_value_metrics.py` 안의 별도 표현과 응답 모델에서만 쓴다. `aggregate_types.VALID_REASONS`(missing·insufficient·unavailable 3개)는 허용 목록 밖이라 고치지 않으며, 이 7개를 거기에 추가하지 않는다. `MetricValueModel.reason`과 새 문자열 모델의 `reason`은 `str | None`이라 임의 코드를 그대로 직렬화한다.
 
 화면은 이유를 한국어 툴팁 문장으로 바꿔 보여 준다(예: `insufficient_history` → "상장 N거래일, 60일 미만"). 문장 목록은 run 단계에서 정한다.
 

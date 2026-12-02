@@ -111,7 +111,7 @@
   - **Given** 동결 픽스처(§4 API 테스트 설정)가 있고
   - **When** 각 시장 m(`all`·`kospi`·`kosdaq`)에 대해 `GET /api/sectors/ranking?market=m&period=1m`과 `GET /api/stage/overview?market=m`을 요청하면
   - **Then** 두 방향이 모두 성립한다.
-    - (1) 종목 표에서 `is_tv_leader`가 참인 모든 종목은, 섹터 표 `data[]`에 그 종목의 섹터가 있을 때 그 섹터의 `tv_leader_name` 값과 이름이 같다.
+    - (1) 종목 표에서 `is_tv_leader`가 참인 모든 종목은, 섹터 표에 그 종목의 섹터가 있을 때 그 섹터의 `tv_leader_name` 값과 이름이 같다. 그룹 지표 필드는 섹터 표의 두 표면(`sectors[]` = `SectorRankItem`, `data[]` = `SectorAggregateModel`)에 같은 값으로 들어가며(design.md §3 run 단계 보정), 이 단계는 두 표면 모두에서 성립해야 한다.
     - (2) 섹터 표의 어떤 `tv_leader_name` 값과 이름이 같은 종목 표 종목은 모두 `is_tv_leader`가 참이다.
   - 종목 표 종목 중 U(m)에 없는 종목은 `tv_share_in_group`이 결측이고 이유는 `not_in_group_universe`다. 그 개수를 §E.2에 기록한다.
   - 검증: `.venv/bin/pytest backend/tests/test_value_leaders_api.py -q -k "leader_consistency"`
