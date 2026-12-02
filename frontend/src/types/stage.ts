@@ -59,6 +59,9 @@ export interface Stage2Candidate {
   stage_basis?: StageBasis
   weekly30?: Weekly30
   overheat?: Overheat
+  // SPEC-SECTOR-EXPLORE-001 REQ-SEX-011 — 52주 최고 종가(MAX52) 대비 낙폭(%).
+  // 결측(52봉 미만·MAX52 비양수)은 null. 구 백엔드는 키 자체가 없다(undefined).
+  dd_52w_pct?: number | null
 }
 
 // SPEC-PRICE-BADGES-001 — 가격 구조 배지 결측 3상태({value, reason}).

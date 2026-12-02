@@ -126,6 +126,10 @@ class StageStock(BaseModel):
     stage_basis: StageBasisModel | None = None
     weekly30: Weekly30Model | None = None
     overheat: OverheatModel | None = None
+    # SPEC-SECTOR-EXPLORE-001 REQ-SEX-011 — 52주 최고 종가(MAX52) 대비 낙폭(%).
+    # (Close ÷ MAX52 − 1) × 100, 소수 둘째 자리 반올림. Close·MAX52 결측(52봉 미만)
+    # 또는 MAX52 비양수면 None. MAX52는 주봉 종가의 52봉 이동 최댓값이라 값은 0 이하.
+    dd_52w_pct: float | None = None
 
 
 # Keep backward-compatible alias

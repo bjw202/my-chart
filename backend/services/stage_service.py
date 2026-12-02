@@ -188,10 +188,16 @@ def _load_extended_weekly_fields(
         near_52w_high = None
         if close is not None and max52 is not None and float(max52) > 0:
             near_52w_high = float(close) >= float(max52) * (1 - _NEAR_52W_THRESHOLD)
+        # SPEC-SECTOR-EXPLORE-001 REQ-SEX-011 — 52주 최고 종가(MAX52) 대비 낙폭(%).
+        # 분류가 읽는 같은 주봉 행에서 계산한다. Close·MAX52 결측 또는 MAX52 비양수면 None.
+        dd_52w_pct = None
+        if close is not None and max52 is not None and float(max52) > 0:
+            dd_52w_pct = round((float(close) / float(max52) - 1) * 100, 2)
         out[name] = {
             "chg_1w": chg_1w, "chg_3m": chg_3m,
             "trading_value": tv_by_name.get(name),
             "near_52w_high": near_52w_high,
+            "dd_52w_pct": dd_52w_pct,
         }
     return out
 
@@ -376,6 +382,7 @@ def get_stage_overview(
             weight_in_sector=weight_map.get(c["name"]),
             trading_value=extended.get(c["name"], {}).get("trading_value"),
             near_52w_high=extended.get(c["name"], {}).get("near_52w_high"),
+            dd_52w_pct=extended.get(c["name"], {}).get("dd_52w_pct"),
         )
         for c in candidates_raw
     ]
@@ -421,6 +428,7 @@ def get_stage_overview(
             weight_in_sector=weight_map.get(sname),
             trading_value=ext.get("trading_value"),
             near_52w_high=ext.get("near_52w_high"),
+            dd_52w_pct=ext.get("dd_52w_pct"),
         ))
 
     response = StageOverviewResponse(
