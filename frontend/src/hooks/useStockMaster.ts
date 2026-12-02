@@ -9,8 +9,9 @@
  *   vitest beforeEach에서 vi.resetModules()로 캐시 초기화 필요.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fetchStockMaster } from '../api/stocks'
+import { useDataVersion } from '../contexts/DataLoadContext'
 import type { StockMasterResponse } from '../api/stocks'
 
 // 모듈 레벨 캐시 — 컴포넌트 재마운트 시에도 재요청 없음
@@ -29,7 +30,16 @@ export function useStockMaster(): UseStockMasterResult {
   const [error, setError] = useState<Error | null>(null)
   const [dispatched, setDispatched] = useState(false)
 
+  // REQ-DFR-003 — 데이터 갱신 신호 때 모듈 캐시를 초기화하고 재조회한다.
+  // 파일 머리 주석이 예고한 Q-6 reset 분기 지점이다. 첫 값 0은 마운트 조회와 겹친다.
+  const dataVersion = useDataVersion()
+  const seenVersionRef = useRef(0)
+
   useEffect(() => {
+    if (dataVersion !== seenVersionRef.current) {
+      seenVersionRef.current = dataVersion
+      cachedPromise = null
+    }
     if (!cachedPromise) {
       cachedPromise = fetchStockMaster()
     }
@@ -47,7 +57,7 @@ export function useStockMaster(): UseStockMasterResult {
       .finally(() => {
         setLoading(false)
       })
-  }, [])
+  }, [dataVersion])
 
   return { data, loading, error, dispatched }
 }

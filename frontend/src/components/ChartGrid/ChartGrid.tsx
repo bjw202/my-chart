@@ -13,6 +13,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { VariableSizeList } from 'react-window'
 import { useTab, useNavIntent } from '../../contexts/TabContext'
+import { useDataVersion } from '../../contexts/DataLoadContext'
 import { useNavigation } from '../../contexts/NavigationContext'
 import { useChartGrid } from '../../hooks/useChartGrid'
 import { useScrollSync } from '../../hooks/useScrollSync'
@@ -97,6 +98,8 @@ function ChartGridInner({
 
   // Stage 데이터 1회 페치 (useScreen과 독립적 — REQ-PERF-001 위반 없음).
   // SPEC-PRICE-BADGES-001: 같은 응답에서 배지·메타도 함께 꺼낸다(페치 1회 불변).
+  // REQ-DFR-003 — 데이터 갱신 신호 때 이 호출 지점이 1회 더 조회한다(AC-DFR-003).
+  const dataVersion = useDataVersion()
   useEffect(() => {
     fetchStageOverview()
       .then((data) => {
@@ -115,7 +118,7 @@ function ChartGridInner({
       .catch(() => {
         // Stage data is optional; chart grid works without it
       })
-  }, [])
+  }, [dataVersion])
 
   // filterResults에 stage 데이터 enrich
   const enrichedFilterResults = useMemo<StockItem[]>(
@@ -379,6 +382,9 @@ function ChartGridInner({
                 }}
                 timeframe={timeframe}
                 pbgThresholds={pbgThresholds}
+                // REQ-DFR-016 (D5-셀=(a)) — 보이는 셀 판정과 신호를 셀에 전달한다.
+                visible={activeTab === 'chart-grid'}
+                dataVersion={dataVersion}
               />
             </div>
           )

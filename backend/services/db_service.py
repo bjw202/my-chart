@@ -14,6 +14,7 @@ from collections.abc import Callable
 
 from my_chart.db.daily import price_daily_db
 from my_chart.db.weekly import generate_price_db, generate_rs_db
+from backend.services.analysis_service import clear_cache as clear_analysis_cache
 from backend.services.meta_service import rebuild_stock_meta
 from backend.services.progress_store import is_running, reset_progress, update_progress
 
@@ -93,6 +94,9 @@ def _run_update(daily_db_path: str, weekly_db_path: str, supersede: bool = True)
         logger.info("[db-update] Phase 4: rebuilding stock_meta")
         update_progress(phase="rebuilding_meta", progress=75.0)
         rebuild_stock_meta(daily_db_path, weekly_db_path)
+
+        # REQ-DFR-005 — 성공 종결 상태를 기록하기 전에 종목 분석 캐시를 비운다.
+        clear_analysis_cache()
 
         update_progress(phase="complete", progress=100.0, done=True, running=False)
         logger.info("[db-update] Complete")

@@ -18,6 +18,15 @@ logger = logging.getLogger(__name__)
 _cache: TTLCache[str, DashboardResult] = TTLCache(maxsize=100, ttl=300)
 
 
+def clear_cache() -> None:
+    """SPEC-DATA-FRESHNESS-001 REQ-DFR-005 — DB 업데이트 성공 종결 직전에 비운다.
+
+    db_service._run_update 가 성공 종결 상태를 진행 저장소에 기록하기 **전에** 호출한다.
+    그래야 종결 프레임을 받은 클라이언트의 재조회가 바뀐 DB를 읽는다.
+    """
+    _cache.clear()
+
+
 @cached(cache=_cache)
 def get_dashboard(code: str) -> DashboardResult:
     """Fetch and cache dashboard result for the given stock code.

@@ -42,9 +42,13 @@ interface ChartCellProps {
   timeframe: 'daily' | 'weekly'
   // SPEC-PRICE-BADGES-001 (REQ-PBG-012): 과열 임계값 메타 — 배지 title 표시용.
   pbgThresholds?: Record<string, number> | null
+  // SPEC-DATA-FRESHNESS-001 (REQ-DFR-016, D5-셀=(a)): 차트 그리드 탭이 활성인지와
+  // 전용 데이터 갱신 신호. 보이는 셀만 신호 때 1회, 숨어 탑재만 된 셀은 다시 보일 때 1회.
+  visible?: boolean
+  dataVersion?: number
 }
 
-export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds = null }: ChartCellProps): React.ReactElement {
+export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds = null, visible = true, dataVersion = 0 }: ChartCellProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const rsLineSeriesRef = useRef<ISeriesApi<'Line'> | null>(null)
@@ -125,6 +129,32 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
     chartApi,
     candleSeriesApi
   )
+
+  // REQ-DFR-016 — "신호 때문에 생긴 조회"만 이 가드들이 만든다. 탑재·재탑재 때의
+  // 기존 조회(아래 차트 초기화 effect)는 그대로 두고 세지 않는다. signalSeenRef 는
+  // 마운트 시점의 신호 값에서 출발하므로 마운트 조회는 신호와 무관하게 유지된다.
+  // 신호가 숨어 있는 동안 오면 pending 으로 미뤄 다시 보일 때 정확히 1회 조회하고,
+  // 같은 신호로 두 번째 복귀 때는 다시 조회하지 않는다. 탑재 간 캐시는 만들지 않는다.
+  const signalSeenRef = useRef(dataVersion)
+  const pendingSignalRef = useRef(false)
+  const [reloadTick, setReloadTick] = useState(0)
+
+  useEffect(() => {
+    if (dataVersion === signalSeenRef.current) return
+    signalSeenRef.current = dataVersion
+    if (visible) {
+      setReloadTick(t => t + 1)
+    } else {
+      pendingSignalRef.current = true
+    }
+  }, [dataVersion, visible])
+
+  useEffect(() => {
+    if (!visible) return
+    if (!pendingSignalRef.current) return
+    pendingSignalRef.current = false
+    setReloadTick(t => t + 1)
+  }, [visible])
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -278,7 +308,9 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
       setChartApi(null)
       setCandleSeriesApi(null)
     }
-  }, [stock.code, timeframe])
+    // reloadTick 은 REQ-DFR-016 신호 재조회다 — 이 effect 의 재실행은 기존 탑재·재탑재
+    // 조회 경로와 같은 모양(timeframe 전환과 동일)을 유지한다.
+  }, [stock.code, timeframe, reloadTick])
 
   // RS Line 표시/숨김 토글
   useEffect(() => {

@@ -79,6 +79,16 @@ export function DataLoadProvider({ children }: { children: React.ReactNode }): R
     setDataVersion(v => v + 1)
   }, [])
 
+  // REQ-DFR-003 (M2) — 전용 신호를 useQuery 재조회 경로(refreshAll)에 연결한다.
+  // 첫 값(0)은 마운트이므로 건너뛴다. 테마 탭은 이 경로에 없다(REQ-DFR-006 — 테마는
+  // useQuery 계층을 쓰지 않는다). 신호 하나에 refreshAll 은 정확히 1회다.
+  const seenDataVersionRef = useRef(0)
+  useEffect(() => {
+    if (dataVersion === seenDataVersionRef.current) return
+    seenDataVersionRef.current = dataVersion
+    refreshAll()
+  }, [dataVersion, refreshAll])
+
   const registerAsOf = useCallback((panel: string, date: string | null) => {
     setAsOfMap(prev => {
       if (date == null) {

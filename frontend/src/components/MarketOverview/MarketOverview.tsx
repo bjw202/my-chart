@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 import { useMarket } from '../../contexts/MarketContext'
+import { useDataVersion } from '../../contexts/DataLoadContext'
 import { useNavIntent } from '../../contexts/TabContext'
 import { useSelection } from '../../contexts/SelectionContext'
 import { fetchStageOverview } from '../../api/stage'
@@ -26,11 +27,15 @@ export function MarketOverview(): ReactElement {
   // 히트맵 뷰 전환 상태 (mini: 기존 그리드, treemap: 전체 트리맵)
   const [heatmapView, setHeatmapView] = useState<HeatmapView>('mini')
 
+  // REQ-DFR-003 — 데이터 갱신 신호(dataVersion)에 이 탑재 시 1회 조회를 다시 맺는다.
+  // 첫 값 0은 마운트 조회와 겹치고, 신호 때 정확히 1회 더 조회한다(AC-DFR-003).
+  const dataVersion = useDataVersion()
+
   useEffect(() => {
     fetchStageOverview()
       .then((data) => setStage2Count(data.distribution.stage2))
       .catch(() => { /* non-critical: leave as null */ })
-  }, [])
+  }, [dataVersion])
 
   if (loading) {
     return <div className="market-overview-loading">Loading market data...</div>

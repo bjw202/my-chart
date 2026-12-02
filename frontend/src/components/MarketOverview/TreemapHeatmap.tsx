@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import ReactECharts from 'echarts-for-react'
 import type { EChartsOption } from 'echarts'
 import { fetchTreemap } from '../../api/treemap'
+import { useDataVersion } from '../../contexts/DataLoadContext'
 import type { TreemapResponse, TreemapSectorNode, TreemapStockNode } from '../../types/treemap'
 
 // @MX:ANCHOR: [AUTO] TreemapHeatmap - ECharts 트리맵 컴포넌트 (드릴다운 포함)
@@ -166,6 +167,10 @@ export function TreemapHeatmap({ period, onStockClick }: TreemapHeatmapProps): R
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // REQ-DFR-003 — 데이터 갱신 신호 때 기간 변경과 같은 경로로 1회 재조회한다.
+  // 첫 값 0은 마운트 조회와 겹친다. 탑재된(트리맵 뷰가 그려지는) 경우만 이 효과가 산다.
+  const dataVersion = useDataVersion()
+
   useEffect(() => {
     setLoading(true)
     setError(null)
@@ -179,7 +184,7 @@ export function TreemapHeatmap({ period, onStockClick }: TreemapHeatmapProps): R
         setError(message)
         setLoading(false)
       })
-  }, [activePeriod])
+  }, [activePeriod, dataVersion])
 
   // ECharts 클릭 이벤트 핸들러 - 종목 레벨(자식 없음) 클릭 시만 동작
   const handleChartClick = useCallback(

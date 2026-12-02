@@ -1,5 +1,6 @@
-import React, { createContext, useCallback, useContext, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { screenStocks } from '../api/screen'
+import { useDataVersion } from './DataLoadContext'
 import type { ScreenRequest } from '../types/filter'
 import { DEFAULT_SCREEN_REQUEST } from '../types/filter'
 import type { ScreenResponse } from '../types/stock'
@@ -27,11 +28,16 @@ export function ScreenProvider({ children }: { children: React.ReactNode }): Rea
   const [error, setError] = useState<string | null>(null)
   const [visibleCount, setVisibleCount] = useState<number | null>(null)
 
+  // REQ-DFR-004 — 사용자가 실제로 적용한 필터만 신호 뒤 재실행한다. updateFilters 로
+  // 바꾼만 필터(미적용)는 재실행하지 않는다. 마지막 적용 값은 ref 에 따로 둔다.
+  const lastAppliedRef = useRef<ScreenRequest | null>(null)
+
   const publishVisibleCount = useCallback((count: number | null) => {
     setVisibleCount((prev) => (prev === count ? prev : count))
   }, [])
 
   const applyFilters = useCallback(async (newFilters: ScreenRequest) => {
+    lastAppliedRef.current = newFilters
     setFilters(newFilters)
     setLoading(true)
     setError(null)
@@ -53,7 +59,21 @@ export function ScreenProvider({ children }: { children: React.ReactNode }): Rea
   const clearResults = useCallback(() => {
     setResults(null)
     setFilters(DEFAULT_SCREEN_REQUEST)
+    lastAppliedRef.current = null
   }, [])
+
+  // REQ-DFR-003/004 — 성공 종결 신호 때 마지막 적용 필터로 스크린을 1회 재실행한다.
+  // 사용자가 한 번도 적용하지 않았으면 재실행하지 않는다. 신호는 성공 종결에만
+  // 발생하므로 실패·진행 중에는 이 효과가 산지 않는다.
+  const dataVersion = useDataVersion()
+  const seenDataVersionRef = useRef(0)
+  useEffect(() => {
+    if (dataVersion === seenDataVersionRef.current) return
+    seenDataVersionRef.current = dataVersion
+    const last = lastAppliedRef.current
+    if (!last) return
+    void applyFilters(last)
+  }, [dataVersion, applyFilters])
 
   return (
     <ScreenContext.Provider value={{ filters, results, loading, error, applyFilters, updateFilters, clearResults, visibleCount, publishVisibleCount }}>
