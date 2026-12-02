@@ -3,7 +3,7 @@
 공통 규칙:
 - 모든 테스트는 임시 DB(`tmp_path`)와 가짜 HTTP로 돈다. 실제 네트워크와 운영 DB는 쓰지 않는다.
 - **밀폐(hermetic) 보장 범위**: `tests/conftest.py`의 autouse 픽스처 `hermetic_db_paths`(L71-L72)는 `tests/` 아래 파일에만 적용된다(`pyproject.toml`의 `testpaths = ["tests"]`, 이 픽스처의 정의 위치). `backend/tests/conftest.py`에는 그 픽스처가 없고 goose 네트워크 가드만 있다. 그래서 이 SPEC의 새 Python 테스트 3개(`test_index_prices`, `test_market_regime`, `test_market_regime_api`)는 모두 `tests/` 아래에 둔다. 그래도 `hermetic_db_paths`는 경로에 "Output"이 들어 있을 때만 바꾸므로(같은 파일의 조건부 대체 설명), 각 시험은 스스로 쓰는 DB 경로를 명시적으로 `tmp_path`로 만들고, 시장 개요 API 시험은 `backend.routers.market.WEEKLY_DB_PATH`·`DAILY_DB_PATH`를 직접 패치한다(`tests/test_market_api.py:136-137`와 같은 방식). 시험 안에서 이 경로가 `tmp_path`로 시작하는지도 단언한다(가드 단언).
-- **지수 응답 가짜는 심볼을 구분해야 한다.** 새 적재 시험은 `my_chart.db.daily.price_naver`를 `lambda name, *a, **kw: frames.get(name, stock_df)` 형태(KOSPI·KOSDAQ·종목 이름별 DataFrame)로 패치한다. 기존 `tests/test_rs_line.py`의 가짜(L169, L189, L209, L244)는 심볼과 무관하게 종목 프레임을 돌려주지만, 그 시험들은 `_fetch_daily_stock`을 직접 부를 뿐 적재 함수(`price_daily_db`)를 거치지 않으므로 영향이 없다. 적재 함수를 그 가짜로 돌리면 종목 행이 지수 행으로 저장되고 `RS_Line_KOSDAQ`이 1.0이 되므로, 새 시험에 그 가짜를 재사용하지 않는다. `time.sleep`도 `my_chart.db.daily.time.sleep`으로 패치하고, 등록부는 `mock_sectormap` 픽스처(Market이 모두 KOSPI)나 `my_chart.registry._load_sectormap` 패치로 대신한다.
+- **지수 응답 가짜는 심볼을 구분해야 한다.** 새 적재 시험은 `my_chart.db.daily.price_naver`를 `lambda name, *a, **kw: frames.get(name, stock_df)` 형태(KOSPI·KOSDAQ·종목 이름별 DataFrame)로 패치한다. 기존 `tests/test_rs_line.py`의 가짜(L169, L189, L209, L244)는 심볼과 무관하게 종목 프레임을 돌려주지만, 그 시험들은 `_fetch_daily_stock`을 직접 부를 뿐 적재 함수(`price_daily_db`)를 거치지 않으므로 영향이 없다. 적재 함수를 그 가짜로 돌리면 종목 행이 지수 행으로 저장되고 RS_Line 분모가 종목 종가가 되어 값이 1.0이 되므로, 새 시험에 그 가짜를 재사용하지 않는다. `time.sleep`도 `my_chart.db.daily.time.sleep`으로 패치하고, 등록부는 `mock_sectormap` 픽스처(Market이 모두 KOSPI)나 `my_chart.registry._load_sectormap` 패치로 대신한다.
 - 가짜 지수 응답은 `price_naver` 반환 형식(날짜 인덱스, Open·High·Low·Close·Volume 열; `tests/test_rs_line.py:140` `_make_stock_df`와 같은 형식)이며, 저장되는 `Date`는 `YYYY-MM-DD` 문자열이다.
 - Python 명령은 `/Users/byunjungwon/Dev/my-project-01/my_chart/.venv/bin/python -m pytest …`로 실행한다(작업 트리 루트에서).
 - 기대값은 전부 **손으로 계산한 리터럴**이다. 구현이 쓰는 같은 함수로 기대값을 만들지 않는다.
@@ -43,28 +43,34 @@
 ### AC-DIX-005 — 기존 DB 마이그레이션 (REQ-DIX-004)
 - **Given** `index_prices`가 없는 기존 형태 일봉 DB(현행 `_ensure_daily_table`로 만든 것)
 - **When** 적재를 실행하면
-- **Then** `index_prices`가 생기고, `PRAGMA table_info(stock_prices)`의 열 이름 목록이 실행 전과 같다(M4 비활성 기준).
+- **Then** `index_prices`가 생기고, `PRAGMA table_info(stock_prices)`의 열 이름 목록이 실행 전과 같다(32열, `RS_Line_KOSDAQ` 같은 새 열 없음 — Q1=A).
 - **검사**: `pytest tests/test_index_prices.py -k "legacy" -q`
 - **잡는 잘못된 구현**: 지수 테이블을 만들다가 `stock_prices` 열을 바꿈, 신규 DB에서만 동작.
 
-### AC-DIX-006 — 지수당 요청 1회 (REQ-DIX-006)
-- **Given** 호출 인자를 기록하는 심볼 구분 가짜 `price_naver`(종목 3개)
+### AC-DIX-006 — 지수당 요청 1회와 RS_Line 불변 (REQ-DIX-006)
+- **Given** 호출 인자를 기록하는 심볼 구분 가짜 `price_naver`(종목 3개). 지수 응답은 KOSPI 종가 3일(5000, 5100, 5200), KOSDAQ 종가 3일(900, 880, 940)이다. 종목 응답은 종가 3일(10000, 10500, 10400)이다. 등록부는 `my_chart.registry._load_sectormap` 패치와 캐시 `my_chart.registry._df_stock` 초기화로 `Market`이 `KOSDAQ`인 종목 1개를 포함해 대신한다(`mock_sectormap`은 Market이 모두 KOSPI라 이 검사에 쓰지 않는다)
 - **When** 적재를 한 번 실행하면
-- **Then** 첫 인자가 `"KOSPI"`인 호출이 정확히 1회, `"KOSDAQ"`인 호출이 정확히 1회다.
-- **검사**: `pytest tests/test_index_prices.py -k "request_count" -q`
-- **잡는 잘못된 구현**: 종목마다 지수를 다시 받음, RS_Line용과 저장용으로 KOSPI를 두 번 받음.
+- **Then**
+  1. 첫 인자가 `"KOSPI"`인 호출이 정확히 1회, `"KOSDAQ"`인 호출이 정확히 1회다.
+  2. `stock_prices`의 `RS_Line`이 종목 종가 ÷ KOSPI 종가 리터럴과 같다: 10000/5000 = 2.0, 10500/5100 = 2.0588235294(`approx`), 10400/5200 = 2.0. `Market`이 `KOSDAQ`인 종목도 KOSPI 기준이다(Q1=A). KOSDAQ 종가(900, 880, 940)로 나눈 값(11.11, 11.93, 11.06)이 아니다.
+  3. `PRAGMA table_info(stock_prices)`의 열 수는 32이고 `RS_Line_KOSDAQ` 열이 없다.
+- **검사**: `pytest tests/test_index_prices.py -k "request_count or rs_line_unchanged" -q`
+- **잡는 잘못된 구현**: 종목마다 지수를 다시 받음, RS_Line용과 저장용으로 KOSPI를 두 번 받음, 코스닥 종목의 `RS_Line`을 KOSDAQ 종가로 바꿈, KOSPI 종가를 저장용 응답과 다른 응답에서 받아 RS_Line 값이 달라짐, 심볼 비구분 가짜에서만 통과(분모가 종목 종가가 되어 1.0), 새 열을 추가함.
 
 ## M2 — 시장 국면 판단
 
 ### AC-DIX-007 — 분산일 정의 (REQ-DIX-008, 009)
-- **Given** 30거래일 합성 지수 시계열(프로즌 리터럴)에서 마지막 25거래일 안에 다음 거래일이 있다: 종가 −0.30%·거래량 증가(분산일 ①), −0.25%·거래량 증가(분산일 ②), −0.15%·거래량 증가(미달), −0.50%·거래량 감소(미달), −0.30%·거래량 증가(분산일 ③). 모두 미리 날짜와 값을 고정한다.
+- **Given** 30거래일 합성 지수 시계열. 날짜 배치는 AC-DIX-013과 같다(D1 = 2026-10-19, 평일 연속, D30 = 2026-11-27). 기준일은 D30, 창은 D6~D30이다. 시계열은 아래가 전부이며, 적지 않은 날은 없다(결정 날과 결정 아닌 날을 모두 적었다).
+  - 결정 아닌 날: D1~D21 종가 1000·거래량 100. D23 종가 1000·거래량 60. D25 종가 1000·거래량 100. D27 종가 1000·거래량 100. D29 종가 1000·거래량 100. (D23·D25·D27·D29는 직전 하락일에서 1000으로 되돌아오는 상승일이라 어떤 구현에서도 분산일이 아니다.)
+  - 결정 날: D22 종가 997(−0.30%)·거래량 110 → 분산일 ①(2026-11-17). D24 종가 997.5(−0.25%)·거래량 80(직전 D23의 60보다 큼) → 분산일 ②(2026-11-19). D26 종가 998.5(−0.15%)·거래량 110 → 미달(하락률). D28 종가 995(−0.50%)·거래량 90(직전 D27의 100보다 작음) → 미달(거래량). D30 종가 997(−0.30%)·거래량 110(직전 D29의 100보다 큼) → 분산일 ③(2026-11-27).
+  - 손계산: D22 997÷1000−1 = −0.003 ≤ −0.002이고 110 > 100. D24 997.5÷1000−1 = −0.0025이고 80 > 60. D26 998.5÷1000−1 = −0.0015로 −0.002보다 큼. D28 995÷1000−1 = −0.005지만 90 < 100. D30 997÷1000−1 = −0.003이고 110 > 100. 모든 거래량이 유효하므로 건너뛴 거래일 수는 0이고 이력 30거래일은 26 이상이다.
 - **When** 기준일을 마지막 거래일로 시장 판단을 계산하면
-- **Then** 분산일 개수가 3이고 날짜 목록이 고정한 3개 리터럴(①②③)과 같다.
+- **Then** 분산일 개수가 3이고 날짜 목록이 `["2026-11-17", "2026-11-19", "2026-11-27"]`이다.
 - **경계 사례(0.2% 하락 경계, 비율 비교 규칙 §3.0)**: 별도 시계열 둘. 각 30거래일이며 날짜 배치는 AC-DIX-013과 같다(D1 = 2026-10-19, 평일 연속, D30 = 2026-11-27). D1~D29는 종가 1000·거래량 100이고 D30의 거래량은 101이다. (R1) D30 종가 998.0(정확히 −0.2%), (R2) D30 종가 998.1(−0.19%).
   - **Then**: R1은 분산일 개수 1, 날짜 목록 `["2026-11-27"]`이다(경계 포함). R2는 개수 0, 날짜 목록이 비어 있다. 두 경우 건너뛴 거래일 수는 0이다.
   - 손계산: R1 998.0 ÷ 1000 − 1 = −0.002(부동소수점으로는 −0.0020000000000000018이며 규칙의 허용 오차 안), R2 998.1 ÷ 1000 − 1 = −0.0019로 −0.002 + 1e-9보다 크다.
 - **검사**: `pytest tests/test_market_regime.py -k "distribution_definition or distribution_boundary" -q`
-- **잡는 잘못된 구현**(손계산: 정답 3, 거래량 조건 누락 4, 하락률 기준 누락 4, 둘 다 누락 5): 거래량 조건 누락은 개수 4이고 날짜 목록에 −0.50%·거래량 감소 날짜가 섞인다. 하락률 기준 누락은 개수 4이고 날짜 목록에 −0.15% 날짜가 섞인다. 두 조건 모두 누락이면 개수 5다. 개수가 4로 같은 두 오구현은 날짜 목록 단언으로 가려낸다. 거래량 비교를 20일 평균과 하면 날짜 목록이 맞지 않는다. 경계 사례: 경계를 제외하는 엄격 부등호(R1을 놓쳐 개수 0), 경계 바깥을 포함하도록 기준을 느슨하게 둠(R2를 세어 개수 1).
+- **잡는 잘못된 구현**(손계산: 정답 3, 거래량 조건 누락 4, 하락률 기준 누락 4, 둘 다 누락 5): 거래량 조건 누락(0.2% 이상 하락이면 거래량과 무관하게 셈)은 D22·D24·D28·D30으로 개수 4이고 날짜 목록에 D28(2026-11-25)이 섞인다. 하락률 기준 누락(거래량이 늘었고 조금이라도 하락하면 셈)은 D22·D24·D26·D30으로 개수 4이고 날짜 목록에 D26(2026-11-23)이 섞인다. 두 조건 모두 누락(조금이라도 하락하면 셈)이면 D22·D24·D26·D28·D30으로 개수 5다. 개수가 4로 같은 두 오구현은 날짜 목록 단언으로 가려낸다. 거래량 비교를 직전 20거래일 평균과 하면 D24를 놓친다: D24의 직전 20거래일(D4~D23)은 D4~D21 18일×100 + D22 110 + D23 60 = 1970, 평균 98.5이고 D24의 80은 98.5보다 작다. 그 구현은 D22(직전 20거래일 D2~D21 평균 100, 110 > 100)와 D30(D10~D29 합 1950, 평균 97.5, 110 > 97.5)만 세어 개수 2가 되어 정답 3과 다르다. 경계 사례: 경계를 제외하는 엄격 부등호(R1을 놓쳐 개수 0), 경계 바깥을 포함하도록 기준을 느슨하게 둠(R2를 세어 개수 1).
 
 ### AC-DIX-008 — 창 경계 (REQ-DIX-009)
 - **Given** 분산일이 정확히 기준일로부터 25번째 거래일(창 안 맨 앞)에 1개, 26번째(창 밖)에 1개 있는 시계열
@@ -73,17 +79,25 @@
 - **검사**: `pytest tests/test_market_regime.py -k "window_edge" -q`
 - **잡는 잘못된 구현**: 창이 24 또는 26거래일, 달력일 25일로 센 구현.
 
-### AC-DIX-009 — 팔로스루 데이 (REQ-DIX-010)
-- **Given** 25거래일 창 안에서 저점 뒤 상승 1~8일째가 정해진 시계열 변형 5개: (V★) 5일째 +1.40%·거래량 증가, (V1) 3일째 +2.00%·거래량 증가, (V2) 8일째 +1.40%·거래량 증가, (V3) 5일째 +1.00%·거래량 증가, (V4) 5일째 +1.50%·거래량 감소
+### AC-DIX-009 — 팔로스루 데이 (REQ-DIX-010, 012)
+- **Given** 30거래일 시계열 변형 6개. 날짜 배치는 AC-DIX-013과 같다(D1 = 2026-10-19, 평일 연속, D15 = 2026-11-06). 기준일 D30, 창 D6~D30이다. 변형마다 시계열은 아래가 전부이며 적지 않은 날은 없다.
+  - **공통 바탕**: D1~D9 종가 1000·거래량 100. D10 종가 900·거래량 100(창 안 최저이고 한 번뿐이다. 거래량이 직전과 같아 분산일이 아니다). D11 종가 1000(저점 뒤 첫 상승, 상승 1일째, 거래량 100). 이후 거래량은 아래에 따로 적은 날을 뺀 모든 날 100이다. 상승 N일째는 D(10+N)이다(D11 = 1일째, D13 = 3일째, D14 = 4일째, D15 = 5일째, D17 = 7일째, D18 = 8일째).
+  - (V★) D12~D14 종가 1000. D15 종가 1014(+1.40%)·거래량 110. D16~D30 종가 1014.
+  - (V1) D12 종가 1000. D13 종가 1020(+2.00%, 3일째)·거래량 110. D14~D30 종가 1020.
+  - (V2) D12~D17 종가 1000. D18 종가 1014(+1.40%, 8일째)·거래량 110. D19~D30 종가 1014.
+  - (V3) D12~D14 종가 1000. D15 종가 1010(+1.00%, 5일째)·거래량 110. D16~D30 종가 1010.
+  - (V4) D12~D14 종가 1000. D15 종가 1015(+1.50%, 5일째)·거래량 90(직전 100보다 작음). D16~D30 종가 1015(D16 거래량 100이 직전 90보다 크지만 종가 변화가 0이라 후보가 아니다).
+  - (V7) V★와 같되 D12 거래량만 0이다(건너뛴 거래일을 포함하는 사례).
+  - 손계산: 모든 변형에서 D10(900÷1000−1 = −10%)은 거래량이 100 → 100으로 같아 분산일이 아니고 그 밖의 날은 하락이 없어 분산일 개수 0, 이력 30거래일이라 값은 숫자다. V★: D15 1014÷1000−1 = 0.014 ≥ 0.0125이고 110 > 100이며 4~7일째(D14~D17) 중 첫 충족일이다(D14·D16·D17은 종가 변화 0). V1: 4~7일째(D14~D17)는 종가 변화 0이라 없다. V2: 4~7일째에 상승일이 없고 +1.40% 날은 8일째다. V3: 1010÷1000−1 = 0.010 < 0.0125 − 1e-9. V4: 거래량 90 < 100. V7: D12 거래량 0이므로 D12(자기 거래량 무효)와 D13(직전 거래량 무효)이 건너뛴 거래일이고 건너뛴 거래일 수 2다. D14의 직전(D13) 거래량은 100으로 유효하다. 건너뛴 거래일도 상승 일수에 세므로 D15는 여전히 5일째이고 팔로스루 데이다.
 - **When** 각각 계산하면
-- **Then** V★는 5일째 날짜 리터럴을 내고, V1~V4는 팔로스루 데이 없음을 낸다.
+- **Then** V★와 V7은 팔로스루 데이 `2026-11-06`(D15)을 내고, V1~V4는 팔로스루 데이 없음을 낸다. V7의 건너뛴 거래일 수는 2이고 나머지 변형은 0이다.
 - **경계 사례(1.25% 상승 경계, 비율 비교 규칙 §3.0)**: 별도 시계열 둘. 각 30거래일이며 날짜 배치는 AC-DIX-013과 같다(D1 = 2026-10-19, 평일 연속). 기준일 D30, 창 D6~D30.
   - 종가: D1~D9 1000, D10 700(창 안 최저, 가장 이른 날), D11 720, D12 760, D13 790, D14 800, D15는 (V5) 810.0 / (V6) 809.9, D16~D30 D15와 같은 값(V5 810.0, V6 809.9). 거래량: D1~D13 100, D14 90, D15 101, D16~D30 100.
   - 손계산: 저점 D10. 상승 1일째 D11(720 > 700), 2일째 D12, 3일째 D13, 4일째 D14, 5일째 D15. D14는 790 → 800으로 +1.27%이지만 거래량이 100 → 90으로 줄어 후보가 아니다. D15는 800 → 810.0이면 정확히 +1.25%이고 거래량 90 → 101로 늘었다. 809.9이면 +1.2375%라 1.25% − 1e-9보다 작다. D10은 −30%이지만 거래량이 100 → 100으로 같아 분산일이 아니다(분산일 0).
   - **Then**: (V5) 팔로스루 데이가 5일째 D15 날짜 `2026-11-06`이다. (V6) 팔로스루 데이 없음이다.
   - 부동소수점: 810 ÷ 800 − 1은 0.012499999999999956으로 0.0125보다 작게 계산된다(IEEE 754 배정밀도). 허용 오차 없이 `>= 0.0125`로 비교하면 V5가 틀린다.
 - **검사**: `pytest tests/test_market_regime.py -k "follow_through" -q` (경계 시험 이름에도 `follow_through`를 넣는다)
-- **잡는 잘못된 구현**: 상승일 범위를 무시(V1·V2 통과), 상승률 기준 누락(V3), 거래량 조건 누락(V4), 허용 오차 없이 부동소수점 직접 비교하거나 경계를 제외(V5에서 팔로스루 데이를 놓침), 기준을 1.2%처럼 느슨하게 둠(V6에서 팔로스루 데이를 냄).
+- **잡는 잘못된 구현**: 상승일 범위를 무시(V1·V2에서 팔로스루 데이를 냄), 상승률 기준 누락(V3), 거래량 조건 누락(V4), 허용 오차 없이 부동소수점 직접 비교하거나 경계를 제외(V5에서 팔로스루 데이를 놓침), 기준을 1.2%처럼 느슨하게 둠(V6에서 팔로스루 데이를 냄), 건너뛴 거래일을 상승 일수에서 빼고 셈(V7에서 D12·D13을 세지 않아 D11 = 1일째, D14 = 2일째, D15 = 3일째가 되고 D16~D18은 종가 변화가 0이라 팔로스루 데이를 놓침).
 
 ### AC-DIX-010 — 이력 부족은 0이 아니다 (REQ-DIX-011)
 - **Given** 지수 이력이 20거래일인 DB, 25거래일인 DB, 정확히 26거래일인 DB
@@ -133,7 +147,7 @@
 - **잡는 잘못된 구현**: 기존 필드명을 바꾸거나 `kosdaq`를 응답에서 뺌(키 단언 1), `index_prices` 부재 시 500(4), 판단 실패가 시장 개요 전체를 막음(4·5), KOSPI와 KOSDAQ 값을 바꿔 채움(2·3), 낙폭·조정 중 필드 누락(2·3), 종목별 값을 응답에 얹음(6), `daily_db_path`가 None일 때 예외(8), 조립 예외가 라우터까지 올라가 503이 됨(9), 예외를 로그 없이 삼킴(9).
 
 ### AC-DIX-014 — 화면 표시와 부재 (REQ-DIX-015)
-- **Given** 시장 판단이 있는 속성(KOSPI 분산일 3, KOSDAQ 분산일 1, KOSPI 팔로스루 데이 `2026-11-20`, KOSDAQ 팔로스루 데이 null)과 시장 판단이 null인 속성으로 `MarketPhaseCard`를 렌더링하면(Q3 권고 기준)
+- **Given** 시장 판단이 있는 속성(KOSPI 분산일 3, KOSDAQ 분산일 1, KOSPI 팔로스루 데이 `2026-11-20`, KOSDAQ 팔로스루 데이 null)과 시장 판단이 null인 속성으로 `MarketPhaseCard`를 렌더링하면(표시 위치는 사용자가 `MarketPhaseCard`로 결정, `plan.md` §B Q3)
 - **When** `data-testid`가 `regime-distribution-kospi`, `regime-distribution-kosdaq`, `regime-ftd-kospi`, `regime-ftd-kosdaq`인 요소를 조회하면
 - **Then** 판단이 있으면 앞의 둘의 텍스트에 각각 `3`, `1`이 들어 있고, `regime-ftd-kospi`에 `2026-11-20`이, `regime-ftd-kosdaq`에 `없음`이 들어 있다. 판단이 null이면 네 요소가 모두 없다. 기존 배지·종가 표시는 두 경우 모두 유지된다. 텍스트에 `undefined`·`NaN`이 없다.
 - **검사(고정)**: 저장소 루트에서 `frontend/node_modules/.bin/vitest run --root frontend src/components/MarketOverview/__tests__/MarketPhaseCardRegime.test.tsx` → 종료 코드 0, 출력에 `.claude/worktrees` 경로가 없다. 사전 조건: `npm --prefix frontend install`로 의존성이 설치돼 있어야 한다(plan 시점 이 작업 트리에는 `frontend/node_modules`가 없음을 확인했다).
@@ -182,48 +196,55 @@
 - **Then (a)** 도달 순서가 [A(D25), E(D30), F(D30), K(D32), B(D35)]이고(같은 날 E, F는 이름순), 값 없음 목록이 {C, G}이며, 순서와 값 없음 어디에도 KOSPI·KOSDAQ 지수가 없다. K의 도달일이 D32인 것은 KOSDAQ 구간(기준 수준 100, 저점 D18 이후 첫 초과)을 쓰기 때문이다. KOSPI 구간(기준 수준 90, 저점 D12 이후)을 쓰면 D13이 나와 다르다.
 - **Given (b) 조정 구간이 없는 지수** (a)와 같은 KOSDAQ 종가·종목 A(KOSPI)·K(KOSDAQ)에, KOSPI 지수 종가만 D1~D40이 901, 902, …, 940(하루에 1씩 올라 기준일 D40이 최고)이다.
 - **Then (b)** KOSPI는 고점일이 기준일 D40이라 저점일이 값 없음(조정 구간 없음). 도달 순서가 [K(D32)]이고 값 없음 목록이 {A}다(KOSPI에 조정 구간이 없으면 KOSPI 종목은 모두 값 없음이고, KOSDAQ 종목은 KOSDAQ 구간으로 계산된다).
-- **Given (c) 252거래일 기준점** 거래일 D1~D300(기준일 D300). KOSPI 지수 종가: D1~D279 900, D280 1000, D281~D289 950, D290 800, D291~D300 850. 종목 S(KOSPI) 종가: D10 130, D40 120, D290 90, D291 110, D295 125, 그 밖의 모든 날 100.
-- **Then (c)** 지수의 최근 252거래일 창은 D49~D300이며 최고 1000이 D280에만 있어 고점일 D280, 뒤 최저 800이 D290에만 있어 저점일 D290이다. S의 기준 수준 구간은 고점일 D280을 마지막 날로 하는 252거래일 D29~D280(280−252+1 = 29)이고 그 안의 S 최고는 D40의 120(D10의 130은 구간 밖)이다. 따라서 S의 도달일은 D290 이후 120을 처음 넘는 D295(125)다. D291의 110은 120 이하라 도달이 아니다.
+- **Given (c) 252거래일 기준점** 거래일 D1~D300(기준일 D300). KOSPI 지수 종가: D1~D279 900, D280 1000, D281~D289 950, D290 800, D291~D300 850. 종목 S(KOSPI) 종가: D10 130, D40 120, D290 90, D291 110, D295 125, 그 밖의 모든 날 100. 종목 T(KOSPI) 종가: D285부터 D300까지만 있고(그 앞의 날은 종가가 없다) D285 100, D291 110, D295 125, 그 밖의 D285~D300은 모두 100.
+- **Then (c)** 지수의 최근 252거래일 창은 D49~D300이며 최고 1000이 D280에만 있어 고점일 D280, 뒤 최저 800이 D290에만 있어 저점일 D290이다. S의 기준 수준 구간은 고점일 D280을 마지막 날로 하는 252거래일 D29~D280(280−252+1 = 29)이고 그 안의 S 최고는 D40의 120(D10의 130은 구간 밖)이다. 따라서 S의 도달일은 D290 이후 120을 처음 넘는 D295(125)다. D291의 110은 120 이하라 도달이 아니다. T는 기준 수준 구간 D29~D280 안에 종가가 하나도 없다(첫 종가가 D285). 기준 수준이 없으므로 T는 순서에 넣지 않고 값 없음이다. 따라서 (c)의 도달 순서는 [S(D295)]이고 값 없음 목록은 {T}다.
 - **검사**: `pytest tests/test_market_regime.py -k "arrival_order" -q` (사례 (a)·(b)·(c) 모두 이 이름 아래에 둔다)
-- **잡는 잘못된 구현**: 저점 이전 날짜를 도달로 셈(A=D8), 모든 종목에 KOSPI 구간을 씀(K=D13), 같은 날 순서가 실행마다 달라짐, 미도달을 마지막 순위로 채움(C), 시장 구분 없는 종목을 KOSPI로 간주(G), 지수를 개체에 넣음. (b): 조정 구간이 없는 지수의 종목을 값으로 채움(A가 순서에 들어감) 또는 예외를 던짐, 한 지수의 조정 구간 부재가 다른 지수의 종목까지 값 없음으로 만듦(K 누락). (c): 252거래일을 기준일에서 거슬러 셈(기준 수준 100, 도달일 D291), 252 제한이 없음(기준 수준 130, 도달 없음).
+- **잡는 잘못된 구현**: 저점 이전 날짜를 도달로 셈(A=D8), 모든 종목에 KOSPI 구간을 씀(K=D13), 같은 날 순서가 실행마다 달라짐, 미도달을 마지막 순위로 채움(C), 시장 구분 없는 종목을 KOSPI로 간주(G), 지수를 개체에 넣음. (b): 조정 구간이 없는 지수의 종목을 값으로 채움(A가 순서에 들어감) 또는 예외를 던짐, 한 지수의 조정 구간 부재가 다른 지수의 종목까지 값 없음으로 만듦(K 누락). (c): 252거래일을 기준일에서 거슬러 셈(기준 수준 100, 도달일 D291), 252 제한이 없음(기준 수준 130, 도달 없음), 기준 구간에 종가가 없는 종목 T를 기준 수준 0(또는 값 없음을 비교 가능한 값으로 취급)으로 두어 저점 이후 첫 종가 D291(110)을 도달로 셈하거나 예외를 던짐.
 
-## M4 — 코스닥 기준 RS_Line
+## 기준값 단일 정의 (Q2 결정, M2·M3 공통)
 
-### AC-DIX-018 — 새 열 계산 (REQ-DIX-019, 020)
-- **Given** KOSPI 종가 3일(5000, 5100, 5200)과 KOSDAQ 종가 3일(900, 880, 940), 종목 종가 3일(10000, 10200, 10400)을 주는 심볼 구분 가짜(§공통 규칙)
-- **When** 적재 함수로 적재하면
-- **Then** `RS_Line_KOSDAQ`가 10000/900, 10200/880, 10400/940과 일치하고(`approx`), `PRAGMA table_info(stock_prices)`에서 마지막(33번째, cid 32) 열이다. KOSDAQ 응답이 실패하면 값은 NULL이다.
-- **검사**: `pytest tests/test_index_prices.py -k "rs_line_kosdaq" -q`
-- **잡는 잘못된 구현**: 분모에 KOSPI를 씀, 열이 중간에 삽입돼 열 순서가 밀림, 실패 시 0이나 NaN 문자열 저장, 심볼 비구분 가짜에서만 통과(분모가 종목 종가가 되어 1.0).
+### AC-DIX-018 — 기준값은 한 곳에서 정의되고 매개변수로 덮어쓸 수 있다 (REQ-DIX-019)
+- **Given** AC-DIX-013의 프로즌 KOSPI·KOSDAQ 30거래일 시계열(기준일 D30)과 AC-DIX-009의 경계 시계열 V5·V6(기준일 D30). 기준값의 정의 지점(`market_regime.py`의 상수 블록 또는 데이터클래스 하나)과 계산 함수의 기준값 매개변수 이름은 run 단계에서 정해지며 시험이 그 이름을 쓴다.
+- **When** 시장 판단과 조정 구간을 계산하면
+- **Then**
+  1. 기본값: 정의 지점의 값이 정확히 분산일 하락률 0.002, 집계 창 25, 압박 기준 5, 팔로스루 상승률 0.0125, 상승일 범위 4~7, 고점 탐색 252, 최소 낙폭 0.05다. 기준값 매개변수를 생략한 계산 결과와 이 기본값을 명시해 넘긴 계산 결과가 AC-DIX-013의 두 지수에서 서로 같다.
+  2. 덮어쓰기(함수 수준, 손계산). 매개변수 하나만 바꾸고 나머지는 기본값이다. 기준일은 D30이고 D27 = 2026-11-24, D28 = 2026-11-25, D30 = 2026-11-27이다.
 
-### AC-DIX-019 — 기존 RS_Line 불변 (REQ-DIX-021, 022)
-- **Given** AC-DIX-018과 같은 입력, 등록부를 `my_chart.registry._load_sectormap` 패치와 캐시 `my_chart.registry._df_stock` 초기화로 `Market`이 `KOSDAQ`인 종목 1개로 대신한다(`mock_sectormap`은 Market이 모두 KOSPI라 쓰지 않는다)
-- **When** 적재 후 `RS_Line`을 조회하면
-- **Then** `RS_Line`이 10000/5000, 10200/5100, 10400/5200 리터럴과 같다(코스닥 종목도 KOSPI 기준). 그리고 저장소 루트에서 `grep -rln "RS_Line_KOSDAQ" backend frontend/src`가 출력 없이 종료 코드 1이다(차트 응답 경로가 새 열을 읽지 않음). 기존 차트 응답 시험 `pytest tests/test_rs_line.py -k "TestChartApiRsLine" -q`가 수정 없이 통과한다.
-- **검사**: `pytest tests/test_index_prices.py -k "rs_line_unchanged" -q`와 위 grep과 기존 차트 시험
-- **잡는 잘못된 구현**: 코스닥 종목의 `RS_Line`을 조용히 KOSDAQ으로 바꿈, 차트가 새 열을 읽음.
-
-### AC-DIX-020 — 열 추가 멱등 (REQ-DIX-019)
-- **Given** 32열짜리 기존 일봉 DB
-- **When** 열 보장을 두 번 호출하면
-- **Then** 오류가 없고 `RS_Line_KOSDAQ` 열이 정확히 1개이며, 기존 32열의 이름과 순서가 같다. `tests/test_daily.py`의 열 수 단언은 33으로 갱신돼 통과한다(이것이 이 SPEC이 허용하는 기존 테스트 변경의 전부이며 AC-DIX-022가 확인한다).
-- **검사**: `pytest tests/test_daily.py tests/test_index_prices.py -k "daily_cols or legacy_alter" -q`
-- **잡는 잘못된 구현**: 두 번째 실행에서 `duplicate column` 오류, 열 순서 재배치.
+     | 덮어쓴 기준값 | 입력 | 기본값 결과 | 덮어쓴 결과 |
+     | --- | --- | --- | --- |
+     | 분산일 하락률 0.26% | AC-DIX-013 | KOSPI 개수 2 / KOSDAQ 개수 1 | KOSPI 개수 0, 목록 비어 있음(D27 −0.25%, D28 −0.2506%가 모두 −0.26%보다 얕음) / KOSDAQ 개수 1 `["2026-11-25"]`(D28 448÷450−1 = −0.00444) |
+     | 분산일 하락률 0.5% | AC-DIX-013 | 위와 같음 | KOSPI 개수 0 / KOSDAQ 개수 0(−0.00444가 −0.005보다 얕음) |
+     | 압박 기준 2 | AC-DIX-013 | KOSPI 압박 거짓 / KOSDAQ 거짓 | KOSPI 압박 참(개수 2 ≥ 2) / KOSDAQ 압박 거짓(개수 1) |
+     | 집계 창 3 | AC-DIX-013 | KOSPI 개수 2 / KOSDAQ 개수 1 | 창 D28~D30이라 KOSPI 개수 1 `["2026-11-25"]`(D27 제외) / KOSDAQ 개수 1 `["2026-11-25"]` |
+     | 최소 낙폭 12% | AC-DIX-013 | KOSPI·KOSDAQ 조정 중 참(−0.1045, −0.104) | KOSPI 조정 중 거짓(−0.1045 > −0.12) / KOSDAQ 조정 중 거짓(−0.104 > −0.12). 낙폭 값은 그대로 |
+     | 고점 탐색 20 | AC-DIX-013 | KOSPI 고점일 2026-10-19 / KOSDAQ 고점일 2026-10-20 | 창 D11~D30에서 종가 최고(KOSPI 900, KOSDAQ 450)가 동률이면 가장 최근 날 D30이라 두 지수 모두 고점일 `2026-11-27`, 저점일·낙폭 값 없음, 조정 중 거짓 |
+     | 팔로스루 상승률 1.0% | V6 (D15 종가 809.9) | 팔로스루 데이 없음 | `2026-11-06`(D15: 809.9÷800−1 = 0.012375 ≥ 0.01, 거래량 90 → 101. D14는 +1.27%지만 거래량이 줄어 후보가 아님) |
+     | 팔로스루 상승일 범위 6~7 | V5 (D15 종가 810.0) | `2026-11-06` | 팔로스루 데이 없음(D15는 5일째라 범위 밖, D16·D17은 종가 변화 0) |
+  3. 단일 정의 지점(소수 기준값): 저장소 루트에서 `grep -nE '0\.002|0\.0125|0\.05' my_chart/analysis/market_regime.py | grep -v -E '^[0-9]+:[[:space:]]*#'`의 출력 줄이 모두 상수 정의 블록 한 곳의 연속한 줄 구간 안에 있다(줄 번호 범위를 run 증거에 적는다). `grep -nE '0\.002|0\.0125' backend/services/market_service.py backend/schemas/market.py frontend/src/types/market.ts frontend/src/components/MarketOverview/MarketPhaseCard.tsx frontend/src/components/MarketOverview/MarketOverview.tsx`는 출력이 없다(종료 코드 1). 정수 기준값(25, 252, 5, 4~7)은 이 grep으로 가려낼 수 없어 위 덮어쓰기 시험이 대신한다.
+- **검사**: `pytest tests/test_market_regime.py -k "constants or override" -q`와 위 grep
+- **잡는 잘못된 구현**: 기준값을 함수 본문에 직접 씀(덮어써도 결과가 안 바뀌어 위 표의 덮어쓴 결과가 틀림), 같은 기준값을 두 곳에 정의해 한쪽만 덮어씀(예: 압박 기준이 별도 숫자라 압박 행 불일치), 백엔드·프론트가 기준값을 다시 정의(grep), 기본값이 확정값과 다름(1번 단언), 허용 오차까지 기준값 매개변수로 노출해 §2.3의 구분을 흐림(범위 밖이므로 정의 지점 단언이 기준값 7개만 확인).
 
 ## 범위 점검과 회귀
 
-### AC-DIX-021 — 범위 점검 (변경 허용 목록) (spec.md §5 PRESERVE, REQ-DIX-005, 021, 022)
+### AC-DIX-019 — 범위 점검 (변경 허용 목록) (spec.md §5 PRESERVE, REQ-DIX-005, 006)
 - **Given** run 완료 시점의 작업 트리에서
 - **When** 다음을 실행하면
 
   ```bash
-  git diff --name-only main...HEAD | grep -v -E '^(my_chart/db/daily\.py|my_chart/analysis/market_regime\.py|backend/services/market_service\.py|backend/schemas/market\.py|frontend/src/types/market\.ts|frontend/src/components/MarketOverview/(MarketPhaseCard|MarketOverview)\.tsx|frontend/src/components/MarketOverview/__tests__/MarketPhaseCardRegime\.test\.tsx|tests/(test_index_prices|test_market_regime_api|test_market_regime|test_daily)\.py|CHANGELOG\.md|\.moai/specs/SPEC-DAILY-INDEX-001/.*)$'
-  ```
-- **Then** 출력이 없다(grep 종료 코드 1). 허용 목록 밖의 경로가 하나라도 있으면 그 줄이 출력된다. 이 정규식을 plan 단계에서 샘플 경로로 실행해 허용 14개(`design.md` 포함)가 통과하고 `tests/test_rs_line.py`, `backend/tests/test_market_regime_api.py`, `my_chart/analysis/sector_advanced.py`, 기존 `MarketPhaseCard.test.tsx`, `ChartCell.tsx`가 걸러짐을 확인했다.
-- **허용 목록 설명**: 위 경로 전부이며 `CHANGELOG.md`는 sync 단계가 쓴다. `tests/test_rs_line.py`는 목록에 없다(이 SPEC은 수정하지 않는다). Q1=A이면 `tests/test_daily.py`가 빠지고, Q3 답이 ContextBar이면 프론트 경로가 `ContextBar` 쪽으로 바뀐다.
-- **잡는 잘못된 구현**: t34 영역(`sector_advanced.py`, `ChartCell.tsx` 등)이나 주봉 모듈을 함께 수정.
+  # (1) 허용 목록 밖의 변경 파일
+  git diff --name-only main...HEAD | grep -v -E '^(my_chart/db/daily\.py|my_chart/analysis/market_regime\.py|backend/services/market_service\.py|backend/schemas/market\.py|frontend/src/types/market\.ts|frontend/src/components/MarketOverview/(MarketPhaseCard|MarketOverview)\.tsx|frontend/src/components/MarketOverview/__tests__/MarketPhaseCardRegime\.test\.tsx|tests/(test_index_prices|test_market_regime_api|test_market_regime)\.py|CHANGELOG\.md|\.moai/specs/SPEC-DAILY-INDEX-001/.*)$'
 
-### AC-DIX-022 — 기존 테스트 회귀 없음 (PRESERVE) (spec.md §5 PRESERVE, REQ-DIX-005, 014, 021, 022)
+  # (2) 코스닥 기준 RS 열이 어디에도 생기지 않았다 (Q1=A)
+  grep -rln "RS_Line_KOSDAQ" my_chart backend frontend/src
+
+  # (3) _DAILY_COLS 튜플과 그 위치 기반 주석이 바뀌지 않았다
+  git diff -U0 main...HEAD -- my_chart/db/daily.py | grep -E '^[+-].*_DAILY_COLS'
+  ```
+- **Then** 세 명령 모두 출력이 없다(grep 종료 코드 1). (1)은 허용 목록 밖의 경로가 하나라도 있으면 그 줄이 출력된다. 이 정규식을 plan 단계에서 샘플 경로로 실행해 허용 18개(코드·시험·CHANGELOG 12개와 SPEC 문서 6개, `design.md` 포함)가 통과하고 `tests/test_rs_line.py`, `tests/test_daily.py`, `backend/tests/test_market_regime_api.py`, `my_chart/analysis/sector_advanced.py`, 기존 `MarketPhaseCard.test.tsx`, `ChartCell.tsx`, `ContextBar.tsx`가 걸러짐을 확인했다.
+- **허용 목록 설명**: 위 경로 전부이며 `CHANGELOG.md`는 sync 단계가 쓴다. `tests/test_daily.py`와 `tests/test_rs_line.py`는 목록에 없다(이 SPEC은 둘 다 수정하지 않는다. 지수 테이블이 별도라 `_DAILY_COLS`가 32열로 남기 때문이다). 프론트 표시는 `MarketPhaseCard` 쪽 경로만 허용하며 `ContextBar.tsx`는 허용하지 않는다(Q3).
+- **잡는 잘못된 구현**: t34 영역(`sector_advanced.py`, `ChartCell.tsx` 등)이나 주봉 모듈을 함께 수정, 열 수 단언을 고치려고 `tests/test_daily.py`를 수정, `_DAILY_COLS`에 새 열을 넣음, `RS_Line_KOSDAQ`을 슬쩍 추가, 시장 판단을 `ContextBar`에 표시.
+
+### AC-DIX-020 — 기존 테스트 회귀 없음 (PRESERVE) (spec.md §5 PRESERVE, REQ-DIX-005, 006, 014)
 - **Given** 구현 완료 후
 - **When** 저장소 루트에서 다음 세 묶음을 실행하면
 
@@ -235,14 +256,13 @@
   frontend/node_modules/.bin/vitest run --root frontend src/components/MarketOverview
   npm --prefix frontend run typecheck
 
-  # (3) 기존 테스트 편집 점검 — 수정·삭제된 테스트 파일이 tests/test_daily.py뿐이다
-  git diff --name-only --diff-filter=MD main...HEAD -- tests backend/tests ':(glob)frontend/src/**/__tests__/**' | grep -v -E '^tests/test_daily\.py$'
-  git diff -U0 main...HEAD -- tests/test_daily.py | grep -E '^[+-].*assert'
+  # (3) 기존 테스트 편집 점검 — 수정·삭제된 기존 테스트 파일이 하나도 없다
+  git diff --name-only --diff-filter=MD main...HEAD -- tests backend/tests ':(glob)frontend/src/**/__tests__/**'
   ```
 - **Then**
-  1. (1)은 종료 코드 0이고 출력에 `failed`가 없다.
+  1. (1)은 종료 코드 0이고 출력에 `failed`가 없다. `tests/test_daily.py`의 열 수 단언(`len(_DAILY_COLS) == 32`)이 수정 없이 통과한다.
   2. (2)의 vitest는 종료 코드 0이고 시험 파일 목록이 `src/components/MarketOverview/__tests__/` 아래 파일뿐이다(`.claude/worktrees` 경로 없음). `npm --prefix frontend run typecheck`(= `tsc -b`, `frontend/package.json:10`)는 종료 코드 0이다. 사전 조건: `npm --prefix frontend install` 완료.
-  3. (3)의 첫 명령은 출력이 없다(종료 코드 1). 둘째 명령은 정확히 두 줄 — `- … assert len(_DAILY_COLS) == 32`와 `+ … assert len(_DAILY_COLS) == 33` — 이다. 즉 기존 테스트 케이스를 고치거나 지우지 않고, 추가와 이 열 수 단언 한 줄 갱신만 한다. 새 시험 파일은 추가(A)라 첫 명령에 걸리지 않는다. Q1=A이면 둘째 명령은 출력이 없고 `tests/test_daily.py`도 수정하지 않는다.
+  3. (3)은 출력이 없다. 즉 기존 테스트 케이스를 고치거나 지우지 않고 추가만 한다. 새 시험 파일은 추가(A)라 걸리지 않는다. (옛 0.3.0은 `tests/test_daily.py`의 열 수 단언 한 줄 갱신을 허용했으나, 코스닥 기준 RS 열을 만들지 않기로 해 예외가 없어졌다.)
 - **잡는 잘못된 구현**: 기존 테스트를 고쳐서 통과시킴(명령 (3)), 프론트 타입이 깨졌는데 Python만 돌림((2)), 저장소 루트의 vitest가 다른 작업 트리 시험을 모아 거짓 실패/통과를 냄(`--root frontend`).
 
 ## 엣지 케이스
@@ -256,21 +276,21 @@
 
 | REQ | AC | REQ | AC |
 | --- | --- | --- | --- |
-| 001 | 001 | 012 | 011(건너뛴 거래일 A·B·B′·C) |
-| 002 | 002 | 013 | 012 |
-| 003 | 003 | 014 | 013(응답 가산성 1~7, `daily_db_path` None 8, 조립 예외 9), 022 |
-| 004 | 005 | 015 | 014 |
-| 005 | 004, 021, 022 | 016 | 013(조정 구간 필드), 015 |
-| 006 | 006 | 017 | 016 |
-| 007 | 001 | 018 | 017(a 순서·b 조정 구간 없음·c 252 기준점) |
-| 008 | 007(0.2% 경계 R1·R2) | 019 | 018, 020 |
-| 009 | 007, 008, 013 | 020 | 018 |
-| 010 | 009(1.25% 경계 V5·V6), 013(팔로스루 필드) | 021 | 019, 021, 022 |
-| 011 | 010(`skipped_days` 값 없음 포함) | 022 | 019, 021, 022 |
+| 001 | 001 | 011 | 010(`skipped_days` 값 없음 포함) |
+| 002 | 002 | 012 | 009(V7), 011(건너뛴 거래일 A·B·B′·C) |
+| 003 | 003 | 013 | 012 |
+| 004 | 005 | 014 | 013(응답 가산성 1~7, `daily_db_path` None 8, 조립 예외 9), 020 |
+| 005 | 004, 019, 020 | 015 | 014 |
+| 006 | 006, 019 | 016 | 013(조정 구간 필드), 015, 018 |
+| 007 | 001 | 017 | 016 |
+| 008 | 007(0.2% 경계 R1·R2), 018 | 018 | 017(a 순서·b 조정 구간 없음·c 252 기준점과 빈 기준 구간 T), 018 |
+| 009 | 007, 008, 013, 018 | 019 | 018 |
+| 010 | 009(V★·V1~V4·V7, 1.25% 경계 V5·V6), 013(팔로스루 필드), 018 | | |
 
 ## 완료 정의 (Definition of Done)
 
-1. AC-DIX-001~022 전부 통과, 각 통과 출력을 `progress.md` §E.2에 원문 인용.
-2. 되돌림 RED: AC-DIX-004(오염), AC-DIX-009(팔로스루 변형과 1.25% 경계), AC-DIX-011(건너뛴 거래일 정의), AC-DIX-016(시장 구분), AC-DIX-017(소속 시장 지수와 252 기준점)에서 구현을 일부러 틀리게 한 사본이 실패하는 출력을 기록.
+1. AC-DIX-001~020 전부 통과, 각 통과 출력을 `progress.md` §E.2에 원문 인용.
+2. 되돌림 RED: AC-DIX-004(오염), AC-DIX-009(팔로스루 변형·1.25% 경계·건너뛴 거래일 상승 일수 V7), AC-DIX-011(건너뛴 거래일 정의), AC-DIX-016(시장 구분), AC-DIX-017(소속 시장 지수·252 기준점·빈 기준 구간), AC-DIX-018(기준값을 함수 본문에 박은 사본이 덮어쓰기 시험에서 실패)에서 구현을 일부러 틀리게 한 사본이 실패하는 출력을 기록.
 3. 커버리지 85% 이상(신규 모듈 `my_chart/analysis/market_regime.py`: `pytest --cov=my_chart.analysis.market_regime tests/test_market_regime.py`), Python 린트(`ruff check`, 설정 `pyproject.toml` `[tool.ruff.lint]`; 설치 여부는 run 첫 단계에서 확인)와 `npm --prefix frontend run typecheck` 오류 0.
 4. 운영 DB를 건드리지 않았다는 증거: 새 시험의 가드 단언(두 DB 경로가 `tmp_path`로 시작)이 통과하고, `git status`에 운영 DB 파일 변경이 없다.
+5. 코스닥 기준 RS를 만들지 않았다는 증거: AC-DIX-019의 (2)·(3)이 출력 없음이고 AC-DIX-006의 `RS_Line` 단언이 통과한다(Q1=A, 주봉과 일봉의 RS 기준 불일치를 만들지 않음).

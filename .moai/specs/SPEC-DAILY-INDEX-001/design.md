@@ -25,22 +25,31 @@
 
 기본키 `(Name, Date)`. 읽기는 `Name`별 날짜 범위 조회뿐이라 기본키 인덱스로 충분하다(별도 인덱스 없음). 새 테이블이라 열 추가 마이그레이션이 필요 없고 `CREATE TABLE IF NOT EXISTS`로 멱등 처리한다(REQ-DIX-004). 쓰기는 `INSERT OR REPLACE`로 같은 (Name, Date)를 갱신한다(REQ-DIX-002, 현행 `stock_prices` 적재와 같은 방식 `daily.py:273-277`).
 
-### 1.3 M4의 열 추가
+### 1.3 `stock_prices`는 바꾸지 않는다 (Q1=A)
 
-`RS_Line_KOSDAQ`는 `stock_prices` 맨 끝에 `ALTER TABLE ADD COLUMN` 가드 루프로 추가한다(`daily.py:89-95`의 SMA5 선례). 적재의 INSERT가 열 이름 기반(`daily.py:273-277`)이라 끝에 새 열이 붙어도 기존 열 값이 밀리지 않는다. 열 순서 정합 주석 3곳(`_DAILY_COLS`, CREATE TABLE, 값 튜플)은 M4에서 함께 갱신한다. 기존 호출 `_fetch_daily_stock(company, start, kospi_close)`(정의 `daily.py:122-125`, `tests/test_rs_line.py` 다수)이 그대로 통하도록 코스닥 종가 인자는 선택(기본 없음)이어야 하며, 없으면 `RS_Line_KOSDAQ`은 NULL이다.
+사용자가 일봉 RS_Line 기준을 바꾸지 않기로 결정했다(2026-12-02). 따라서 `stock_prices`에 `RS_Line_KOSDAQ` 같은 새 열을 만들지 않고, `_DAILY_COLS`(32열)·CREATE 문·값 튜플의 열 순서 정합 주석 3곳(`daily.py:32-36`)·`_fetch_daily_stock(company, start, kospi_close)` 시그니처(`daily.py:122-125`)도 그대로 둔다. 코스닥 종목의 RS_Line은 계속 종목 종가 ÷ KOSPI 종가다(`daily.py:169-173`). 주봉도 모든 종목에 KOSPI를 넘기므로(`weekly.py:355`) 일봉과 주봉의 RS 기준이 어긋나는 일이 생기지 않는다. 적재가 `daily.py`에서 하는 일은 지수 2개를 한 번씩 받아 `index_prices`에 저장하고, 그중 KOSPI 종가를 같은 응답에서 RS_Line 분모로 쓰는 것뿐이다.
 
 ## 2. 모듈 경계
 
 | 계층 | 파일 | 책임 | 하지 않는 것 |
 | --- | --- | --- | --- |
-| 수집·저장(쓰기) | `my_chart/db/daily.py` | 지수 2개를 실행당 1회씩 받아 `index_prices`에 저장, KOSPI 종가를 RS_Line 분모로 전달, M4의 KOSDAQ 종가 전달 | 판단 계산 |
-| 계산(순수) | `my_chart/analysis/market_regime.py` (신규) | 분산일·팔로스루·조정 구간(지수 시계열 입력), 종목 RS 변화·도달 순서(종목 가격 시계열 입력). DB 접근 없는 순수 함수 | DB 연결, HTTP, 응답 스키마 |
+| 수집·저장(쓰기) | `my_chart/db/daily.py` | 지수 2개를 실행당 1회씩 받아 `index_prices`에 저장, KOSPI 종가를 RS_Line 분모로 전달 | 판단 계산, RS 기준 변경 |
+| 계산(순수) | `my_chart/analysis/market_regime.py` (신규) | 분산일·팔로스루·조정 구간(지수 시계열 입력), 종목 RS 변화·도달 순서(종목 가격 시계열 입력), **기준값 단일 정의 지점(§2.1)**. DB 접근 없는 순수 함수 | DB 연결, HTTP, 응답 스키마 |
 | 읽기 | `market_regime.py`의 지수 시계열 읽기 함수 1개 | `index_prices`에서 한 지수의 종가·거래량 시계열을 읽는다. 판단·조정 구간이 모두 이 함수를 쓴다(@MX:ANCHOR 후보) | 종목 일봉 읽기 |
 | 조립 | `backend/services/market_service.py` | `get_market_overview`가 `regime`을 만들어 응답에 얹고, 실패를 격리한다 | 기존 필드 변경 |
 | 계약 | `backend/schemas/market.py`, `frontend/src/types/market.ts` | `regime`과 하위 필드 타입 | |
 | 표시 | `MarketPhaseCard.tsx`(+`MarketOverview.tsx`가 속성 전달) | 분산일 개수·팔로스루 날짜 표시 | 계산 |
 
 의존 방향은 한쪽이다: 표시 ← 조립 ← 계산·읽기 ← DB. 쓰기 계층(`daily.py`)은 계산 계층을 모른다. 종목 단위 계산(REQ-DIX-017·018)은 조립 계층이 부르지 않는다(spec.md §2.4).
+
+### 2.1 기준값 단일 정의 계약 (REQ-DIX-019, Q2 결정)
+
+사용자가 확정한 기준값 7개(분산일 하락률 0.2%, 집계 창 25거래일, 압박 기준 5개, 팔로스루 상승률 1.25%, 상승일 범위 4~7일째, 고점 탐색 252거래일, 조정 판정 최소 낙폭 5%)는 `market_regime.py` 안의 한 곳(상수 블록 또는 불변 데이터클래스 하나)에서만 정의한다. 지켜야 할 경계만 정한다(이름과 형태는 run 단계의 몫).
+
+- 계산 함수(분산일 판정, 팔로스루 판정, 조정 구간)는 기준값을 매개변수로 받고, 생략하면 정의 지점의 값을 쓴다. 시험은 매개변수로 값 하나씩 덮어써 결과가 바뀌는 것을 확인한다(AC-DIX-018).
+- 조립 계층(`market_service.py`)·스키마·프론트는 기준값 숫자를 다시 쓰지 않는다. 화면에 기준값을 보여야 하면 응답에 값을 실어 보내는 것은 이 SPEC의 범위 밖이다.
+- 비율 비교의 허용 오차 1e-9는 기준값 7개에 속하지 않는다(고정 구현 상수, 사용자 조정 대상 아님).
+- 정의 지점에는 "기준값은 여기서만 정의하고 시험은 매개변수로 덮어쓴다"는 @MX:NOTE를 둔다(`plan.md` §I).
 
 ## 3. 흐름
 
@@ -49,7 +58,7 @@
 ```
 price_daily_db
   ├─ KOSPI·KOSDAQ 각 1회 수집 (스레드 풀 시작 전, 메인 스레드)   ← 현행 KOSPI 수집 자리 daily.py:256-263
-  │    ├─ 성공: 종가 시리즈를 보관 (KOSPI는 RS_Line 분모, KOSDAQ는 M4 분모)
+  │    ├─ 성공: 종가 시리즈를 보관 (KOSPI만 RS_Line 분모로 쓰인다. KOSDAQ 종가는 저장만 한다 — Q1=A)
   │    │         그 지수의 행 전부를 한 번의 쓰기+커밋으로 index_prices에 저장
   │    └─ 실패: 경고 로그, 그 지수의 행은 쓰지 않음, 분모는 없음(RS는 NULL)
   └─ 종목 적재 (현행 그대로, 스레드 풀 → 배치 INSERT)
@@ -93,6 +102,7 @@ GET /api/market/overview → get_market_overview(weekly, daily_db_path)
 
 - 분산일·팔로스루·조정 구간은 지수 행 수 기준 "거래일"로 센다(달력일 아님).
 - 거래량은 인접 거래일 값끼리만 비교한다. 단위가 일정하다는 가정이 미확인이므로(`research.md` §4) 이 가정은 @MX:NOTE로 남긴다.
+- 기준값 7개는 `market_regime.py`의 한 곳에서만 정의한다(§2.1, REQ-DIX-019).
 - 비율 비교(분산일 0.2%, 팔로스루 1.25%, 조정 중 5%)는 경계를 포함하고 절대 허용 오차 1e-9를 둔다(spec.md §3.0). 예: 810 ÷ 800 − 1은 부동소수점으로 0.012499999999999956이라 허용 오차 없이는 정확히 +1.25%인 날을 놓친다. 거래량 비교는 허용 오차 없는 엄격 비교다.
 - 건너뛴 거래일은 창 안에서 자기 또는 직전 거래일의 거래량이 무효(결측·0)인 거래일을 가격과 무관하게 한 번씩 센 값이다(REQ-DIX-012). 창 직전 거래일과 시계열 첫 거래일은 센 대상이 아니다.
 - 종목 신고가 도달 순서의 252거래일은 소속 시장 지수의 거래일로 세어 지수 고점일에서 거슬러 센다. 소속 시장 지수에 조정 구간이 없으면 그 시장의 종목은 모두 값 없음이다(REQ-DIX-018).
