@@ -59,6 +59,10 @@ export interface Stage2Candidate {
   stage_basis?: StageBasis
   weekly30?: Weekly30
   overheat?: Overheat
+  // SPEC-NEW-LISTING-GAP-001 REQ-NLG-012 — RS 등급 행이 없는 종목의 결측 사유
+  // (백엔드 StageStock.rs_missing_reason 짝). 등급이 있으면 null/undefined.
+  // rs_12m 은 0.0 유지다(REQ-NLG-006) — 사유는 이 필드로만 전달한다.
+  rs_missing_reason?: 'halted' | 'insufficient_history' | 'excluded' | null
 }
 
 // SPEC-PRICE-BADGES-001 — 가격 구조 배지 결측 3상태({value, reason}).

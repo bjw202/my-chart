@@ -122,3 +122,139 @@ def test_ac_sag_027_unclassified_not_absorbed_into_stage1() -> None:
     resp = get_stage_overview(db_path)
     assert resp.distribution.stage1 == 0
     assert resp.distribution.unclassified_count == 1
+
+
+# ---------------------------------------------------------------------------
+# SPEC-NEW-LISTING-GAP-001 — rs_missing_reason 사유 판정 (AC-NLG-001·003·011)
+# ---------------------------------------------------------------------------
+
+def _nlr_row(name: str, close: float, sma10: float | None, sma40: float | None, *,
+             volume: float | None = 1_000_000.0,
+             rs_12m: float | None = 75.0) -> tuple:
+    """사유 판정 시험용 행 — ``Volume`` 과 ``RS_12M`` 원시값을 자유롭게 둔다.
+
+    ``_row`` 튜플의 6번째 칸이 ``Volume``, 31번째 칸이 ``RS_12M`` 원시값이다
+    (DDL 열 순서 기준). RS 등급 행은 ``rs=`` 로 별도 넣는다.
+    """
+    base = list(_row(name, close=close, sma10=sma10, sma40=sma40))
+    base[6] = volume
+    base[31] = rs_12m
+    return tuple(base)
+
+
+def test_nlg_001_missing_reason_groups_and_candidate_null() -> None:
+    """AC-NLG-001 — 네 종목군을 정확히 가른다(정상·거래정지·이력 부족·집계 제외).
+
+    REQ-NLG-002·003·007. 등급 0.0 종목도 사유 없음(None)이다. Stage 2 진입
+    후보는 RS 임계(RS>=70)를 넘어야 하므로 후보의 사유는 항상 None 이다.
+    rs_12m 불변(REQ-NLG-006): 결측 종목도 0.0 으로 나간다.
+    """
+    db_path = _make_db([
+        _nlr_row("정상", close=120.0, sma10=100.0, sma40=80.0),
+        _nlr_row("정상0", close=120.0, sma10=100.0, sma40=80.0),
+        _nlr_row("거래정지", close=100.0, sma10=95.0, sma40=90.0, volume=0.0),
+        _nlr_row("이력부족", close=100.0, sma10=95.0, sma40=90.0, rs_12m=None),
+        _nlr_row("집계제외", close=100.0, sma10=95.0, sma40=90.0, rs_12m=1.2),
+    ], rs={"정상": 80.0, "정상0": 0.0})
+
+    resp = get_stage_overview(db_path)
+    by_name = {s.name: s for s in resp.all_stocks}
+    assert by_name["정상"].rs_missing_reason is None
+    assert by_name["정상0"].rs_missing_reason is None  # 등급 0.0 도 RS 행이 있으므로 사유 없음
+    assert by_name["거래정지"].rs_missing_reason == "halted"
+    assert by_name["이력부족"].rs_missing_reason == "insufficient_history"
+    assert by_name["집계제외"].rs_missing_reason == "excluded"
+    # REQ-NLG-003 — 사유는 한 종목에 정확히 하나(열거형 값 하나)다.
+    assert all(
+        s.rs_missing_reason in (None, "halted", "insufficient_history", "excluded")
+        for s in resp.all_stocks
+    )
+    # AC-NLG-001 — Stage 2 진입 후보 응답도 같은 규칙: 후보는 항상 null 이다.
+    assert all(c.rs_missing_reason is None for c in resp.stage2_candidates)
+    # AC-NLG-003 — rs_12m 값 불변: 결측은 0.0, 보유는 등급 반올림값.
+    assert by_name["거래정지"].rs_12m == 0.0
+    assert by_name["정상"].rs_12m == 80.0
+
+
+_NLR_NO_RS12M_COLS = (
+    "Name TEXT, Date TEXT, Close REAL, SMA10 REAL, SMA40 REAL, SMA40_Trend_4M REAL, "
+    "CHG_1W REAL, CHG_1M REAL, CHG_3M REAL, Volume REAL, VolumeSMA10 REAL, MAX52 REAL"
+)
+
+
+def _make_no_rs12m_db(rows: list[tuple]) -> str:
+    """``RS_12M`` 열이 없는 주봉 픽스처(test_universe.py:373 열 목록과 같은 형태)."""
+    tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+    tmp.close()
+    conn = sqlite3.connect(tmp.name)
+    conn.execute(f"CREATE TABLE stock_prices ({_NLR_NO_RS12M_COLS})")
+    conn.execute(
+        "CREATE TABLE relative_strength (Name TEXT, Date TEXT, RS_12M_Rating REAL, RS_1M_Rating REAL)")
+    conn.executemany("INSERT INTO stock_prices VALUES (" + ",".join("?" * 12) + ")", rows)
+    conn.commit()
+    conn.close()
+    return tmp.name
+
+
+def _nlr_no_rs12m_row(name: str, date: str, *, volume: float) -> tuple:
+    return (name, date, 100.0, 95.0, 90.0, 89.0, 0.02, 0.05, 0.10, volume, 800_000.0, 110.0)
+
+
+def test_nlg_011_missing_columns_query_does_not_break() -> None:
+    """AC-NLG-011 — ``RS_12M``·``Volume`` 열이 없는 픽스처에서 쿼리가 깨지지 않는다.
+
+    REQ-NLG-004: 열이 없으면 해당 분류를 내지 않는다 — ``RS_12M`` 열이 없으면
+    ``insufficient_history`` 를, ``Volume`` 열이 없으면 ``halted`` 를 내지 않고,
+    남는 결측은 ``excluded`` 로 떨어진다.
+    """
+    from backend.services.stage_service import _load_extended_weekly_fields
+
+    date = "2026-08-07"
+    # (1) Volume 은 있고 RS_12M 은 없는 픽스처(test_universe.py:373 열 목록 형태) —
+    #     확장 쿼리가 RS_12M 을 무조건 읽으면 no such column 으로 깨진다.
+    db_path = _make_no_rs12m_db([
+        _nlr_no_rs12m_row("정지후보", date, volume=0.0),
+        _nlr_no_rs12m_row("일반후보", date, volume=500.0),
+    ])
+    ext = _load_extended_weekly_fields(db_path, date)
+    assert ext["정지후보"]["volume"] == 0.0      # Volume 열은 읽힌다
+    assert "rs_12m_raw" not in ext["정지후보"]   # RS_12M 열 부재 — 키 자체가 없다
+
+    # (2) 같은 픽스처로 종목 응답까지 — RS 등급 행이 없는 종목의 사유에
+    #     insufficient_history 는 나오지 않는다(RS_12M 열 부재).
+    resp = get_stage_overview(db_path)
+    by_name = {s.name: s for s in resp.all_stocks}
+    assert "정지후보" in by_name and "일반후보" in by_name  # 예외 없이 응답
+    assert by_name["정지후보"].rs_missing_reason == "halted"    # Volume 열은 있으므로 가능
+    assert by_name["일반후보"].rs_missing_reason == "excluded"  # RS_12M 열 부재 → insufficient 아님
+    assert all(s.rs_missing_reason != "insufficient_history" for s in resp.all_stocks)
+
+    # (3) Volume·RS_12M 둘 다 없는 임시 테이블(test_period_returns.py:107에서 두 열을
+    #     뺀 형태; RS_12M_Rating 열은 있어도 정확한 열 이름 RS_12M 이 아니면 무시한다) —
+    #     halted 도 나오지 않는다.
+    tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+    tmp.close()
+    conn = sqlite3.connect(tmp.name)
+    conn.execute(
+        "CREATE TABLE stock_prices (Name TEXT, Date TEXT, Close REAL, CHG_1W REAL,"
+        " CHG_1M REAL, CHG_3M REAL, SMA10 REAL, SMA20 REAL, SMA40 REAL,"
+        " VolumeSMA10 REAL, SMA50 REAL, SMA100 REAL, SMA200 REAL, RS_12M_Rating REAL,"
+        " High52W REAL, MAX52 REAL, SMA40_Trend_4M REAL)")
+    conn.execute(
+        "CREATE TABLE relative_strength (Name TEXT, Date TEXT, RS_12M_Rating REAL, RS_1M_Rating REAL)")
+    conn.execute(
+        "INSERT INTO stock_prices VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ("무열종목", date, 100.0, 0.01, 0.02, 0.03, 95.0, 95.0, 90.0, 800.0, 100.0,
+         100.0, 100.0, 50.0, 110.0, 110.0, 0.0))
+    conn.commit()
+    conn.close()
+    ext2 = _load_extended_weekly_fields(tmp.name, date)
+    assert "volume" not in ext2["무열종목"]
+    assert "rs_12m_raw" not in ext2["무열종목"]
+    # Volume 열이 아예 없는 픽스처는 분류기의 sp.Volume 참조(기존 코드, REQ-NLG-001
+    # 불변) 때문에 응답 경로를 못 타므로, 서비스가 넘기는 것과 같은 인자로 사유
+    # 판정을 직접 확인한다: 열 부재 플래그(False)로 halted·insufficient 둘 다 안 나온다.
+    from backend.services.stage_service import _missing_reason
+
+    assert _missing_reason(None, None, False, None, False) == "excluded"
+

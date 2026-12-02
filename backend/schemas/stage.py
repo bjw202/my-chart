@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -126,6 +126,10 @@ class StageStock(BaseModel):
     stage_basis: StageBasisModel | None = None
     weekly30: Weekly30Model | None = None
     overheat: OverheatModel | None = None
+    # SPEC-NEW-LISTING-GAP-001 REQ-NLG-005 — RS 등급 행이 없는 종목의 결측 사유
+    # 3분류(halted / insufficient_history / excluded). RS 등급이 있으면 None(기본값).
+    # rs_12m 은 0.0 유지(REQ-NLG-006) — 사유는 이 선택 필드로만 전달한다.
+    rs_missing_reason: Literal["halted", "insufficient_history", "excluded"] | None = None
 
 
 # Keep backward-compatible alias

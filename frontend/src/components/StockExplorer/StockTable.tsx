@@ -127,6 +127,13 @@ function tvCellTitle(
 // AC-SUX-061 (REQ-SUX-058): 좁은 화면 열 접기 — 섹터비중→Vol배→52W고 단일 상수 순서.
 // 필터는 stageFilter(정수·'unclassified') + sectorFilter(sector_major 만 — REQ-SUX-054 철회, 중분류 분기 없음).
 
+// SPEC-NEW-LISTING-GAP-001 (REQ-NLG-008): RS 칸 결측 사유 문구 — 사유별 툴팁.
+const RS_REASON_TITLE: Record<NonNullable<Stage2Candidate['rs_missing_reason']>, string> = {
+  insufficient_history: '상장 후 주봉 이력이 53주 미만이라 RS 등급을 계산할 수 없습니다',
+  halted: '거래정지 종목은 RS 순위에서 제외됩니다',
+  excluded: 'RS 순위 계산 대상에서 제외됐습니다',
+}
+
 export function StockTable({
   candidates,
   stageFilter,
@@ -345,7 +352,20 @@ export function StockTable({
                   })()}
                 </td>
                 <td data-col-key="rs_12m">
-                  <MetricCell value={c.rs_12m} format={rating0} />
+                  {/* SPEC-NEW-LISTING-GAP-001 (REQ-NLG-008): RS 등급 행이 없는 종목은
+                      값을 그리지 않고 사유를 그린다. 사유 없는 행은 지금처럼 metric-cell. */}
+                  {c.rs_missing_reason ? (
+                    <span
+                      className="rs-reason-cell"
+                      data-testid="rs-reason-cell"
+                      data-reason={c.rs_missing_reason}
+                      title={RS_REASON_TITLE[c.rs_missing_reason]}
+                    >
+                      {c.rs_missing_reason === 'insufficient_history' ? '계산 불가' : '–'}
+                    </span>
+                  ) : (
+                    <MetricCell value={c.rs_12m} format={rating0} />
+                  )}
                   {/* SPEC-RS-REBALANCE-001 REQ-RSR-015·016: 열기 배지 — 1개월 RS(rs_1m) ≥ RS_TOP_THRESHOLD, 상수 유래 title */}
                   {isRsHeat(c.rs_1m, RS_TOP_THRESHOLD) && (
                     <span className="rs-heat-badge" data-testid="rs-heat-badge" title={rsHeatTitle(RS_TOP_THRESHOLD)}>
@@ -375,7 +395,19 @@ export function StockTable({
                   <MetricCell value={c.volume_ratio} format={(n) => n.toFixed(2)} />
                 </td>
                 <td data-col-key="near_52w_high" data-collapsed={colHidden('near_52w_high') || undefined}>
-                  {c.near_52w_high ? '●' : '–'}
+                  {/* SPEC-NEW-LISTING-GAP-001 (REQ-NLG-009): null 만 "계산 불가".
+                      undefined(구 픽스처)·false·true 는 지금처럼 – / – / ● 이다. */}
+                  {c.near_52w_high === null ? (
+                    <span
+                      className="high52-reason-cell"
+                      data-testid="high52-reason-cell"
+                      title="52주 이력이 부족합니다"
+                    >
+                      계산 불가
+                    </span>
+                  ) : (
+                    c.near_52w_high ? '●' : '–'
+                  )}
                 </td>
                 <td data-col-key="weight_in_sector" data-collapsed={colHidden('weight_in_sector') || undefined}>
                   <MetricCell value={c.weight_in_sector} format={(n) => `${(n * 100).toFixed(1)}%`} />

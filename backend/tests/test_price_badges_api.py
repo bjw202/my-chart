@@ -44,6 +44,8 @@ MARKETS = ("all", "kospi", "kosdaq")
 
 #: 이 SPEC 이 더한 응답 필드 — 기준선 비교 전에 재귀적으로 지운다(AC-PBG-002).
 PBG_STRIP_KEYS = {"stage_basis", "weekly30", "overheat", "pbg_thresholds"}
+# SPEC-NEW-LISTING-GAP-001 AC-NLG-013 예외 행 — 응답에 새로 더해진 결측 사유 필드.
+PBG_STRIP_KEYS |= {"rs_missing_reason"}
 
 
 # ---------------------------------------------------------------------------

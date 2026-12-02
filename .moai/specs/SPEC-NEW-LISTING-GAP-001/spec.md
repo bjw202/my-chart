@@ -2,7 +2,7 @@
 id: SPEC-NEW-LISTING-GAP-001
 title: "신규 상장 결측 — 52주 고점·RS 등급이 비어 있는 종목에 값이 없는 사유를 종목 표에 보여 준다"
 version: "0.2.0"
-status: draft
+status: in-progress
 created: 2026-12-03
 updated: 2026-12-03
 author: jw
