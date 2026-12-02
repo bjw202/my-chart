@@ -4,12 +4,12 @@
 
 plan 단계 기록(2026-12-03). 카드 t41(웨이브 5, 묶음 S7). 작업 위치: 워크트리 `t41`, 브랜치 `WT-new-listing-gap`, 출발 HEAD `eb55199`.
 
-- 산출물: `research.md`, `spec.md`(v0.1.0, `status: draft`, Tier M), `plan.md`, `acceptance.md`, `progress.md`
+- 산출물: `research.md`, `spec.md`(v0.2.0, `status: draft`, Tier M), `plan.md`, `acceptance.md`, `progress.md`
 - 요구사항 16개(REQ-NLG-001~016), 인수 기준 14개(AC-NLG-001~014)
 - 이 단계에서 한 일: 운영 일봉·주봉 DB를 `mode=ro` URI로 읽기 전용 조회, 코드 줄 확인, 기존 시험 영향 `grep` 전수 조사. 서버 기동·운영 DB 쓰기·테마 캐시 쓰기·코드 수정은 하지 않았다.
-- 열린 결정: Q1 일봉 52주 고점 계산/표시, Q2 `dropna` 9종목, Q3 사유 분류·문구, Q4 표시 위치, Q5 `rs_12m` null 여부(plan.md). 모두 사용자 답 대기(plan.md 표시 참조).
-- plan-auditor 감사: iter1 FAIL 0.75 → iter2 FAIL 0.86 → iter3 **PASS 0.92** (Tier M 기준 0.80). 보고서(git 미추적): `.moai/reports/plan-audit/SPEC-NEW-LISTING-GAP-001-review-{1,2,3}.md`
-- `plan_status: audit-ready` (단, plan.md Q1~Q5 사용자 결정이 남아 kickoff 승인 전에 확정 필요)
+- 결정 Q1~Q5: 2026-12-03 리더 확정(사용자 위임, 근거 = 작업자 권장안), plan.md 결정 기록. 열린 결정 없음.
+- plan-auditor 감사: iter1 FAIL 0.75 → iter2 FAIL 0.86 → iter3 **PASS 0.92** → v0.2.0(결정 확정 반영) iter4 **PASS 0.89** (Tier M 기준 0.80). 보고서(git 미추적): `.moai/reports/plan-audit/SPEC-NEW-LISTING-GAP-001-review-{1,2,3,4}.md`
+- `plan_status: audit-ready` (v0.2.0 재감사: PASS 0.89, `review-4.md`)
 
 ## §E.2 Run-phase Evidence
 

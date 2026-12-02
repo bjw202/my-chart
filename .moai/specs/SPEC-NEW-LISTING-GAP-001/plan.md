@@ -1,90 +1,46 @@
 # SPEC-NEW-LISTING-GAP-001 — 구현 계획 (plan.md)
 
-> 배치 원칙: **뒤집힐 가능성이 큰 결정을 위로, 기계적 작업을 아래로.** 맨 앞의 "결정이 필요한 질문"이 사람의 판단이 들어갈 부분이고, 마일스톤은 그 판단이 확정된 뒤의 실행 순서다.
-> plan 단계 산출물(v0.1.0)이다. `[NEEDS CLARIFICATION]` 표시는 조정자 지시에 따른 의도된 열린 결정이며, 사용자 답을 받은 뒤 결정 기록으로 바꾸고 표시를 지운다. 코드는 건드리지 않았고 서버도 띄우지 않았다. 근거는 `research.md`, 요구사항은 `spec.md` §3, 인수 기준은 `acceptance.md`다. 시간 예측은 쓰지 않는다. 코드 줄 번호는 HEAD `eb55199` 기준이다.
+> 배치 원칙: **뒤집힐 가능성이 큰 결정을 위로, 기계적 작업을 아래로.** 맨 앞의 "결정 기록"이 사람의 판단이 들어간 부분이고, 마일스톤은 그 판단이 확정된 뒤의 실행 순서다.
+> plan 단계 산출물(v0.2.0)이다. 코드는 건드리지 않았고 서버도 띄우지 않았다. 근거는 `research.md`, 요구사항은 `spec.md` §3, 인수 기준은 `acceptance.md`다. 시간 예측은 쓰지 않는다. 코드 줄 번호는 HEAD `eb55199` 기준이다.
 
 ---
 
-## 결정이 필요한 질문
+## 결정 기록
 
-[NEEDS CLARIFICATION] 다섯 건 모두 아직 사용자가 정하지 않았다. 추천안은 작업자 의견이며 spec.md는 추천안을 전제로 썼다.
+2026-12-03 리더 확정(사용자 위임, 근거 = 작업자 권장안). 아래 다섯 결정은 모두 확정되어 열린 질문이 없다. 선택되지 않은 가지의 요구사항·인수 기준·파일은 이 문서 묶음에서 정리했다.
 
-### Q1 — 일봉 52주 고점: 가용 기간으로 계산할까, 사유만 표시할까 [NEEDS CLARIFICATION]
+| 번호 | 결정 | 확정 내용 | 근거(확인한 사실) |
+|---|---|---|---|
+| Q1 | 일봉 52주 고점 | **사유만 표시**. 250봉 정의 유지, `daily.py` 불변 | 결측 39종목은 일봉 10~247봉이라 `min_periods=250`이 일부러 NaN을 낸다. 정의를 낮추면 `daily_filters.py`·`stock_meta.high52w`·Minervini 조건 결과가 바뀐다 |
+| Q2 | `dropna` 9종목 | **유지**, `excluded`로 표시. REQ-RSR-023·AC-RSR-018 그대로 | 9종목은 주봉 53~55봉이라 56봉이 되면 자연 해소된다. 좁히면 전 종목 RS가 변해 DB 재생성이 필요하다 |
+| Q3 | 사유 분류 | **3분류**: 거래정지(`halted`) / 이력 부족(`insufficient_history`) / 집계 제외(`excluded`). "상장 1년 미만" 문구는 쓰지 않음 | 결측의 69%가 거래정지이고 상장일 열이 DB에 없다 |
+| Q4 | 표시 위치 | **종목 표 RS 칸 + 52W고 칸만**. 차트 셀 제외 | 차트 셀(`ChartCell.tsx`·`ChartGrid.tsx`)은 t39·t40 소관이다 |
+| Q5 | `rs_12m` | **0.0 유지 + 새 선택 필드 `rs_missing_reason`** | `tests/test_rsr_m4_rs1m_responses.py:82-83`이 `rs_12m == round(rs12 or 0.0, 2)`를 고정하고 REQ-RSR-014가 이름·의미 불변이다 |
 
-사실: 결측 39종목은 일봉 10~247봉뿐이고(250봉 미만), 코드는 `rolling(250, min_periods=250)`으로 일부러 NaN을 낸다(research.md R2).
-
-| 선택지 | 바뀌는 것 | 위험 |
-|---|---|---|
-| (a) 사유만 표시 (추천) | `daily.py` 불변. 종목 표 52W고 칸이 "계산 불가"(툴팁 "52주 이력 부족")를 그린다. | 값은 계속 없다. |
-| (b) 가용 기간으로 계산 | `daily.py:173-174`의 `min_periods`를 낮춰 신규 상장도 "지금까지의 최고가"를 낸다. 운영 DB 재생성이 따라온다(사용자 작업). | "52주 고점" 의미가 종목마다 달라진다. 일봉 필터(`daily_filters.py`)·`stock_meta.high52w`·Minervini 조건의 결과가 바뀌고, 10봉짜리 종목이 "52주 신고가"로 잡힐 수 있다. `daily.py`는 다른 카드와 겹칠 수 있다. |
-| (c) (a) + 가용 기간 값을 별도 열로 | 새 DB 열 + 적재 변경 + 화면 열. | 범위가 이 카드를 넘는다. |
-
-작업자 추천: **(a)**. 권장 전제조건: 52주 고점의 정의(250봉)를 지금 필터와 같게 유지하고 싶을 때. 신규 상장 종목의 신고가 판별이 실제로 필요해지면 (c)를 별도 SPEC으로 한다.
-
-### Q2 — 주봉 RS `dropna` 부수효과 9종목을 고칠까 [NEEDS CLARIFICATION]
-
-사실: 9종목은 RS 원시값 다섯 개가 모두 있는데 RS 계산에 쓰지 않는 `SMA40_Trend_4M`이 NULL이라 `weekly.py:416` `df.dropna()`에 걸린다. 주봉 53~55봉 종목이라 `SMA40_Trend_4M`이 채워지는 56봉이 되면 저절로 해소된다. 이 거동은 SPEC-RS-REBALANCE-001 REQ-RSR-023이 "현행 유지"로 못박았고 `tests/test_rsr_m1_denominator.py:262-276`(AC-RSR-018)이 단언한다.
-
-| 선택지 | 바뀌는 것 | 위험 |
-|---|---|---|
-| (a) 유지, `excluded`로 표시 (추천) | `weekly.py` 불변. 9종목은 "집계 제외" 사유를 받는다. | 몇 주 동안 9종목의 RS가 없다. |
-| (b) `dropna`를 RS 다섯 열로 좁힘 | `weekly.py` `_filter_rs_universe` 수정, AC-RSR-018 시험이 뒤집힌다(W 종목이 등급을 받음). 모든 날짜의 순위 분모가 달라져 전 종목 RS가 소폭 변하므로 `relative_strength` 재생성이 필요하다(사용자 작업, 사본 검증 후). | REQ-RSR-023 되돌림. 과거 RS 값 전체가 바뀐다. `weekly.py`는 다른 카드와 겹칠 수 있다. 이득은 9종목(0.4%)·몇 주분이다. |
-
-작업자 추천: **(a)**. 권장 전제조건: 9종목이 56봉에 도달하면 스스로 해소된다는 점(53~55봉)이 유효할 때. (b)는 `SMA40_Trend_4M`이 더 긴 창으로 바뀌는 등 영구 결측이 생길 때 별도 SPEC.
-
-### Q3 — 사유를 몇 갈래로, 어떤 문구로 [NEEDS CLARIFICATION]
-
-사실: 결측 151종목 = 거래정지 105(69%) + 이력 부족 37(24%) + 집계 제외 9(6%). 상장일이 DB에 없다(research.md R4).
-
-| 선택지 | 문구 |
-|---|---|
-| (a) 3분류 (추천) | 거래정지 / 이력 부족(주봉 53주 미만) / 집계 제외. "상장 1년 미만"이라는 말은 쓰지 않는다. |
-| (b) 카드 원문대로 한 갈래 | "상장 1년 미만" 하나. — 105종목에 틀린 설명이 붙는다. |
-| (c) 2분류 | 거래정지 / 그 밖(이력 부족+집계 제외). |
-
-작업자 추천: **(a)**. 권장 전제조건: 거래정지와 이력 부족을 사용자가 구별해서 보고 싶을 때(매매 판단이 다르다). 구별이 필요 없으면 (c).
-
-### Q4 — 표시 위치 [NEEDS CLARIFICATION]
-
-| 선택지 | 비고 |
-|---|---|
-| (a) 종목 표 RS 칸 + 52W고 칸 (추천) | `StockTable.tsx` 두 칸. 사유 문구용 인라인 `<span>`을 쓰고 `MetricCell`은 고치지 않는다(자체 툴팁 고정). |
-| (b) 종목 표 RS 칸만 | 52W고 칸의 `null`/`false` 혼동은 남는다. |
-| (c) (a) + 차트 셀 | 차트 셀은 t39(RS 가독성)·t40(섹터 단위 탐색)이 고치는 파일(`ChartCell.tsx`·`ChartGrid.tsx`)이다. 같은 웨이브 병합 충돌 위험. |
-
-작업자 추천: **(a)**. 권장 전제조건: t39·t40이 차트 셀을 먼저 바꾸는 중이라는 점. 차트 셀 표시는 그 카드가 끝난 뒤 한 줄 추가로 따로 한다.
-
-### Q5 — `rs_12m`을 null로 바꿀까 [NEEDS CLARIFICATION]
-
-사실: 서비스가 결측 `rs_12m`을 0.0으로 내보낸다. `tests/test_rsr_m4_rs1m_responses.py:82-83`이 `rs_12m == round(rs12 or 0.0, 2)`를 단언하고, SPEC-RS-REBALANCE-001 REQ-RSR-014가 "이름·의미 불변"이다. 응답 스키마 `rs_12m: float`는 비선택이고 프런트 `rs_12m: number`·정렬·임계 비교가 이 값에 기댄다.
-
-| 선택지 | 바뀌는 것 | 위험 |
-|---|---|---|
-| (a) 0.0 유지 + `rs_missing_reason` 추가 (추천) | 기존 시험·소비처 불변. | 사유를 읽지 않는 화면은 계속 0을 본다(알려진 제약). |
-| (b) `rs_12m`을 `null` 허용으로 | `schemas/stage.py`·`types/stage.ts`·정렬·임계 비교·섹터 평균·버블 등 소비처 전부와 위 시험을 고쳐야 한다. | 영향 범위가 크고 t39·t40·t42와 파일이 겹친다. |
-
-작업자 추천: **(a)**. 권장 전제조건: 이 카드가 종목 표만 바로잡는다는 범위일 때. 모든 화면의 RS 결측을 한 번에 바로잡으려면 (b)를 별도 SPEC으로.
+되돌림 조건(참고): Q1·Q2를 바꾸려면 별도 적재 SPEC이 필요하다(`daily.py`·`weekly.py`·`meta_service.py` 수정 + 사용자가 운영 DB를 재생성). Q5를 바꾸려면 `rs_12m` 소비처 전부(정렬·임계·섹터 평균·버블)를 함께 고치는 별도 SPEC이 필요하다.
 
 ---
 
-## 수정 예정 파일 (리더가 run 순서를 정할 때 쓴다)
+## 수정 예정 파일 (리더가 병합 순서를 정할 때 쓴다)
 
-추천안(Q1~Q5 모두 (a)/3분류/(a)) 기준이다. "겹침"은 같은 웨이브의 다른 카드가 고칠 수 있는 파일이다.
+웨이브 구성(리더 확정 2026-12-03): 웨이브 A = t39 + t40 + t41 동시 run(서로 다른 워크트리), 웨이브 B = t42(A가 main에 병합된 뒤 시작). t39는 stage 파일과 `ChartGrid.tsx`를 고치지 않는다. 겹치는 상대는 t40(`dd_52w_pct` 필드 추가)이다. 공유 파일은 **기존 줄을 바꾸지 않고 블록 끝에 추가만** 한다.
 
-| 파일 | 변경 | 겹침 가능성 |
+| 파일 | 변경 | 겹침(웨이브 A) |
 |---|---|---|
-| `backend/schemas/stage.py` | `StageStock`에 `rs_missing_reason` 선택 필드 | **t42**(약세·베이스 목록이 `StageStock`에 필드를 더할 수 있음), t39 |
-| `backend/services/stage_service.py` | `_load_extended_weekly_fields`에 `Volume`·`RS_12M` 읽기, 사유 판정 함수, 두 `StageStock(...)` 생성부(`:367`·`:412`)에 필드 전달 | **t42**, t39 (같은 `StageStock(...)` 생성부를 건드릴 수 있음) |
-| `frontend/src/types/stage.ts` | `Stage2Candidate.rs_missing_reason?` 타입 | **t42**, t39 |
-| `frontend/src/components/StockExplorer/StockTable.tsx` | RS 칸(`:347-348`)·52W고 칸(`:377-378`) 렌더 | **t42**(열·필터), **t39**(RS 칸) |
-| `frontend/src/components/common/MetricCell.tsx` | (변경 없음 — 툴팁을 바꿀 통로가 없어 사유 칸은 `StockTable.tsx` 인라인 `<span>`으로 그린다) | — |
-| `backend/tests/test_stage_service.py` | 사유 판정 시험 추가 | t42 |
+| `backend/schemas/stage.py` | `StageStock` 필드 블록 끝에 `rs_missing_reason` 선택 필드 한 줄 추가 | **t40**(`dd_52w_pct` 추가) — 같은 블록 끝, 추가만이라 충돌은 줄 위치뿐 |
+| `backend/services/stage_service.py` | `_load_extended_weekly_fields`에 `Volume`·`RS_12M` 읽기와 사유 판정 함수 추가(새 함수는 파일 끝 쪽), 두 `StageStock(...)` 생성부(`:367`·`:412`) 인자 끝에 `rs_missing_reason=` 추가 | **t40**(같은 생성부에 `dd_52w_pct=` 추가) |
+| `frontend/src/types/stage.ts` | `Stage2Candidate` 끝에 `rs_missing_reason?` 한 줄 추가 | **t40** |
+| `frontend/src/components/StockExplorer/StockTable.tsx` | RS 칸(`:347-348`)·52W고 칸(`:377-378`) 렌더에 사유 `<span>` 분기 추가 | t39는 이 칸을 고치지 않는다(차트 셀·표 외 영역). t40 변경 여부는 병합 때 확인 |
+| `backend/tests/test_price_badges_api.py` | `PBG_STRIP_KEYS` 정의 **다음 줄에** `PBG_STRIP_KEYS \|= {"rs_missing_reason"}` 한 줄 추가(기존 줄 불변) | **t40**(같은 위치에 키 추가 가능 — 병합 때 두 줄을 모두 남긴다) |
+| `backend/tests/test_value_leaders_api.py` | `TV_STRIP_KEYS` 정의 **다음 줄에** `TV_STRIP_KEYS \|= {"rs_missing_reason"}` 한 줄 추가 | **t40** |
+| `frontend/src/components/common/MetricCell.tsx` | 변경 없음 — 툴팁을 바꿀 통로가 없어 사유 칸은 `StockTable.tsx` 인라인 `<span>`으로 그린다 | — |
+| `backend/tests/test_stage_service.py` | 사유 판정 시험 함수 추가(파일 끝) | — |
 | `frontend/src/components/StockExplorer/__tests__/StockTable.missingReason.test.tsx` (신규) | 사유별 렌더 | 신규 파일 |
 | `frontend/src/components/StockExplorer/__tests__/StockExplorer.missingReason.test.tsx` (신규) | 컨테이너 렌더 시험 | 신규 파일 |
-| `CHANGELOG.md` | sync가 쓴다 | 모든 카드 |
-| **건드리지 않는 파일(추천안)** | `my_chart/db/daily.py`, `my_chart/db/weekly.py`, `backend/services/meta_service.py`, `my_chart/analysis/stage_classifier.py`, `frontend/src/components/ChartGrid/*` | Q1·Q2가 (b)이면 `daily.py`/`weekly.py`/`meta_service.py`가 들어오고 다른 적재 카드와 같은 웨이브 금지 |
+| `CHANGELOG.md` | sync가 `[Unreleased]` 블록 끝에 항목만 추가 | 모든 카드 |
+| **건드리지 않는 파일** | `my_chart/db/daily.py`, `my_chart/db/weekly.py`, `backend/services/meta_service.py`, `my_chart/analysis/stage_classifier.py`, `frontend/src/components/ChartGrid/*` | — |
 
-run 순서 제안: 같은 `StageStock`·`StockTable.tsx`를 고치는 t42·t39와 **직렬**로 돈다(필드 추가 충돌). 이 카드는 서비스·타입이 작아 t39·t42 뒤에 두면 병합 충돌이 가장 적다.
+병합 순서: 웨이브 A 안에서는 어느 카드가 먼저든 된다. t40과 같은 줄 위치에 추가가 겹치면 두 추가 줄을 모두 남기면 된다(의미 충돌 없음). t42는 A가 모두 병합된 뒤 시작한다.
 
 ---
 
@@ -107,5 +63,5 @@ run 순서 제안: 같은 `StageStock`·`StockTable.tsx`를 고치는 t42·t39�
 | `near_52w_high` null 표시가 기존 시험 픽스처를 깬다 | `=== null`만 "계산 불가". `undefined` 불변. AC-NLG-008이 기존 StockTable 시험 전수 통과를 요구한다. |
 | 사유 필드를 `StageStock(...)` 두 곳 중 한 곳만 채움 | REQ-NLG-007 + AC-NLG-001이 두 경로를 각각 단언한다. |
 | 라이브 개수(105/37/9)가 DB 갱신으로 변함 | 시험은 개수가 아니라 합 불변식을 단언한다(REQ-NLG-015). |
-| t42·t39와 `StageStock` 필드 충돌 | 위 run 순서 제안. 필드는 선택 필드라 의미 충돌은 없고 텍스트 병합 충돌만 있다. |
+| t40과 `StageStock`·STRIP_KEYS 같은 위치 추가 | 모두 "끝에 추가만"이라 의미 충돌은 없다. 병합 때 두 추가 줄을 모두 남긴다. |
 | 사유 필드를 쓰지 않는 소비처가 0을 본다 | spec.md §6 알려진 제약으로 명시. |

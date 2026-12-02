@@ -24,8 +24,8 @@
 - 적재 코드: `my_chart/db/daily.py:173` `df["HIGH_52W"] = df["High"].rolling(window=250, min_periods=250).max()`, `:227` `price["High_52w"] = price["HIGH_52W"]`(→ `stock_prices.High52W`, `:273`). **250거래일 미만이면 NaN이 되는 것이 코드의 설계다.**
 - 결측 39종목의 일봉 행 수: 최소 10, 최대 247, 평균 160.5 (`select min(c),max(c),avg(c) from (select Name,count(*) c … group by Name)` → `(10, 247, 160.46…)`).
 - 값이 있는 종목의 행 수 최소는 250(삼성에피스홀딩스·삼양바이오팜), 최대 669 → 경계가 정확히 250이다.
-- 결론: **결측 39건은 전부 적재 코드의 결함이 아니라 데이터가 아직 250봉이 안 쌓인 신규 상장이다.** 코드를 고쳐서 없앨 결측이 아니고, "가용 기간으로 계산할지"는 정책 결정이다(spec.md Q1).
-- 소비처: `High52W`는 일봉 필터(`my_chart/screening/daily_filters.py`)와 `stock_meta.high52w`(`backend/services/meta_service.py:197·207`)로 흘러간다. 가용 기간으로 바꾸면 "52주 고점" 의미가 종목마다 달라져 이 필터들의 결과가 바뀐다(Q1 (b)의 위험).
+- 결론: **결측 39건은 전부 적재 코드의 결함이 아니라 데이터가 아직 250봉이 안 쌓인 신규 상장 등으로 일봉이 250봉 미만인 종목이다.** 코드를 고쳐서 없앨 결측이 아니고, "가용 기간으로 계산할지"는 정책 결정이었고 사유만 표시하는 쪽으로 확정되었다(plan.md 결정 기록 Q1).
+- 소비처: `High52W`는 일봉 필터(`my_chart/screening/daily_filters.py`)와 `stock_meta.high52w`(`backend/services/meta_service.py:197·207`)로 흘러간다. 가용 기간으로 바꾸면 "52주 고점" 의미가 종목마다 달라져 이 필터들의 결과가 바뀐다(가용 기간 계산을 택하지 않은 이유 — plan.md 결정 기록 Q1).
 
 ## R3. 주봉 RS 등급 결측 — 원인이 네 가지로 갈린다
 
@@ -67,11 +67,11 @@
 
 | 파일 | t41 | 겹칠 수 있는 카드 |
 |---|---|---|
-| `backend/services/stage_service.py`, `backend/schemas/stage.py`, `frontend/src/types/stage.ts` | 사유 필드 추가 | t42(약세·베이스 목록·필터), t39(RS 칸) |
-| `frontend/src/components/StockExplorer/StockTable.tsx` | RS·52W고 칸 표시 | t42(열·필터), t39 |
-| `my_chart/db/weekly.py` | (Q2=(b)일 때만) `_filter_rs_universe` | meta·weekly를 고치는 다른 카드 |
-| `my_chart/db/daily.py` | (Q1=(b)일 때만) `HIGH_52W` window | 같음 |
-| `backend/services/meta_service.py` | (Q1=(b) 또는 RS 사유 저장 시) | 같음 |
+| `backend/services/stage_service.py`, `backend/schemas/stage.py`, `frontend/src/types/stage.ts` | 사유 필드 추가 | t40(`dd_52w_pct` 필드 추가, 같은 블록 끝 추가) |
+| `frontend/src/components/StockExplorer/StockTable.tsx` | RS·52W고 칸 표시 | 웨이브 A의 t39는 이 칸을 고치지 않음 |
+| `my_chart/db/weekly.py` | (수정하지 않음 — Q2 확정) `_filter_rs_universe` | meta·weekly를 고치는 다른 카드 |
+| `my_chart/db/daily.py` | (수정하지 않음 — Q1 확정) `HIGH_52W` window | 같음 |
+| `backend/services/meta_service.py` | (수정하지 않음) | 같음 |
 
 권장안(사유만 표시, 적재 코드 불변)이면 `weekly.py`·`daily.py`·`meta_service.py`는 건드리지 않는다.
 

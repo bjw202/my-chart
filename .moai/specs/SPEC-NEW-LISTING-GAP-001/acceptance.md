@@ -1,6 +1,6 @@
 # SPEC-NEW-LISTING-GAP-001 — 인수 기준 (acceptance.md)
 
-> 검증 층이다. 각 항목은 `Given / When / Then`이고 명령 또는 관측으로 이진 판정한다. 요구사항은 spec.md §3 `REQ-NLG-NNN`이 가진다. 인수 기준 14개(Tier M 상한 16). 사용자 결정 Q1~Q5가 추천안이라는 전제로 쓰였다(plan.md).
+> 검증 층이다. 각 항목은 `Given / When / Then`이고 명령 또는 관측으로 이진 판정한다. 요구사항은 spec.md §3 `REQ-NLG-NNN`이 가진다. 인수 기준 14개(Tier M 상한 16). 사용자 결정 Q1~Q5는 2026-12-03 확정되었다(plan.md 결정 기록).
 
 ---
 
@@ -34,6 +34,8 @@
 - **되돌림 한 줄:** 서비스 사유 판정에서 `RS_12M IS NULL → insufficient_history` 분기를 지운다(이력 부족 37종목이 `excluded`로 떨어짐). 기대: `I != I_exp`, `E != E_exp`로 RED.
 
 ### AC-NLG-003 — `rs_12m` 값과 RS 보유 종목의 응답이 그대로다 (REQ-NLG-006·013) `[불변]`
+
+- **STRIP_KEYS 관측 (REQ-NLG-013):** run M0·M6에서 `PBG_BASELINE_DIR`·`VLD_BASELINE_DIR`이 가리키는 기준선이 있으면 `"$PY" -m pytest backend/tests/test_price_badges_api.py backend/tests/test_value_leaders_api.py`를 키 추가 전·후 모두 돌려 전 RED, 후 GREEN을 증거로 남긴다. 기준선이 없으면 skip 출력과 그 사실을 증거에 적는다(키 추가는 코드 근거로 유지).
 
 - **Given** AC-NLG-001의 DB.
 - **When** 응답을 만든다.
@@ -80,7 +82,7 @@
 - **When** `git diff --stat BASE..HEAD`와 `git diff --name-only BASE..HEAD`를 본다. 운영 DB는 run 시작·끝에 `shasum -a 256`과 `stat -f %m`을 비교한다.
 - **Then** 변경 파일에 `my_chart/db/daily.py`, `my_chart/db/weekly.py`, `backend/services/meta_service.py`, `my_chart/analysis/stage_classifier.py`, `frontend/src/components/ChartGrid/`가 없다. 두 운영 DB의 해시·수정 시각이 같다.
 
-### AC-NLG-010 — dropna 거동 유지: AC-RSR-018이 그대로 통과 (Q2=(a), REQ-NLG-001) `[불변]`
+### AC-NLG-010 — dropna 거동 유지: AC-RSR-018이 그대로 통과 (Q2 확정, REQ-NLG-001) `[불변]`
 
 - **When** `tests/test_rsr_m1_denominator.py`와 `tests/test_rsr_characterization.py`를 실행한다.
 - **Then** 변경 없이 통과한다(`SMA40_Trend_4M=None` 종목은 등급이 없다).
@@ -121,11 +123,12 @@
 | `backend/tests/test_stage_service.py` | 신규 시험을 **추가**하는 파일. 이 파일의 주봉 픽스처는 `Volume`·`RS_12M` 열을 가진다(`:25`·`:33`). | 기존 단언 변경 없음. 사유 판정 시험 함수 추가. | 예외 행(추가) |
 | `backend/tests/test_price_badges_api.py` | 주봉 픽스처 열 목록에 `RS_12M`·`SMA50…`이 없다(`:166-172`: `Volume, VolumeSMA10, CHG_*, SMA10…, MAX52`). 새 쿼리가 열을 무조건 읽으면 `no such column`. | 열 존재 확인(REQ-NLG-004)이 있으면 단언 변경 없음. | `[관측]` M0, 변경 없을 것으로 예상 |
 | `backend/tests/test_value_leaders_api.py` | 같은 이유(`_F3_WEEKLY_COLS`에 `RS_12M` 없음, `:377-378`). | 단언 변경 없음. | `[관측]` |
+| `backend/tests/test_price_badges_api.py`, `backend/tests/test_value_leaders_api.py` | 동결 기준선(`tests/fixtures/frozen/aggregation-2026-08-11`)과 응답 전체를 비교한다(`:157`, `:179`·`:208`). 제외 집합 `PBG_STRIP_KEYS`(`:46`)·`TV_STRIP_KEYS`(`:56`)에 없는 새 응답 키는 "기존 필드가 바뀌었다"로 RED가 된다(캡처가 `/api/stage/overview`를 포함함을 `scripts/spec_checks/capture_price_badges_baseline.py`·`capture_value_leaders_baseline.py`의 요청 목록과 `capture_data_freshness_baseline.py:162`에서 확인). 단 이 비교는 `PBG_BASELINE_DIR`·`VLD_BASELINE_DIR` 환경 변수가 있을 때만 돌고, 없으면 skip이다. `rs_missing_reason`은 `all_stocks`에 새 키로 들어간다(값 `None`도 키 존재). | 제외 집합에 `rs_missing_reason`을 더한다 — 정의 **다음 줄**에 `PBG_STRIP_KEYS \|= {"rs_missing_reason"}`·`TV_STRIP_KEYS \|= {"rs_missing_reason"}` 한 줄 추가(기존 줄 불변, 줄 끝 추가 방식이 t40과 같은 줄에서 충돌하지 않도록). | **예외 행 확정**. 기준선 디렉터리가 있으면 run M0에서 키 추가 전 RED를 먼저 관측하고 추가 뒤 GREEN. 기준선 디렉터리가 없으면 skip이라 관측 불가 — 그 사실을 증거에 적고 위 코드 근거로 줄을 추가한다 |
 | `tests/test_universe.py` | 주봉 픽스처가 `Volume, VolumeSMA10, MAX52`만 있다(`:373`). | 단언 변경 없음. | `[관측]` (AC-NLG-011) |
 | `tests/test_period_returns.py` | 주봉 픽스처 두 곳(`:107`, `:252`) — 둘째는 `Name, Date, Close, Volume…, MAX52`뿐. | 단언 변경 없음. | `[관측]` |
 | `tests/test_market_api.py` | 주봉 픽스처가 전체 열을 가진다(`:33-35`). 응답에 새 필드가 늘 뿐. | 정확 일치(`==`로 전체 딕셔너리 비교)가 있으면 새 키 때문에 바뀜. | `[관측]` M0에서 `==` 비교 유무 확인 |
 | `tests/test_response_contract.py` | `StageStock` 직접 열거 없음(`MAX52`·`StageStock` 0건). 응답 형태 일반 검사(`:224` `{"value","reason"}` 봉투 탐색)는 문자열 필드라 영향 없음. | 단언 변경 없음. | `[불변]` |
-| `tests/test_rsr_m4_rs1m_responses.py` | `rs_12m == round(rs12 or 0.0, 2)`(`:82-83`)·`rs_1m is None`(`:77`). Q5=(a)라 그대로 통과. Q5=(b)면 이 단언이 깨진다. | (a)면 변경 없음. | `[불변]` |
+| `tests/test_rsr_m4_rs1m_responses.py` | `rs_12m == round(rs12 or 0.0, 2)`(`:82-83`)·`rs_1m is None`(`:77`). Q5 확정(0.0 유지)으로 그대로 통과. | 변경 없음. | `[불변]` |
 | `tests/test_sag_m6_router_wiring.py`, `tests/test_ac_sag_037_endpoint_date_consistency.py`, `tests/test_m6_gap_closure.py` | `/api/stage` 경로를 부르는 시험. 새 필드는 추가일 뿐. | 키 집합 정확 일치가 있으면 바뀜. | `[관측]` M0 |
 | `tests/fixtures/golden/pre-sector-ux/stage-overview.json` + `tests/test_golden_baseline.py` | 골든은 `distribution`·`by_sector` 키 존재와 금지 문자열만 단언(`:177-211`). `all_stocks`의 새 필드는 영향 없음. | 변경 없음. | `[불변]` |
 | `tests/test_rsr_m1_denominator.py`, `tests/test_rsr_characterization.py` | `weekly.py` 불변이라 통과해야 한다(AC-NLG-010). | 변경 없음. | `[불변]` |
@@ -147,6 +150,8 @@
 | `backend/services/stage_service.py` | 확장 쿼리 열 추가, 사유 판정, 두 생성부 전달 | |
 | `frontend/src/types/stage.ts` | 선택 필드 타입 | |
 | `frontend/src/components/StockExplorer/StockTable.tsx` | RS 칸·52W고 칸 렌더 | |
+| `backend/tests/test_price_badges_api.py` | **예외 행(확정)** — `PBG_STRIP_KEYS` 정의 다음 줄에 `PBG_STRIP_KEYS \|= {"rs_missing_reason"}` 한 줄 추가(추가만) | 웨이브 A에서 t40도 같은 위치에 키를 더할 수 있음 |
+| `backend/tests/test_value_leaders_api.py` | **예외 행(확정)** — `TV_STRIP_KEYS` 정의 다음 줄에 `TV_STRIP_KEYS \|= {"rs_missing_reason"}` 한 줄 추가(추가만) | 같음 |
 | `backend/tests/test_stage_service.py` | **예외 행** — 사유 판정 시험 함수 추가(기존 단언 변경 없음) | |
 | `frontend/src/components/StockExplorer/__tests__/StockTable.missingReason.test.tsx` | 신규 | |
 | `frontend/src/components/StockExplorer/__tests__/StockExplorer.missingReason.test.tsx` | 신규 | |
