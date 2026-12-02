@@ -43,7 +43,7 @@ REGISTRY = FIXTURE_DIR / "registry.xlsx"
 MARKETS = ("all", "kospi", "kosdaq")
 
 #: 이 SPEC 이 더한 응답 필드 — 기준선 비교 전에 재귀적으로 지운다(AC-PBG-002).
-PBG_STRIP_KEYS = {"stage_basis", "weekly30", "overheat", "pbg_thresholds"}
+PBG_STRIP_KEYS = {"stage_basis", "weekly30", "overheat", "pbg_thresholds", "dd_52w_pct"}
 
 
 # ---------------------------------------------------------------------------
