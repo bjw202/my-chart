@@ -2,7 +2,7 @@
 id: SPEC-CHART-SMA-COLOR-001
 title: "차트 셀 SMA200(일봉)·SMA40(주봉) 선 색상 가시성 개선"
 version: "0.3.0"
-status: draft
+status: completed
 created: 2026-12-02
 updated: 2026-12-02
 author: jw

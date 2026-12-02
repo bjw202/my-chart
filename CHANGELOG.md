@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (차트 셀 장기 이동평균선 색 — 2026-12-02)
+
+- **차트 셀의 SMA200(일봉)·SMA40(주봉) 선이 어두운 배경에서 거의 보이지 않던 문제를 고쳤다** (SPEC-CHART-SMA-COLOR-001, 카드 t33) — 두 선의 색이 `#073b4c`여서 차트 배경 `#1a1a2e`와의 대비비가 1.41이었다. 두 선을 `#e879f9`로 바꿔 대비비를 6.93으로 올렸다. 다른 이동평균선과의 최소 색상각 차이는 일봉 68도, 주봉 74도이고, RS 선(`rgba(108,92,231,0.5)`)과는 45도다
+  - **색 상수 분리** (`frontend/src/components/ChartGrid/maColors.ts` 신규, `ChartCell.tsx`, 커밋 `6c1640b`): 색 맵을 `MA_COLORS_DAILY`·`MA_COLORS_WEEKLY`로 옮겨 `ChartCell.tsx`가 import 한다. `ChartCell.tsx`는 react-refresh 규칙 때문에 객체를 export 할 수 없어서 순수 상수 모듈로 나눴다. 장기선 외 색과 키 집합은 그대로다
+  - **테스트** (`frontend/src/components/ChartGrid/__tests__/ChartCellMaColors.test.ts` 신규, 7개): 대비비 4.5 이상, 색상각 차이 45도 이상, 색·키 집합 보존을 단언한다. 옛 값 상태에서 4개 실패(RED), 새 값에서 7개 통과(GREEN)를 확인했다. SPEC 문서 커밋은 `4d7dd30`
+  - **검증**: ChartGrid 테스트 7개 파일·67개 통과, `typecheck` 종료 0, `lint`는 기존 47건 그대로(`ChartCell.tsx` 안 줄 번호만 -15 이동), 인수 기준 AC-1~AC-7 PASS (AC-6은 ChartGrid 범위 기준)
+- **알려진 한계**: 육안 확인 대기 — RS 선을 켜고 끈 화면 비교는 개발 서버가 필요해 하지 않았다. 병합 뒤 리더와 사용자가 확인한다. 전체 frontend 테스트는 실행하지 않았다(ChartGrid 범위만)
+
 ### Fixed (섹터 화면 기준일 맞추기 · RRG 배치 — 2026-10-26)
 
 - **DB를 갱신한 뒤 열어 둔 탭에서 섹터 표만 옛 기준일에 머무는 문제를 고쳤다** — 2026-10-25에 표가 `기준일 2026-10-22 · 진행 중`을, RRG·Bump가 2026-10-23을 보였다. 서버는 이미 모두 10-23을 응답하고 있었다(백엔드 캐시 없음). 표는 `MarketContext`가 마운트·기간·시장 변경 때만 조회하는데, 다른 탭은 처음 열 때 조회해서 생긴 어긋남이다.

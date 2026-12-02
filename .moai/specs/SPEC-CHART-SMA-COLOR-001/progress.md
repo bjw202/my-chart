@@ -60,7 +60,7 @@ AC-3(주봉) AssertionError: expected 0.12422360248433506 to be greater than or 
 | AC-3 | 같음 | 최소 색상각 차이 일봉 68, 주봉 74(python 재계산), 단언 45 이상 통과 | PASS |
 | AC-4 | 같음 | 색·키 집합 단언 통과 | PASS |
 | AC-5 | `grep -rni "073b4c" frontend/src` | 출력 0줄, 종료 1 | PASS |
-| AC-6 | typecheck / lint / `run test -- src/components/ChartGrid` | 종료 0 / 종료 1(기준선과 동일, 47 problems, 파일 목록 동일) / `Test Files 7 passed (7)`, `Tests 67 passed (67)` (기준 60 + 신규 7) | PASS |
+| AC-6 | typecheck / lint / `run test -- src/components/ChartGrid` | 종료 0 / 종료 1(기준선과 동일한 47 problems, `ChartCell.tsx` 안 줄 번호만 -15 이동) / `Test Files 7 passed (7)`, `Tests 67 passed (67)` (기준 60 + 신규 7) | PASS |
 | AC-7 | `git cat-file -e 4d7dd30...^{commit}` 후 diff 검사 | cat-file 종료 0, diff 검사 출력 0줄 | PASS |
 
 변경 파일 집합 (`git status --short`, D11 제외 경로 적용): `M ChartCell.tsx`, `?? __tests__/ChartCellMaColors.test.ts`, `?? maColors.ts` 세 줄. 락 파일 변화 없음.
@@ -81,4 +81,16 @@ visual_check: "육안 확인 대기 (RS 선 켬/끔, 병합 뒤 리더·사용�
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-_<pending sync-phase>_
+```yaml
+sync_status: audit-ready
+sync_complete_at: 2026-12-02
+sync_commit_sha: pending-backfill-orchestrator
+changelog: updated
+visual_check: pending
+```
+
+공개한 미검증 사항:
+- 육안 확인 대기 (병합 뒤 리더·사용자): RS 선 켬/끔 비교는 개발 서버가 필요해 하지 않았다.
+- run 단계는 orchestrator-direct로 수행했다(manager-develop 미스폰). 그래서 draft -> in-progress 전환에 별도 run 커밋이 없고, status는 sync 커밋에서 draft -> completed로 한 번에 바뀐다.
+- ChartGrid 범위 테스트만 실행했고 전체 frontend 테스트는 실행하지 않았다. lint 기존 오류 45개는 손대지 않았다.
+- 출처 보고서 `swing-scan-feedback-2026-12-01.md`는 이 워크트리에 없어 확인하지 못했다.
