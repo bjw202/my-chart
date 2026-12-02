@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import logging
+from dataclasses import asdict
 
 from my_chart.analysis.market_breadth import (
     BreadthResult,
@@ -13,6 +14,7 @@ from my_chart.analysis.market_breadth import (
     detect_choppy,
     determine_cycle,
 )
+from my_chart.analysis.market_regime import analyze_index, read_index_bars
 from my_chart.analysis.weekly_grid import _get_latest_valid_date
 from backend.schemas.market import (
     BreadthData,
@@ -22,6 +24,8 @@ from backend.schemas.market import (
     IndexData,
     MarketBreadth,
     MarketOverviewResponse,
+    RegimeData,
+    RegimeIndexData,
 )
 
 logger = logging.getLogger(__name__)
@@ -81,6 +85,32 @@ def _breadth_to_schema(breadth: BreadthResult) -> BreadthData:
         ad_ratio=round(breadth.ad_ratio, 4),
         breadth_score=round(breadth.breadth_score, 2),
     )
+
+
+def _build_regime(daily_db_path: str | None) -> RegimeData | None:
+    """일봉 DB에서 지수별 시장 판단을 조립한다 (SPEC-DAILY-INDEX-001 REQ-DIX-014).
+
+    경로가 None이면 None, 두 지수의 행이 모두 없으면(빈 테이블 포함) None,
+    한 지수만 없으면 그 항목만 None. 조립 중 예외는 경고 로그를 남기고 None으로
+    흡수한다 — 시장 개요 응답 전체는 정상이어야 한다.
+    """
+    if daily_db_path is None:
+        return None
+    try:
+        kospi_bars = read_index_bars(daily_db_path, "KOSPI")
+        kosdaq_bars = read_index_bars(daily_db_path, "KOSDAQ")
+        if not kospi_bars and not kosdaq_bars:
+            return None
+        items: dict[str, RegimeIndexData | None] = {}
+        for name, bars in (("kospi", kospi_bars), ("kosdaq", kosdaq_bars)):
+            if not bars:
+                items[name] = None
+            else:
+                items[name] = RegimeIndexData(**asdict(analyze_index(bars)))
+        return RegimeData(kospi=items["kospi"], kosdaq=items["kosdaq"])
+    except Exception:
+        logger.warning("시장 판단(regime) 조립 실패", exc_info=True)
+        return None
 
 
 def _breadth_to_history_item(breadth: BreadthResult) -> BreadthHistoryItem:
@@ -190,4 +220,5 @@ def get_market_overview(
         ),
         breadth_history=[_breadth_to_history_item(h) for h in history],
         sector_alerts=sector_alerts,
+        regime=_build_regime(daily_db_path),
     )

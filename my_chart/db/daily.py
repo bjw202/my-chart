@@ -95,6 +95,77 @@ def _ensure_daily_table(conn: sqlite3.Connection) -> None:
                 pass  # 동시 실행 등으로 이미 추가된 경우
     conn.commit()
 
+# 지수 일봉을 저장하는 대상 (SPEC-DAILY-INDEX-001). 지수당 요청은 1회뿐이다.
+INDEX_NAMES = ("KOSPI", "KOSDAQ")
+
+
+# @MX:NOTE: [AUTO] index_prices는 stock_prices와 분리된 테이블이다 (SPEC-DAILY-INDEX-001 REQ-DIX-005).
+#           종목 테이블에 지수 행을 섞으면 종목 수·섹터 집계가 오염된다. 거래대금 열은 두지 않는다
+#           (REQ-DIX-007) — 소비처가 거래량 비교만 쓰기 때문이다.
+def _ensure_index_table(conn: sqlite3.Connection) -> None:
+    """지수 일봉 테이블을 멱등 생성한다. 기존 일봉 DB에도 안전하다 (REQ-DIX-004)."""
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS index_prices (
+            Name TEXT NOT NULL,
+            Date TEXT NOT NULL,
+            Open REAL, High REAL, Low REAL, Close REAL,
+            Volume REAL,
+            PRIMARY KEY (Name, Date)
+        )"""
+    )
+    conn.commit()
+
+
+def _index_float(val: Any) -> float | None:
+    """NaN/None는 None, 그 외는 float로 변환한다. 변환 불가 값은 예외를 그대로 올린다."""
+    if val is None:
+        return None
+    f = float(val)
+    return None if f != f else f  # NaN != NaN
+
+
+def _fetch_index_frame(name: str, start: str) -> "pd.DataFrame | None":
+    """지수 한 개의 일봉을 1회 요청한다. 실패·빈 응답은 경고만 남기고 None (REQ-DIX-003)."""
+    try:
+        frame = price_naver(name, start, freq="day")
+    except Exception as e:
+        logger.warning("%s 데이터 수집 실패: %s", name, e)
+        return None
+    if frame is None or frame.empty:
+        logger.warning("%s 데이터 수집 실패: 빈 응답", name)
+        return None
+    return frame
+
+
+def _store_index_prices(conn: sqlite3.Connection, name: str, frame: "pd.DataFrame") -> int:
+    """지수 응답을 index_prices에 멱등 저장한다. 행 변환을 모두 끝낸 뒤 한 번에 쓰므로,
+    변환 오류가 나면 그 지수의 행은 하나도 쓰이지 않는다 (REQ-DIX-002, 003)."""
+    try:
+        rows = [
+            (
+                name,
+                idx.strftime("%Y-%m-%d"),
+                _index_float(r["Open"]),
+                _index_float(r["High"]),
+                _index_float(r["Low"]),
+                _index_float(r["Close"]),
+                _index_float(r["Volume"]),
+            )
+            for idx, r in frame.iterrows()
+        ]
+        conn.executemany(
+            "INSERT OR REPLACE INTO index_prices (Name, Date, Open, High, Low, Close, Volume)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            rows,
+        )
+        conn.commit()
+        return len(rows)
+    except Exception as e:
+        conn.rollback()
+        logger.warning("%s 지수 저장 실패: %s", name, e)
+        return 0
+
+
 
 def _compute_minervini_indicators(df: "pd.DataFrame") -> "pd.DataFrame":
     """SMA150 / HIGH_52W / LOW_52W / SMA200_20D_AGO 를 df에 추가해 반환 (research.md §2.1)."""
@@ -247,20 +318,21 @@ def price_daily_db(
     db_path = f"{db_name}.db"
     conn = _setup_db(db_path)
     _ensure_daily_table(conn)
+    _ensure_index_table(conn)
 
     df_stock = get_stock_registry()
     companies = sorted(df_stock["Name"].values)
     total = len(companies)
     print(f"[daily] Fetching data for {total} stocks with {max_workers} workers...")
 
-    # KOSPI 일별 종가 데이터 수집 (RS_Line 계산용) — ThreadPoolExecutor 시작 전에 반드시 실행
-    kospi_close = None
-    try:
-        kospi_df = price_naver("KOSPI", start, freq="day")
-        if kospi_df is not None and not kospi_df.empty:
-            kospi_close: Any = kospi_df["Close"]
-    except Exception as e:
-        logger.warning("KOSPI 데이터 수집 실패: %s", e)
+    # 지수 일봉 수집 — 지수당 요청 1회. ThreadPoolExecutor 시작 전에 반드시 실행한다.
+    # KOSPI 응답은 저장과 RS_Line 분모에 함께 쓴다 (SPEC-DAILY-INDEX-001 REQ-DIX-006, Q1=A).
+    index_frames = {name: _fetch_index_frame(name, start) for name in INDEX_NAMES}
+    kospi_df = index_frames["KOSPI"]
+    kospi_close: Any = kospi_df["Close"] if kospi_df is not None else None
+    for index_name, frame in index_frames.items():
+        if frame is not None:
+            _store_index_prices(conn, index_name, frame)
 
     all_rows: list[tuple] = []
     done_count = 0

@@ -18,6 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **SPEC 보정**: 리더 승인 아래 허용 목록 밖 파일 5개를 갱신했다 — 날짜 관용구 가드(`tests/test_consumer_dates.py`, allowlist 등재 + 상한 4→5)와 열 접기·결측 개수를 고정하던 프론트 테스트 4개(docs 커밋으로 분리, `7a5d560`·`92abaf3`·`be65a49`)
 - **알려진 한계**: 수동 화면 확인은 병합 뒤 리더·사용자가 한다(카드 지시 — 개발 서버 기동 금지). ruff는 venv에 없어 미실행. `avg_tv_60d`·`tv_rank_in_group`과 응답 메타는 API 전용(화면 자리 없음). 하위 업종(`sector_minor`) 수준 그룹 지표는 후속 SPEC이다. frontend lint 기존 45 errors + 2 warnings과 `e2e/preset-flow.spec.ts`의 vitest 수집 실패는 기존 상태 그대로다
 
+### Added (일봉 지수 저장과 시장 판단 — 2026-12-02)
+
+- **시장 개요 응답과 화면에 시장 판단(분산일·팔로스루 데이·조정 구간)을 추가했다** (SPEC-DAILY-INDEX-001, 카드 t35) — `GET /api/market/overview` 응답에 `regime`(KOSPI·KOSDAQ 항목, 판단 근거가 없으면 null)이 추가된다. 기존 6개 필드의 이름·값은 바뀌지 않는다
+  - **저장** (`my_chart/db/daily.py`, 커밋 `cfcc1de`): 지수 일봉(KOSPI·KOSDAQ)을 `stock_prices`와 분리된 별도 `index_prices` 테이블에 멱등 저장한다. 종목 테이블의 열 구조와 `RS_Line` 분모는 바뀌지 않는다(사용자 결정 Q1=A)
+  - **계산** (`my_chart/analysis/market_regime.py` 신규, 커밋 `c5da90a`): 분산일·압박·팔로스루 데이·건너뛴 거래일 수·조정 구간(고점일·저점일·낙폭·조정 중 여부)을 순수 함수로 계산한다. 판단 기준값 7개는 데이터클래스 한 곳에만 정의하며 계산 함수의 매개변수로 덮어쓸 수 있다
+  - **응답·화면** (`backend/services/market_service.py`, `backend/schemas/market.py`, `frontend/src/types/market.ts`, `MarketPhaseCard.tsx`, `MarketOverview.tsx`, 커밋 `ba8a58c`): 일봉 DB 경로가 주어질 때만 조립하고, 조립 중 오류는 경고 로그를 남긴 뒤 `regime: null`로 흡수한다(응답은 정상). `MarketPhaseCard`는 판단이 있을 때만 지수별 블록을 그린다 — 분산일 개수, 팔로스루 날짜(없으면 `없음`), 이력 부족은 `이력 부족`. 한 지수 항목이 null이면 그 지수만 생략한다
+  - **검증**: 응답 시험 6건·순수 계산 시험 46건·지수 저장 시험 10건 통과(응답·화면은 RED를 먼저 관측), 프런트 시장 개요 시험 56건(신규 6건 포함)·`tsc -b` 종료 0, `market_regime.py` 커버리지 98%, AC-DIX-001~023 전부 통과. 잘못된 구현 잡는 되돌림 RED 변이 2건(지수 뒤바뀜·이력 부족을 없음으로 표시) 추가 기록
+  - **알려진 한계**: 브라우저 화면 확인은 병합 뒤 리더와 사용자가 한다. 첫 실제 DB 업데이트 전 백업·되돌리기 절차는 `.moai/specs/SPEC-DAILY-INDEX-001/progress.md` §E.2 운영 메모 참조
+
 ### Fixed (차트 셀 장기 이동평균선 색 — 2026-12-02)
 
 - **차트 셀의 SMA200(일봉)·SMA40(주봉) 선이 어두운 배경에서 거의 보이지 않던 문제를 고쳤다** (SPEC-CHART-SMA-COLOR-001, 카드 t33) — 두 선의 색이 `#073b4c`여서 차트 배경 `#1a1a2e`와의 대비비가 1.41이었다. 두 선을 `#e879f9`로 바꿔 대비비를 6.93으로 올렸다. 다른 이동평균선과의 최소 색상각 차이는 일봉 68도, 주봉 74도이고, RS 선(`rgba(108,92,231,0.5)`)과는 45도다

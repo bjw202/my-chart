@@ -63,6 +63,7 @@ export function MarketOverview(): ReactElement {
         phase={overview.cycle.phase}
         choppy={overview.cycle.choppy}
         confidence={overview.cycle.confidence}
+        regime={overview.regime ?? null}
       />
       <BreadthChart history={overview.breadth_history} />
       <div className="market-overview-bottom">
