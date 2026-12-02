@@ -2913,3 +2913,12 @@ html, body, #root {
 }
 .sector-detail-retry { background: none; border: none; color: inherit; cursor: pointer; text-decoration: underline; }
 .sector-detail-empty { margin-top: 16px; font-size: 12px; color: var(--text-muted); }
+
+/* 가격 구조 배지 — SPEC-PRICE-BADGES-001 (D4·D8). rs-heat-badge 주황(#fb923c)·S2 적색
+   (#ef5350)·S3 호박(#f59e0b)과 구분되는 색 채널: 연장=연보라(#c084fc), 과열=핑크(#f472b6).
+   stage-badge 와 같은 기하(1px 5px 패딩·10px·600)로 칸 옆에 나란히 붙는다. */
+.pbg-badge { display: inline-block; margin-left: 4px; padding: 1px 5px; border-radius: 3px; font-size: 10px; font-weight: 600; line-height: 1.3; vertical-align: middle; }
+.pbg-badge--extended { background: rgba(192,132,252,0.18); color: #c084fc; }
+.pbg-badge--overheated { background: rgba(244,114,182,0.2); color: #f472b6; }
+.pbg-badge--missing { background: transparent; color: #6b7280; }
+.pbg-weekly30-marker { margin-left: 3px; font-size: 10px; color: #94a3b8; }

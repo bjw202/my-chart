@@ -12,6 +12,14 @@ import { useAnalysis } from '../../hooks/useAnalysis'
 // REQ-SDU-001/003 (M6): RS 표시 반올림·임계값의 단일 출처.
 import { rating0 } from '../common/MetricCell'
 import { RS_TOP_THRESHOLD } from '../../utils/rsMetrics'
+// SPEC-PRICE-BADGES-001: 머리글 과열 배지·30주 표지의 라벨·툴팁은 priceBadges 한 곳.
+// 임계값은 ChartGrid 이 응답 메타에서 내려준다(REQ-PBG-012 — 자체 리터럴 금지).
+import {
+  overheatBadgeLabel,
+  overheatBadgeTitle,
+  weekly30Marker,
+  weekly30MarkerTitle,
+} from '../../utils/priceBadges'
 import { AnalysisModal } from '../AnalysisModal'
 import { useAiReport } from '../../hooks/useAiReport'
 import { useGooseActive } from '../../hooks/useGooseActive'
@@ -32,9 +40,11 @@ interface ChartCellProps {
   isSelected: boolean
   onClick: () => void
   timeframe: 'daily' | 'weekly'
+  // SPEC-PRICE-BADGES-001 (REQ-PBG-012): 과열 임계값 메타 — 배지 title 표시용.
+  pbgThresholds?: Record<string, number> | null
 }
 
-export function ChartCell({ stock, isSelected, onClick, timeframe }: ChartCellProps): React.ReactElement {
+export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds = null }: ChartCellProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const rsLineSeriesRef = useRef<ISeriesApi<'Line'> | null>(null)
@@ -340,6 +350,45 @@ export function ChartCell({ stock, isSelected, onClick, timeframe }: ChartCellPr
           {stock.stage !== null && (
             <span className={`stage-badge stage-badge--s${stock.stage}`}>S{stock.stage}</span>
           )}
+          {/* SPEC-PRICE-BADGES-001 (REQ-PBG-014): 머리글 과열 배지 + 30주 표지 —
+              같은 응답 한 번에서 온다(ChartGrid stageMap 확장, 셀마다 추가 요청 없음).
+              price_badge 가 없으면 기존 머리글과 같다. */}
+          {stock.price_badge && (() => {
+            const badge = stock.price_badge
+            const label = overheatBadgeLabel(badge.level)
+            const marker = weekly30Marker(badge.position, badge.slope)
+            return (
+              <>
+                {label && (
+                  <span
+                    className={`pbg-badge pbg-badge--${badge.level}`}
+                    data-testid="chart-pbg-badge"
+                    title={overheatBadgeTitle(pbgThresholds)}
+                  >
+                    {label}
+                  </span>
+                )}
+                {!label && badge.level === null && (
+                  <span
+                    className="pbg-badge pbg-badge--missing"
+                    data-testid="chart-pbg-badge"
+                    title="과열 단계 결측"
+                  >
+                    —
+                  </span>
+                )}
+                {marker && (
+                  <span
+                    className="pbg-weekly30-marker"
+                    data-testid="chart-pbg-weekly30"
+                    title={weekly30MarkerTitle(badge.position, badge.slope)}
+                  >
+                    {marker}
+                  </span>
+                )}
+              </>
+            )
+          })()}
           {stock.market_cap != null && stock.market_cap > 0 && (
             <span className="chart-cell-mcap">{formatMarketCap(stock.market_cap)}</span>
           )}
