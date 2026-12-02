@@ -7,6 +7,7 @@ import type { StockItem } from '../../types/stock'
 import { useWatchlist } from '../../contexts/WatchlistContext'
 import { usePriceRangeMeasure } from '../../hooks/usePriceRangeMeasure'
 import { PriceRangeOverlay } from './PriceRangeOverlay'
+import { MA_COLORS_DAILY, MA_COLORS_WEEKLY } from './maColors'
 import { useAnalysis } from '../../hooks/useAnalysis'
 // REQ-SDU-001/003 (M6): RS 표시 반올림·임계값의 단일 출처.
 import { rating0 } from '../common/MetricCell'
@@ -31,22 +32,6 @@ interface ChartCellProps {
   isSelected: boolean
   onClick: () => void
   timeframe: 'daily' | 'weekly'
-}
-
-const MA_COLORS_DAILY: Record<string, string> = {
-  ema10: '#ff6b6b',
-  ema20: '#ffd166',
-  sma50: '#06d6a0',
-  sma100: '#118ab2',
-  sma150: '#9ca3af',
-  sma200: '#073b4c',
-}
-
-const MA_COLORS_WEEKLY: Record<string, string> = {
-  sma10: '#06d6a0',
-  sma20: '#118ab2',
-  sma30: '#9ca3af',
-  sma40: '#073b4c',
 }
 
 export function ChartCell({ stock, isSelected, onClick, timeframe }: ChartCellProps): React.ReactElement {
