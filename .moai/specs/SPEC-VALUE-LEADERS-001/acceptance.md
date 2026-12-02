@@ -413,7 +413,7 @@
 git status --short -- . ':!.moai/specs/SPEC-VALUE-LEADERS-001' ':!.moai/logs' ':!.moai/harness' ':!.moai/lessons-inbox.jsonl' ':!.moai/state' ':!.moai/reports'
 ```
 
-허용 목록 (29개):
+허용 목록 (33개):
 
 - `CHANGELOG.md` (sync 단계에서 manager-docs가 작성)
 - `my_chart/analysis/trading_value_metrics.py` (신규)
@@ -441,6 +441,10 @@ git status --short -- . ':!.moai/specs/SPEC-VALUE-LEADERS-001' ':!.moai/logs' ':
 - `backend/tests/test_value_leaders_api.py` (신규)
 - `scripts/spec_checks/capture_value_leaders_baseline.py` (신규, AC-VLD-013 기준선 캡처 전용)
 - `frontend/src/presets/__tests__/filter-presets.test.ts`
+- `frontend/src/components/StockExplorer/__tests__/stockTableColumns.test.ts` (수정 — run 단계 보정 0.3.2: D-8 확정 결정 "새 열부터 접는다"로 COLLAPSE_ORDER 앞쪽에 거래대금 3열이 붙어, 옛 순서를 정확 일치 단언하던 이 테스트를 새 순서로 갱신. 리더 승인 선례(2026-12-02, tests/test_consumer_dates.py)와 같은 사유 명시 + docs 커밋 분리)
+- `frontend/src/components/StockExplorer/__tests__/StockTable.m4.test.tsx` (수정 — 같은 연쇄: collapseLevel 1~3이 이제 거래대금 3열을 숨기고 가로 스크롤 표시는 6열 전부 접힌 단계에서 켜진다)
+- `frontend/src/components/SectorAnalysis/__tests__/SectorRankingTable.m4.test.tsx` (수정 — 같은 연쇄: 대금비중Δ 열 결측 셀도 "–"를 렌더해 rank_change 유지 단언을 클래스 쿼리로 좁힘)
+- `frontend/src/components/common/__tests__/er2-screens.test.tsx` (수정 — 같은 연쇄: 결측 metric-cell 개수가 섹터 표 8→9, 종목 표 6→9)
 - `frontend/src/components/SectorAnalysis/__tests__/SectorRankingTableTv.test.tsx` (신규)
 - `frontend/src/components/StockExplorer/__tests__/StockTableTv.test.tsx` (신규)
 - `frontend/src/components/FilterBar/__tests__/LiquidityFilter.test.tsx` (신규)
