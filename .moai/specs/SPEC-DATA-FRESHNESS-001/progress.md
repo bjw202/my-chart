@@ -53,7 +53,7 @@ blockers: 리더 결정 2건 — (a) AppContent.test.tsx 부분 mock 승인 여�
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-sync_commit_sha: pending-backfill-<sync-commit-sha>
+sync_commit_sha: 7b866f7
 sync_complete_at: 2026-12-02
 sync_scope: CHANGELOG.md [Unreleased] 항목(이 카드만 추가, t38 항목 보존), progress.md §E.2·E.3·E.4, spec.md frontmatter status draft→completed(3-phase close). acceptance.md·plan.md·spec.md 본문은 리더 지시대로 run 단계에서 고치지 않았다.
 
