@@ -243,12 +243,52 @@ frontend/src/components/ChartGrid/ChartCell.tsx:439:          className={`chart-
 | 파일 | 형제 plan이 말한 것 | t39에 주는 뜻 |
 |---|---|---|
 | `ChartCell.tsx` | t40 `plan.md:46`("t39·t41과 충돌, 경계는 그리드 층 띠로 그린다"), `:158`(건드리지 않는 파일 목록에 `ChartCell.tsx`), `spec.md:169`("바꾸지 않는다"). t41 `plan.md:53-55`는 차트 셀 변경이 없는 (a)안을 권장 | 형제 plan 기준 `ChartCell.tsx`를 고치는 카드는 t39뿐 |
-| `ChartGrid.tsx` | t40 `plan.md:61,146,164-165`가 "t39가 같은 파일을 고친다"고 가정 | **틀린 가정** — t39는 `ChartGrid.tsx`를 고치지 않는다(새 값은 fetch 응답으로 `ChartCell`에 들어옴) |
-| `global.css` | t40 `plan.md:129,150,166`: 새 클래스 묶음을 파일 끝에 `sector-explore-` 접두로 추가. t41·t42는 목록에 올리지 않음 | 실제 겹침이지만 t39는 `:857-858` 인접에 넣어 구간이 다름 |
-| `schemas/stage.py`, `stage_service.py`, `types/stage.ts`, `StockTable.tsx` | t40 `plan.md:142-144`, t41 `plan.md:76-79,110`, t42 `plan.md:50-51,56,61-62`가 t39를 충돌 후보(★)로 적음 | **틀린 가정** — t39는 이 파일들을 고치지 않는다(acceptance.md §C) |
+| `ChartGrid.tsx` | t40 `plan.md:61,146,164-165`가 "t39가 같은 파일을 고친다"고 가정(v0.1.x 시점). 2026-12-03 재확인: t40 `plan.md:66`(B2)·`:187`이 "`ChartGrid.tsx`를 고치는 형제 카드는 없다"로 정정, t41 `plan.md:26`·t42 `plan.md:121`도 "t39는 stage 파일과 `ChartGrid.tsx`를 고치지 않는다"로 정정 | **틀린 가정이었고 형제 plan이 정정됨** — t39는 `ChartGrid.tsx`를 고치지 않는다(새 값은 fetch 응답으로 `ChartCell`에 들어옴) |
+| `global.css` | t40 `plan.md:146,167`: 새 클래스 묶음을 **파일 끝**에 `sector-explore-` 접두로 추가(기존 `.chart-grid-toolbar`·`.chart-grid-cells` 규칙은 바꾸지 않음). t41·t42는 목록에 올리지 않음 | 결정 확정 전에는 t39가 `:857-858` 인접(`.chart-cell-rs`)에 넣는 안이었으나, **2026-12-03 확정으로 t39도 파일 끝에 `/* SPEC-RS-READABILITY-001 */` 묶음을 추가만 한다**(`.chart-cell-rs-summary*` 선택자). 파일은 2958줄이고 마지막 바이트가 줄바꿈(`0a`)이며 마지막 줄은 `.def-tooltip {…}`다(`wc -l`, `tail -c 1`). 두 카드의 끝 묶음이 병합에서 같은 위치에 맞닿아 텍스트 충돌이 나면 양쪽 묶음을 모두 남긴다(선택자가 겹치지 않음) |
+| `CHANGELOG.md` | t40 `plan.md:148,173`·t41 `plan.md:40`·t42 `plan.md:64`: sync 단계가 `[Unreleased]` 블록 끝에 항목만 추가 | 같은 규칙을 따른다: 추가만. `## [Unreleased]`는 `:8`, 다음 제목 `## [1.1.0]`은 `:638`(`grep -n '^## \['`) |
+| `schemas/stage.py`, `stage_service.py`, `types/stage.ts`, `StockTable.tsx` | t40 `plan.md:142-144`, t41 `plan.md:76-79,110`, t42 `plan.md:50-51,56,61-62`가 t39를 충돌 후보(★)로 적음. t42 `plan.md:121`은 stage 파일 쪽은 정정했지만 "`StockTable.tsx`(RS 열)"에는 겹침이 남는다고 적었다 | **틀린 가정** — t39는 `StockTable.tsx`를 포함해 이 파일들을 하나도 고치지 않는다(acceptance.md §C). t42 `plan.md:61`의 "★ t39 (RS 열)"도 같은 이유로 무시해도 된다(`ls frontend/src/components/StockExplorer/StockTable.tsx`로 파일 존재는 확인함) |
+| `ChartCell.tsx` (t40 쪽) | t40 `plan.md:51`: "카드 t39·t41과 충돌. 경계는 그리드 층 띠로 그린다. 바꿀 정당한 이유가 나오면 SPEC 개정 후 허용" — 수정 금지 파일 표에 있음 | t40은 `ChartCell.tsx`를 고치지 않는다. 웨이브 A에서 이 파일을 고치는 카드는 t39뿐 |
 | `schemas/chart.py`, `chart_service.py`, `types/chart.ts` | 세 형제 plan 모두 목록에 없음 | 겹침 없음 |
 
 ## R7. 라이브러리 버전과 `scan.py`의 신고가 정의 (읽기 전용, 2026-12-03)
 
 - `frontend/package.json:20`: `"lightweight-charts": "^4.2.0"` — v4 계열은 시리즈에 `setMarkers`가 있다(v5에서 마커 API가 바뀌므로 메이저 업그레이드가 생기면 REQ-RSRD-010을 다시 봐야 한다).
 - `~/.aside/u/0/skills/user/swing-scan/scripts/scan.py`: 종목별로 `select ... RS_Line ... order by Date desc limit 260`을 읽고 오름차순으로 뒤집은 뒤 `if not all(rs[-64:]): continue`(최근 64행에 RS가 null이면 종목을 건너뜀), `rs1m=round((rs[-1]/rs[-22]-1)*100,1)`, `rs_vs_max=round(rs[-1]/rsmax,3)`(`rsmax=max(rs)`는 260행 전체), `rs_newhigh=rs[-1]>=rsmax*0.999`를 계산한다. 이 SPEC의 `rs_new_high_52w`는 250점·정확 비교라 `scan.py`와 다를 수 있다(spec.md §1.3 F8).
+
+## R8. STRIP_KEYS 기준선 시험이 차트 응답을 건드리는가 (읽기 전용, 2026-12-03)
+
+리더 요청의 "R7" 항목이다. 이 파일에 R7이 이미 있어(라이브러리 버전과 `scan.py` 신고가 정의, spec.md F7·F8이 인용) 새 절은 R8로 붙였다.
+
+질문: 응답 키 기준선을 비교하는 기존 시험 `PBG_STRIP_KEYS`(`backend/tests/test_price_badges_api.py:46`)와 `TV_STRIP_KEYS`(`backend/tests/test_value_leaders_api.py:56`)에 새 키 `rs_summary`를 더해야 하는가. 이 시험들은 신규 필드를 기준선 비교에서 빼는 목록을 가지므로, 차트 응답이 비교 대상이면 새 키 줄이 필요하다.
+
+시험은 실행하지 않았다(`.venv` 없음). 두 시험 파일과 그것이 부르는 캡처 스크립트의 요청 목록을 grep으로 읽었다.
+
+```
+$ grep -n -i "api/chart\|get_chart_data\|get_weekly_chart_data\|ChartResponse\|rs_summary\|chart_service" backend/tests/test_price_badges_api.py backend/tests/test_value_leaders_api.py
+(출력 없음)  exit=1  (1 = 일치 없음)
+
+$ grep -n -i "api/\|chart" scripts/spec_checks/capture_price_badges_baseline.py
+5:``/api/stage/overview`` 3건(시장 all·kospi·kosdaq)을 호출해 응답 JSON 을 ``--out``
+48:    return [(f"stage-overview-{m}.json", "GET", f"/api/stage/overview?market={m}", None)
+(그 밖의 일치는 my_chart.* 모듈 경로 문자열뿐)
+
+$ grep -n -i "api/\|chart" scripts/spec_checks/capture_value_leaders_baseline.py
+50:                        f"/api/sectors/ranking?market={m}&period={p}", None))
+52:        out.append((f"stage-overview-{m}.json", "GET", f"/api/stage/overview?market={m}", None))
+53:    out.append(("screen-default.json", "POST", "/api/screen", {}))
+(그 밖의 일치는 my_chart.* 모듈 경로 문자열뿐)
+
+$ grep -rln "api/chart" scripts backend/tests tests
+tests/test_api.py
+```
+
+두 시험의 기준선 비교(`test_existing_fields_unchanged`)는 `cap.run_requests(...)`가 돌려준 응답만 `manifest["status_codes"]`·저장된 JSON과 맞춘다. 요청 목록은 위 캡처 스크립트의 것이 전부다.
+
+| 시험 | 기준선 요청 | `/api/chart` 포함? |
+|---|---|---|
+| `test_price_badges_api.py` (`PBG_STRIP_KEYS`) | `/api/stage/overview?market=all\|kospi\|kosdaq` 3건 | 아니오 |
+| `test_value_leaders_api.py` (`TV_STRIP_KEYS`) | `/api/sectors/ranking` (시장·기간 조합), `/api/stage/overview` 3건, `POST /api/screen` 1건 | 아니오 |
+
+결론: **키 줄이 필요 없다(no key line needed).** 새 필드 `rs_summary`는 `/api/chart/{code}` 응답에만 생기고, 두 기준선 시험은 그 경로를 요청하지 않는다. 저장소에서 `api/chart` 문자열을 요청으로 쓰는 시험은 `tests/test_api.py`(키 존재만 확인, acceptance.md §C 예외 행)뿐이다. 그래서 acceptance.md §C의 예외 행에 두 시험을 "아니오 — 키 줄 불필요"로 올렸다.
+
+한계(Gaps): 두 시험을 실제로 돌려 보지는 않았다. 위 결론은 요청 목록의 정적 읽기이며, `fixed_paths` 등 `my_chart.*` 모듈 경로 문자열이 차트 서비스를 간접 호출하는지는 확인하지 않았다(캡처 스크립트는 FastAPI `TestClient`로 위 URL만 호출한다). 새 키가 어떤 기준선에 걸리면 run 단계 첫 실행에서 드러나며, 그 경우 §C 예외 행으로 올리고 SPEC을 갱신한다.
