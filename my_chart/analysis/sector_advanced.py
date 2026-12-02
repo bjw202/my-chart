@@ -883,7 +883,10 @@ def compute_treemap_data(
             stock_nodes.append(TreemapNode(
                 name=name,
                 market_cap=round(cap, 0),
-                price_change=round(price_change, 4),
+                # REQ-DFR-011 — 결측(None)을 round하지 않고 그대로 둔다(0 접기 금지).
+                # round는 결측 종목에서 TypeError를 내 트리맵 전체가 503이 됐었다
+                # (2026-12-03 리더 재검증 A-1, 재현 시험 tests/test_period_returns.py).
+                price_change=price_change,
                 rs_12m=round(rs, 2),
                 stage=stage_result.stage,
                 children=[],
@@ -914,21 +917,25 @@ def compute_treemap_data(
         sector_nodes.append(TreemapNode(
             name=sector_name,
             market_cap=round(total_cap, 0),
-            price_change=round(weighted_return, 4),
+            # 결측(None) 섹터 값도 round하지 않는다 — REQ-DFR-011·A-1 동일 사유.
+            price_change=(round(weighted_return, 4) if weighted_return is not None else None),
             children=stock_nodes,
         ))
 
-    # 루트 집계
+    # 루트 집계 — 결측(None) 섹터는 가중평균에서 제외한다(REQ-DFR-011·A-1).
     root_cap = sum(n.market_cap for n in sector_nodes)
-    if root_cap > 0:
-        root_change = sum(n.price_change * n.market_cap for n in sector_nodes) / root_cap
+    present_sectors = [n for n in sector_nodes if n.price_change is not None]
+    if present_sectors and root_cap > 0:
+        root_change: float | None = sum(
+            n.price_change * n.market_cap for n in present_sectors  # type: ignore[operator]
+        ) / sum(n.market_cap for n in present_sectors)
     else:
-        root_change = 0.0
+        root_change = None
 
     return TreemapNode(
         name="root",
         market_cap=round(root_cap, 0),
-        price_change=round(root_change, 4),
+        price_change=(round(root_change, 4) if root_change is not None else None),
         children=sector_nodes,
     )
 

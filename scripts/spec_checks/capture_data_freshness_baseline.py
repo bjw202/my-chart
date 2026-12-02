@@ -66,10 +66,28 @@ def patch_targets(weekly: Path, daily: Path, registry: Path) -> dict[str, Any]:
     }
 
 
+def _ensure_real_registry_module() -> None:
+    """결합 실행 오염 방어(A-2, 2026-12-03).
+
+    ``test_ai_report_service.service_module`` fixture 가 ``sys.modules`` 에 남기는
+    ``my_chart.registry`` 스텁(SimpleNamespace — SECTORMAP_PATH 속성 없음)이 있으면
+    patch 대상 지정이 AttributeError로 깨진다. 스텁은 원복 없이 유출되는 **선존
+    결함**(후속 카드 대상 — 리더 결정 B-3)이므로, 이 모듈의 캡처·비교가 실제 모듈
+    속성을 patch 하도록 스텁을 내리고 실제 모듈을 다시 임포트하게 한다. 스텁을
+    기대하는 시험은 없다(그 fixture가 매 setup 때 다시 깐다).
+    """
+    import sys
+
+    mod = sys.modules.get("my_chart.registry")
+    if mod is not None and not hasattr(mod, "SECTORMAP_PATH"):
+        del sys.modules["my_chart.registry"]
+
+
 @contextlib.contextmanager
 def fixed_paths(weekly: Path = WEEKLY_DB, daily: Path = DAILY_DB,
                 registry: Path = REGISTRY) -> Iterator[None]:
     """경로 고정 목록 전체를 적용한다."""
+    _ensure_real_registry_module()
     with contextlib.ExitStack() as stack:
         for target, value in patch_targets(weekly, daily, registry).items():
             stack.enter_context(patch(target, value))

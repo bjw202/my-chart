@@ -207,3 +207,68 @@ def test_sector_ranking_keeps_values_and_carries_label(monkeypatch) -> None:
         # 응답은 4자리 반올림으로 직렬화된다 — 같은 자리로 바꿔 비교한다.
         raw = agg_w1[item["name"]]
         assert item["returns"]["w1"] == (round(raw, 4) if raw is not None else None)
+
+
+# ---------------------------------------------------------------------------
+# A-1 재현(리더 재검증 2026-12-03) — 트리맵 종목 노드의 t−5 결측(None) 처리
+# ---------------------------------------------------------------------------
+
+def test_treemap_stock_without_t5_session_has_none_price_change(monkeypatch, tmp_path) -> None:
+    """t−5 세션 행이 없는 종목은 트리맵 종목 노드의 price_change가 None이어야 한다.
+
+    REQ-DFR-011 — 결측은 0으로 접지 않는다. 노드 생성에서 None을 round하면
+    TypeError로 트리맵 전체가 503이 된다(상장 직후 종목 하나만 있어도 재현).
+    일봉: 7세션 달력에서 종목 B만 t−5 세션(2026-11-23) 행이 없다.
+    """
+    import sqlite3 as _sq
+
+    from my_chart.analysis import sector_advanced as sa
+
+    dates = DATES  # 2026-11-20 ~ 2026-11-30, t−5 = 2026-11-23
+    daily = tmp_path / "daily.db"
+    conn = _sq.connect(daily)
+    conn.execute(
+        "CREATE TABLE stock_prices (Name TEXT, Date TEXT, Close REAL)")
+    conn.execute(
+        "CREATE TABLE stock_meta (name TEXT, code TEXT, sector_major TEXT,"
+        " sector_minor TEXT, market TEXT, market_cap REAL, product TEXT)")
+    for i, name in enumerate(("A종목", "B종목"), start=1):
+        for d in dates:
+            if name == "B종목" and d == "2026-11-23":
+                continue  # t−5 세션 행 없음
+            conn.execute("INSERT INTO stock_prices VALUES (?,?,?)",
+                         (name, d, 100.0))
+        conn.execute("INSERT INTO stock_meta VALUES (?,?,?,?,?,?,?)",
+                     (name, f"00000{i}", "테스트", "테스트중", "KOSPI",
+                      1_000_000_000, None))
+    conn.commit()
+    conn.close()
+
+    weekly = tmp_path / "weekly.db"
+    conn = _sq.connect(weekly)
+    conn.execute(
+        "CREATE TABLE stock_prices (Name TEXT, Date TEXT, Close REAL, Volume REAL,"
+        " SMA10 REAL, SMA40 REAL, SMA40_Trend_4M REAL, CHG_1W REAL, CHG_1M REAL,"
+        " CHG_3M REAL, MAX52 REAL, VolumeSMA10 REAL)")
+    conn.execute(
+        "CREATE TABLE relative_strength (Name TEXT, Date TEXT, RS_12M_Rating REAL, RS_1M_Rating REAL)")
+    for name in ("A종목", "B종목"):
+        conn.execute(
+            "INSERT INTO stock_prices VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (name, "2026-11-30", 100.0, 1000.0, 95.0, 90.0, 89.0, 0.01, 0.02,
+             0.03, 110.0, 1000.0))
+        conn.execute("INSERT INTO relative_strength VALUES (?,?,?,?)",
+                     (name, "2026-11-30", 50.0, 50.0))
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(sa, "DEFAULT_DB_DAILY", str(daily)[:-len(".db")])
+    result = sa.compute_treemap_data(str(weekly), period="1w")
+
+    by_name: dict[str, float | None] = {}
+    for sector in result.children:
+        for stock in sector.children:
+            by_name[stock.name] = stock.price_change
+    assert by_name == {"A종목": by_name.get("A종목"), "B종목": None}, by_name
+    # 존재하는 종목의 값은 None이 아니다(결측이 전염되지 않는다).
+    assert by_name["A종목"] is not None

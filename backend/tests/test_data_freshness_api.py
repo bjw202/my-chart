@@ -21,6 +21,13 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CAPTURE_PATH = REPO_ROOT / "scripts" / "spec_checks" / "capture_data_freshness_baseline.py"
 
+# 밀폐 방어(A-2, 2026-12-03) — 결합 실행에서 test_ai_report_service.service_module
+# fixture가 sys.modules["my_chart.registry"]에 스텁을 남기는 선존 오염(후속 카드
+# 대상)이 있으면, run_requests 안의 지연 `from backend.main import app`이 스텁을
+# 다시 임포트해 ImportError로 깨진다. 수집 시점(오염 전)에 한 번 로드해
+# sys.modules 캐시에 올려 두면 이후의 from-import가 캐시를 타고 지나간다.
+import backend.main  # noqa: F401,E402
+
 
 def _load_capture_module() -> Any:
     spec = importlib.util.spec_from_file_location("capture_data_freshness_baseline", CAPTURE_PATH)
