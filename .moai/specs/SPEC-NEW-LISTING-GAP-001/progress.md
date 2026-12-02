@@ -66,7 +66,7 @@ run 단계(2026-12-03). 작업 위치: 워크트리 `t41`, 브랜치 `WT-new-lis
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-sync_commit_sha: pending-backfill (이 커밋은 자기 SHA를 모른다 — 다음 커밋에서 되돌려 적는다)
+sync_commit_sha: a7a6502 (docs(SPEC-NEW-LISTING-GAP-001): t41 sync — CHANGELOG 항목과 3-phase close)
 sync_complete_at: 2026-12-03
 sync_scope: CHANGELOG.md [Unreleased] 항목 추가(t37 항목 보존), spec.md frontmatter status in-progress→completed(3-phase close), progress.md §E.4. plan.md·acceptance.md 본문은 고치지 않았다. PR 없음(공통 규칙 4 — push·main 병합은 리더 몫).
 
