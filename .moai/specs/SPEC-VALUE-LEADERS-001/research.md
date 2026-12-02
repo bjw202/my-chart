@@ -44,9 +44,9 @@
 
 - 섹터 표: `compute_sector_aggregates`(`sector_metrics.py`).
   - 소속은 레지스트리 `산업명(대)`이고, 비어 있으면 `ETC_SECTOR = "기타"`(`universe.py:33`, `sector_metrics.py:686`)다.
-  - 구성원은 806-816행에서 정한다. 조건은 `name in snapshot`, 지수 종목 제외, `universe is None or name in universe`, 시장 일치다.
-  - 유효 유니버스는 `_valid_universe`(693-712행)가 주며, 일봉 DB 경로가 없으면 `None`(제한 없음)이다.
-  - 구성원 5개 미만 섹터는 `data[]`에서 빠지고 `excluded[]`로 간다(AG-5, 823-827행). 그래도 `all_members`(벤치마크 유니버스)에는 이미 들어가 있다(817행).
+  - 구성원은 807-819행에서 정한다(조건은 815-818행). 조건은 `name in snapshot`, 지수 종목 제외, `universe is None or name in universe`, 시장 일치다.
+  - 유효 유니버스는 `_valid_universe`(693-713행)가 주며, 일봉 DB 경로가 없으면 `None`(제한 없음)이다. 레지스트리 경로는 인자 `registry_path`가 `None`이면 `sector_metrics`가 import 시점에 복사한 `SECTORMAP_PATH`(38행)를 쓴다(709행). 섹터 표 경로는 `registry_path`를 넘기지 않는다(790행).
+  - 구성원 5개 미만 섹터는 `data[]`에서 빠지고 `excluded[]`로 간다(AG-5, 824-828행). 그래도 `all_members`(벤치마크 유니버스)에는 이미 들어가 있다(820행).
 - 종목 표: `get_stage_overview`(`stage_service.py`).
   - 소속은 레지스트리 `산업명(대)`이며 비어 있으면 "기타"다(159-165행).
   - 종목 집합은 주봉 분류 대상 ∩ 레지스트리 시장 필터다(170-182행). 유효 유니버스 필터는 없다.

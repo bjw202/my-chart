@@ -1,7 +1,7 @@
 ---
 id: SPEC-VALUE-LEADERS-001
 title: "거래대금으로 대장·그룹 판단 — 5일·60일 거래대금 지표, 그룹 액션, 쏠림, 유동성 하한, 전환 알림 결함 수정"
-version: "0.3.0"
+version: "0.3.1"
 status: draft
 created: 2026-12-02
 updated: 2026-12-02
@@ -26,6 +26,7 @@ related_specs: [SPEC-SECTOR-AGGREGATION-001, SPEC-SECTOR-METRIC-UNIFY-001, SPEC-
 | 0.2.0 | 2026-12-02 | jw | plan-audit 1회차(FAIL 0.80, `plan-audit.md`) 반영. D2: 전환 알림 기준 설계를 결정 D-13으로 분리. D3: 종목 단위 지표는 행 결측 → 결측, 그룹 합계 지표는 행 결측 → 0 기여로 구분. D4: §1.4에 화면 유니버스 정의, 섹터 표 대장과 종목 표 ★ 일치 요구(REQ-VLD-005). D5: AC-VLD-013 요청 목록·스냅숏 경로·비교 테스트 명시. D6: 프론트 테스트 명령 정정. D7: `frontend/src/presets/utils.ts` 범위 편입(REQ-VLD-013). D8: Tier L로 상향하고 design.md·research.md 추가. D9: 재현 테스트 구조 재설계와 예외 삼킴 금지(REQ-VLD-015). 선택 결함 D10·D11·D12·D13·D14·D16·D17 반영. D1(미해결 결정 표지)은 사용자 결정 대기로 유지. |
 | 0.2.1 | 2026-12-02 | jw | plan-audit 2회차(FAIL 0.86, `plan-audit.md`) 반영. 고친 곳은 acceptance.md(plan.md·design.md 동기화). N1: AC-VLD-013에 경로 고정 목록(라우터 모듈 속성 `sectors`·`stage`·`screen`의 DB 경로, `sector_advanced.DEFAULT_DB_DAILY`, 레지스트리)과 운영 경로 차단·HTTP 200 단언 추가. N2: 기준선 캡처를 별도 스크립트 `scripts/spec_checks/capture_value_leaders_baseline.py`로 분리(덮어쓰기 거부), 비교 테스트는 `VLD_BASELINE_DIR` 미설정 시 이유와 함께 건너뛰고 DoD에 환경 변수를 넣은 명시 실행 1회 추가, 허용 목록 28개. N3: AC-VLD-012 픽스처 F3를 섹터마다 시장별 5종목 이상으로 바꾸고 기대값 재계산. N4: AC-VLD-014d에 종목 x의 주봉 행과 스냅숏 포함 명시. 요구사항 본문은 바뀌지 않았다. D-1~D-13은 사용자 결정 대기로 유지. |
 | 0.3.0 | 2026-12-02 | jw | 사용자 결정 13건(D-1~D-13)을 모두 A안으로 확정(2026-12-02, 출처: 사용자 답변(리더 경유)). plan.md §G를 "확정된 결정"으로 다시 쓰고 미해결 결정 표지를 모두 없앴다. 조건부 문안을 확정안으로 정리했다: §1.4 "그룹"·"거래대금 비중", §1.5 확정값, 가정 A4, REQ-VLD-013·014·016, §4 Out of Scope. acceptance.md: AC-VLD-003의 D안 예외 문장 삭제, AC-VLD-016 (3)에 확정 배치(섹터 표 3열, 종목 표 3열, `FilterBar` 하한 입력 1개)와 (7)·(8) 추가, AC-VLD-016a에 이름 "거래대금비중" 명시, §5의 D-2 조건부 허용 파일을 금지 경로로 이동, DoD 첫 항목 완료. plan.md M1·M2를 확정됨으로 표시하고 §F를 단일 Tier L로 정리. design.md 권장안 표현을 확정안으로 바꾸고 D-13 대안 표를 기각안으로 표시. 수정 예정 파일 28개는 변동 없음. REQ 16개, AC 16개 유지 |
+| 0.3.1 | 2026-12-02 | jw | plan-audit 3회차(PASS 0.92, `plan-audit.md`)의 선택 결함 O1~O4 반영. O1: REQ-VLD-016의 화면 표시 범위를 D-8에 자리가 있는 지표로 한정하고 `avg_tv_60d`·`tv_rank_in_group`을 API 전용으로 명시. O2: AC-VLD-013 경로 고정 표에 `my_chart.analysis.sector_metrics.SECTORMAP_PATH`(`_valid_universe`가 쓰는 import 시점 복사본, `sector_metrics.py:38`·`:709`)를 더하고, 캡처와 비교가 같은 고정 파일을 쓰도록 `pandas.read_excel` 감싸기 단언과 입력 파일 sha256(`MANIFEST.json`) 일치 전제를 추가. O3: AC-VLD-016에 (9) 그룹액션 툴팁 내용, (10) 쏠림 ⚠ 표지 단언 추가. O4: 인용 행 번호 정정(`sector_advanced.py:1090`, `sector_metrics.py:807-819`·`820`·`824-828`·`693-713`). 카드 지시 반영: acceptance.md §5 금지 경로에 `tests/test_daily.py` 추가, `frontend/src/types/market.ts`는 `SectorRankItem` 블록 안에서만 수정. REQ 16개, AC 16개, 수정 예정 파일 28개 유지 |
 
 ---
 
@@ -86,7 +87,7 @@ related_specs: [SPEC-SECTOR-AGGREGATION-001, SPEC-SECTOR-METRIC-UNIFY-001, SPEC-
 | 창 W(t, N) | 거래일 달력에서 t로 끝나는 마지막 N개 거래일 |
 | 거래정지일 | 그 종목의 `VolumeWon = 0`인 행 |
 | 행 결측 | 창에 속한 어떤 거래일에 그 종목의 행이 없거나, `VolumeWon`이 NULL·음수인 경우. **종목 단위 지표**(`avg5`·`avg60`·`r5`·상승/하락 대금비)에서는 그 지표를 결측으로 만들고, **그룹 합계 지표**(섹터 거래대금 비중 변화, 전환 알림 거래대금 조건)에서는 그 종목·날짜가 0을 기여한다 |
-| 화면 유니버스 U(m) | 시장 필터 m(`all`/`kospi`/`kosdaq`)에 대한 그룹 지표 계산 대상 종목 집합. 섹터 표 집계(`compute_sector_aggregates`)가 구성원으로 받아들이는 종목과 같다: 섹터 레지스트리 종목 ∩ 기준일 주봉 스냅숏 ∩ 유효 유니버스(일봉 DB 경로가 있을 때) ∩ 시장 필터, 지수 종목 제외(`sector_metrics.py:806-816`). 여기에 "t에 일봉 행이 있는 종목"이라는 조건을 더한다. 레지스트리 업종이 비어 있는 종목의 섹터는 "기타"이며 U(m)에 포함된다. 구성종목 5개 미만이라 섹터 표 `data[]`에서 빠지는 섹터(AG-5)의 종목도 U(m)에는 남는다 |
+| 화면 유니버스 U(m) | 시장 필터 m(`all`/`kospi`/`kosdaq`)에 대한 그룹 지표 계산 대상 종목 집합. 섹터 표 집계(`compute_sector_aggregates`)가 구성원으로 받아들이는 종목과 같다: 섹터 레지스트리 종목 ∩ 기준일 주봉 스냅숏 ∩ 유효 유니버스(일봉 DB 경로가 있을 때) ∩ 시장 필터, 지수 종목 제외(`sector_metrics.py:807-819`, 조건은 815-818행). 여기에 "t에 일봉 행이 있는 종목"이라는 조건을 더한다. 레지스트리 업종이 비어 있는 종목의 섹터는 "기타"이며 U(m)에 포함된다. 구성종목 5개 미만이라 섹터 표 `data[]`에서 빠지는 섹터(AG-5)의 종목도 U(m)에는 남는다 |
 | 스크린 유니버스 | 차트 그리드 탭 필터(스크린)의 대상. 일봉 DB `stock_meta` 종목 ∩ 요청의 `markets` (`screen_service.py:147-160`). 유동성 하한(REQ-VLD-013)은 종목 단위 지표만 쓰므로 그룹 소속과 무관하다 |
 | 5일 평균 거래대금 `avg5(s)` | W(t, 5)의 `VolumeWon` 합 ÷ 5 (억원) |
 | 60일 평균 거래대금 `avg60(s)` | W(t, 60)의 `VolumeWon` 합 ÷ 60 (억원) |
@@ -245,8 +246,10 @@ When fewer than six weekly-grid dates exist, when any baseline window contains n
 
 #### REQ-VLD-016 (Ubiquitous) — 응답 필드와 화면 표시
 
-The sector ranking response, the stock table response, and the screen request shall expose every metric of REQ-VLD-001 to REQ-VLD-013 as a `{value, reason}` pair together with the applied thresholds and window lengths, and the frontend shall display each present value and show "—" with the reason as a tooltip for each absent value, in the screen locations fixed by plan.md D-8 (three new columns in the sector ranking table, three new columns in the stock table, and one floor input in the chart-grid filter bar).
+The sector ranking response, the stock table response, and the screen request shall expose every metric of REQ-VLD-001 to REQ-VLD-013 as a `{value, reason}` pair together with the applied thresholds and window lengths, and the frontend shall display, in the screen locations fixed by plan.md D-8 (three new columns in the sector ranking table, three new columns in the stock table, and one floor input in the chart-grid filter bar), each metric to which D-8 assigns a location, showing the present value or "—" with the reason as a tooltip for an absent value.
 
+- 화면에 자리가 있는 지표(D-8): 섹터 순위 표 "그룹액션"(`group_action`, 툴팁에 `tv_breadth_5d` %와 `tv_multiple_5d_60d` ×), "쏠림"(`tv_leader_name`, `tv_top1_share`, `tv_concentrated` ⚠, `tv_single_member`), "대금비중Δ"(`tv_share_change_1w`). 종목 표 "5일대금(억)"(`avg_tv_5d`), "거래대금비중"(`tv_share_in_group`, `is_tv_leader` ★), "상승/하락 대금비"(`ud_tv_ratio`). 필터 막대 하한 입력(`avg_tv_5d_min`).
+- API 전용 지표: `avg_tv_60d`와 `tv_rank_in_group`은 응답에만 있고 화면에 자리가 없다. 화면에 보이지 않는다는 사실은 이 REQ의 위반이 아니다. 응답 메타 `tv_thresholds`·`tv_windows`도 화면에 표시하지 않는다.
 - 거래대금 단위는 억원으로 표시한다. 비중·비율은 %, 배수는 "×", 섹터 거래대금 비중 변화는 %p로 표시한다.
 - 새 거래대금 비중 지표의 화면 이름은 "거래대금비중"이며 기존 "섹터비중"(시가총액)과 다르다 (plan.md D-7).
 - 섹터 거래대금 비중 변화의 화면 라벨은 "5거래일 변화"이며 "주간"이라고 쓰지 않는다 (plan.md D-11).

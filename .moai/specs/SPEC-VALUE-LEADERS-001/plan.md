@@ -2,7 +2,7 @@
 
 > 이 문서는 계획이다. **run(구현) 단계는 이 SPEC 작성 범위 밖이며, 코드는 변경하지 않았다.** 구현은 plan-audit와 Implementation Kickoff Approval 이후 `/moai run SPEC-VALUE-LEADERS-001`에서 수행한다.
 >
-> Tier L(0.2.0부터, 현재 0.3.0). §G의 결정 13건은 2026-12-02에 모두 확정됐다. 코드·DB 조사 근거와 측정 명령 원문은 `research.md`, 계산 흐름·응답 필드 배치·전환 알림 기준 설계는 `design.md`에 있다. 이 문서는 순서·파일·위험·결정만 다룬다.
+> Tier L(0.2.0부터, 현재 0.3.1). §G의 결정 13건은 2026-12-02에 모두 확정됐다. 코드·DB 조사 근거와 측정 명령 원문은 `research.md`, 계산 흐름·응답 필드 배치·전환 알림 기준 설계는 `design.md`에 있다. 이 문서는 순서·파일·위험·결정만 다룬다.
 
 ## §A. 맥락
 
@@ -39,7 +39,7 @@
 | 수정 | `backend/services/stage_service.py` | 종목 표 응답에 종목 지표와, 섹터 표와 같은 U(m) 기준 그룹 내 비중·순위·대장 배선(design.md §2 방안 1) | M5 |
 | 수정 | `backend/schemas/screen.py` | `ScreenRequest`에 5일 평균 거래대금 하한(억원, 선택, 음수 거부) 추가 | M5 |
 | 수정 | `backend/services/screen_service.py` | 하한이 있을 때만 W(t,5) 평균 조건 적용, 없으면 기존 SQL 그대로 | M5 |
-| 수정 | `frontend/src/types/market.ts` | `SectorRankItem` 타입 확장 | M6 |
+| 수정 | `frontend/src/types/market.ts` | `SectorRankItem` 타입 확장. 카드 지시에 따라 `SectorRankItem` 블록 안에서만 고친다(acceptance.md §5 블록 제한) | M6 |
 | 수정 | `frontend/src/types/stage.ts` | `Stage2Candidate` 타입 확장 | M6 |
 | 수정 | `frontend/src/types/filter.ts` | `ScreenRequest`·`DEFAULT_SCREEN_REQUEST`에 하한 필드 추가 | M6 |
 | 수정 | `frontend/src/presets/utils.ts` | `isEqualScreenRequest`에 하한 필드 비교 추가(REQ-VLD-013) | M6 |
@@ -145,7 +145,7 @@ npm --prefix frontend run lint
 | `my_chart/db/daily.py` | 수정 안 함 (가정 A2) | t35가 수정할 가능성이 높음 | 겹치지 않게 설계함 |
 | `tests/conftest.py` (일봉 `stock_prices` 스키마 픽스처, 168행 부근) | 수정 안 함 (로컬 픽스처 사용) | t35가 일봉 스키마를 바꾸면 수정 가능 | 겹치지 않게 설계함 |
 | `tests/test_daily.py` | 수정 안 함 | t35 가능 | 겹치지 않음 |
-| `frontend/src/types/market.ts` | `SectorRankItem` 확장 | t35가 시장 개요에 지수를 추가하면 같은 파일의 다른 타입을 고칠 수 있음 | **겹침 후보** — 같은 파일 다른 블록. 병합 시 충돌 확인 |
+| `frontend/src/types/market.ts` | `SectorRankItem` 블록 안에서만 확장 | t35가 시장 개요에 지수를 추가하면 같은 파일의 다른 타입을 고칠 수 있음 | **겹침 후보** — 같은 파일 다른 블록. 블록 밖 수정 금지(acceptance.md §5 `git diff -U0` 점검). 병합 시 충돌 확인 |
 | `backend/services/market_service.py`, `backend/schemas/market.py` | 수정 계획 없음(전환 알림 호출 서명 불변) | t35가 시장 개요에 일봉 지수를 넣으면 수정 가능 | 이 SPEC이 수정하게 되면 겹침. 수정이 필요해지면 run 단계에서 차단 보고 |
 | `my_chart/analysis/sector_advanced.py` | 수정 (전환 알림) | 보고서상 S4(F08)도 이 파일 | t35와는 무관. S4와 같은 차수에 넣지 않는다 |
 | `my_chart/analysis/sector_metrics.py` | 필요 시 U(m) 공개 함수 추가 | 보고서상 다른 묶음의 섹터 집계 변경 가능 | 추가 전용으로 기존 함수 본문은 건드리지 않는다 |
@@ -216,8 +216,9 @@ npm --prefix frontend run lint
   - 섹터 분석 탭 > 섹터 순위 표에 열 3개: "그룹액션"(✓/✗/—, 툴팁에 동반 상승 %·배수 ×), "쏠림"(대장 이름 + 1위 비중 %, θc 이상이면 ⚠), "대금비중Δ"(%p).
   - 종목 탐색 탭 > 종목 표에 열 3개: "5일대금(억)", "거래대금비중"(대장이면 ★), "상승/하락 대금비". 좁은 화면에서는 새 열부터 접는다.
   - 차트 그리드 탭 > 필터 막대(`FilterBar`)에 "5일 평균 거래대금 하한(억)" 입력 1개.
+  - 이 배치에 자리가 없는 `avg_tv_60d`·`tv_rank_in_group`은 API 전용이다(0.3.1에서 REQ-VLD-016에 명시, 결정 내용 변경 아님).
 - 결정일: 2026-12-02 / 출처: 사용자 답변(리더 경유)
-- 반영: design.md §3.1, §B.2 프론트 파일, acceptance.md AC-VLD-016
+- 반영: spec.md REQ-VLD-016, design.md §3.1, §B.2 프론트 파일, acceptance.md AC-VLD-016 (3)·(9)·(10)
 
 ### D-9 유동성 하한 필터 기본값
 

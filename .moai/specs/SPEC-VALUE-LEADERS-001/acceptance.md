@@ -1,6 +1,6 @@
 # SPEC-VALUE-LEADERS-001 수용 기준
 
-> Tier L SPEC(0.3.0)이며 이 파일이 수용 기준의 기준 문서다.
+> Tier L SPEC(0.3.1)이며 이 파일이 수용 기준의 기준 문서다.
 > - 요구사항은 `spec.md` §3(REQ-VLD-001~016)을 따른다.
 > - 기준값 기호(θr5·θb·θx·θc·L·Nud)와 화면 유니버스 U(m)은 `spec.md` §1.4·§1.5를 따른다.
 > - 기준값과 이름·화면 배치는 plan.md §G의 확정된 결정(2026-12-02, D-1~D-13)을 따른다. 아래 기대값은 그 확정값으로 계산했다.
@@ -265,11 +265,15 @@
 | `backend.routers.stage.DAILY_DB_PATH` | 픽스처 `daily.db` | `stage.py:7`, `:25` (기준 SHA에서 이미 읽음) |
 | `backend.routers.screen.DAILY_DB_PATH` | 픽스처 `daily.db` | `screen.py:9`, `:27` (기준 SHA에서 이미 읽음) |
 | `my_chart.analysis.sector_advanced.DEFAULT_DB_DAILY` | 픽스처 `daily.db`에서 `.db`를 뗀 경로 | `sector_advanced.py:166` 운영 일봉 물러남 경로 |
-| `my_chart.registry.SECTORMAP_PATH` | 픽스처 `registry.xlsx` | `test_bubble_ranking_parity.py:56` |
+| `my_chart.registry.SECTORMAP_PATH` | 픽스처 `registry.xlsx` | `registry.py:16`·`:48`, `backend/tests/test_bubble_ranking_parity.py:56` |
+| `my_chart.analysis.sector_metrics.SECTORMAP_PATH` | 같은 픽스처 `registry.xlsx` | `sector_metrics.py:38`(import 시점 복사), `:709`(`_valid_universe`가 `registry_path`가 `None`이면 이 값을 씀), `:790`(섹터 표 경로는 `registry_path`를 넘기지 않음) |
 | `my_chart.registry._df_sector`, `my_chart.registry._df_stock` | `None` | 캐시 초기화 |
 
   - 변경 후 라우터·서비스가 새로 읽는 DB 경로나 기본 경로 상수가 생기면, 그 모듈 속성도 이 목록에 더한다. 목록을 고치면 캡처 스크립트와 비교 테스트를 함께 고친다.
+  - `SECTORMAP_PATH`를 import하는 모듈은 2026-12-02 기준 `my_chart/config.py:37`(정의), `my_chart/registry.py:16`, `my_chart/analysis/sector_metrics.py:38` 세 곳뿐이다(`grep -rn SECTORMAP_PATH my_chart backend`, 테스트 제외). 변경 후 다른 모듈이 이 값을 import하면 그 모듈 속성도 이 목록에 더한다.
+  - 캡처 스크립트와 비교 테스트는 이 표를 하나의 공용 정의로 함께 쓰거나, 같은 내용을 그대로 적용한다. 두 쪽이 서로 다른 레지스트리 파일을 읽는 구성은 허용하지 않는다.
   - **운영 경로 차단 단언**: 캡처와 비교 모두 요청 동안 `sqlite3.connect` 모듈 속성을 감싸 열린 경로를 기록한다. `my_chart`·`backend`에 `from sqlite3 import` 형태가 없으므로(2026-12-02 grep 0줄) 모든 연결이 이 감싸기를 지난다. 변경 후 그 형태가 생기면 감싸기 대상도 늘린다. 요청 13개를 마친 뒤, 기록된 경로 문자열 가운데 `str(my_chart.config.OUTPUT_DIR)`을 포함하거나 `stock_data_`를 포함하는 것이 0개여야 한다(URI 형식 `file:…?mode=ro`도 문자열 포함으로 잡힌다). 또 기록이 1개 이상이어야 한다(감싸기가 실제로 걸렸다는 증거). 1개라도 있으면 캡처는 아무것도 쓰지 않고 실패하고, 비교 테스트도 실패한다.
+  - **레지스트리 읽기 고정 단언**: 섹터맵은 `my_chart/registry.py:48`의 `pd.read_excel`로만 읽힌다(2026-12-02 grep 기준, 운영 코드에서 섹터맵을 읽는 다른 호출 없음). 캡처와 비교 모두 요청 동안 `pandas.read_excel` 모듈 속성을 감싸 읽은 경로를 기록한다. 요청 13개를 마친 뒤 기록된 경로 가운데 `str(my_chart.config.SECTORMAP_PATH)`(워크트리 `Input/sectormap-original.xlsx`)와 같은 것이 0개이고, 픽스처 `registry.xlsx` 경로가 1개 이상이어야 한다. 어긋나면 캡처는 아무것도 쓰지 않고 실패하고, 비교 테스트도 실패한다.
 - **요청 목록 (13개)**:
   - `GET /api/sectors/ranking?market={all|kospi|kosdaq}&period={1w|1m|3m}` — 9개
   - `GET /api/stage/overview?market={all|kospi|kosdaq}` — 3개. 이 API는 기간 파라미터가 없다.
@@ -280,7 +284,7 @@
   - 명령: `.venv/bin/python scripts/spec_checks/capture_value_leaders_baseline.py --out .moai/state/verify/<session>/value-leaders-baseline`
   - 스크립트는 자기 파일 위치에서 저장소 루트를 구해 `sys.path` 맨 앞에 넣는다. 그래서 작업 디렉터리와 관계없이 이 워크트리의 코드를 불러온다. 불러온 `backend` 패키지 경로를 출력해 이를 보인다.
   - `--out` 디렉터리가 이미 있고 비어 있지 않으면 아무것도 쓰지 않고 0이 아닌 종료 코드로 끝난다(덮어쓰기 금지).
-  - 출력 파일: `sectors-ranking-<market>-<period>.json` 9개, `stage-overview-<market>.json` 3개, `screen-default.json` 1개, 그리고 `MANIFEST.json`(기준 SHA, 요청별 상태 코드 200, 파일 이름) 1개.
+  - 출력 파일: `sectors-ranking-<market>-<period>.json` 9개, `stage-overview-<market>.json` 3개, `screen-default.json` 1개, 그리고 `MANIFEST.json`(기준 SHA, 요청별 상태 코드 200, 파일 이름, 고정 입력 파일 3개 `registry.xlsx`·`daily.db`·`weekly.db`의 경로와 sha256) 1개.
   - 이 디렉터리는 git 추적 밖이며 §5 범위 점검에서 제외된다. 실행 명령과 출력(파일 목록)을 §E.2에 기록한다.
 - **Given** 위 기준선 13개와 `MANIFEST.json`이 있고
 - **When** 변경 후 코드에서 비교 테스트 `backend/tests/test_value_leaders_api.py::test_existing_fields_unchanged`를 환경 변수 `VLD_BASELINE_DIR`에 그 디렉터리를 넣어 실행하면
@@ -288,8 +292,9 @@
   - 기존 필드(`returns`, `trading_value`, `return_window_days`, `trading_value_window_days`, `weight_in_sector`, rank, composite 등)의 키 집합과 값이 기준선과 같아야 한다.
   - 실수는 정확히 같아야 한다.
   - `MANIFEST.json`의 상태 코드가 모두 200이고, 현재 응답도 모두 200이다.
+  - **입력 불변 전제**: 비교 테스트는 요청 전에 고정 입력 파일 3개의 sha256을 다시 계산해 `MANIFEST.json`의 값과 비교한다. 하나라도 다르면(캡처와 비교 사이에 섹터맵이나 픽스처 DB가 바뀜) 건너뛰지 않고 실패하며, 실패 메시지에 달라진 파일 이름을 적는다. 이 전제가 맞아야 응답 차이를 코드 변경 탓으로 볼 수 있다.
 - **환경 변수 미설정 시 동작**: `VLD_BASELINE_DIR`이 없으면 비교 테스트와 AC-VLD-011a 테스트는 `pytest.skip("VLD_BASELINE_DIR unset: 기준선 비교는 acceptance.md AC-VLD-013의 명시 실행 단계에서만 돈다")`로 건너뛴다. 실패로 끝나지 않는다. 그래서 기본 실행 `.venv/bin/pytest backend/tests -q`의 "새 실패 0" 게이트와 충돌하지 않는다.
-  - 환경 변수가 있는데 디렉터리가 없거나, 파일 13개 또는 `MANIFEST.json`이 빠졌으면 건너뛰지 않고 실패한다.
+  - 환경 변수가 있는데 디렉터리가 없거나, 파일 13개 또는 `MANIFEST.json`이 빠졌거나, `MANIFEST.json`에 입력 파일 sha256이 없으면 건너뛰지 않고 실패한다.
 - **명시 실행 (DoD 필수)**: `VLD_BASELINE_DIR=.moai/state/verify/<session>/value-leaders-baseline .venv/bin/pytest backend/tests/test_value_leaders_api.py -q -rs -k "existing_fields_unchanged or filter_off"`를 한 번 실행한다. 출력의 건너뛴 수가 0이고 통과 수가 1 이상이어야 한다. 건너뛰기로 끝난 실행은 이 AC의 증거가 아니다. 명령과 출력 원문을 §E.2에 기록한다.
 - **AC-VLD-013a**: 같은 시장 필터에서 기간 토글 세 값의 새 지표 값은 서로 같다(새 창은 토글과 무관).
 - **AC-VLD-013b**: 기존 테스트 `tests/test_ac_sag_029_trading_value.py`, `tests/test_sector_transitions_rank_alignment.py`, `tests/test_m6_gap_closure.py`가 변경 전과 같이 통과한다.
@@ -325,7 +330,7 @@
   - S의 s1·s2는 모든 주에서 매일 합 100이다.
   - **Then** S의 신호 목록에 "거래대금 4주 평균 대비 1.5배 이상"이 없다.
   - 주봉 소속을 쓰는 구현이면 S의 비율이 (100 + 300) ÷ 100 = 4.0이 되어 신호가 나오므로, 이 단언이 소속 원천을 구별한다.
-  - 레지스트리 소속을 쓰면 T의 비율이 (100 + 300) ÷ 100 = 4.0이 되어 T에 거래대금 강세 신호 1개가 붙는다. 그러나 T는 다른 신호가 없어 신호 3개 기준(`sector_advanced.py:1089`)에 못 미치므로 `emerging_leaders`에 들지 않는다. 이 AC는 S만 단언한다.
+  - 레지스트리 소속을 쓰면 T의 비율이 (100 + 300) ÷ 100 = 4.0이 되어 T에 거래대금 강세 신호 1개가 붙는다. 그러나 T는 다른 신호가 없어 신호 3개 기준(`sector_advanced.py:1090`)에 못 미치므로 `emerging_leaders`에 들지 않는다. 이 AC는 S만 단언한다.
 - 검증: `.venv/bin/pytest tests/test_sector_transition_tv_baseline.py -q`
 
 ### AC-VLD-015 — 기준 이력 부족과 예외 (REQ-VLD-015)
@@ -359,6 +364,8 @@
   - (6) 하한 입력에 50을 넣으면 스크린 요청의 하한 필드가 50이다.
   - (7) "대금비중Δ" 열의 툴팁 또는 보조 라벨은 "5거래일 변화"이며 "주간"이라는 낱말을 쓰지 않는다(D-11).
   - (8) 하한 입력의 첫 렌더 상태는 꺼짐이고 이때 스크린 요청의 하한 필드는 `null`이다. 켜면 입력 기본값은 50이다(D-9).
+  - (9) "그룹액션" 칸의 `title`(툴팁)에 동반 상승 비율과 배수가 들어 있다(D-8). 컴포넌트 테스트에 `group_action` 참, 동반 상승 비율 60%, 배수 1.5인 행을 주면 그 칸의 `title`에 "60"과 "%", "1.5"와 "×"가 모두 있다. 동반 상승 비율이 결측(`no_valid_members`)인 행은 칸이 "—"이고 `title`에 그 이유가 있다.
+  - (10) "쏠림" 칸의 ⚠ 표지는 `tv_concentrated`가 참일 때만 보인다(D-8). 컴포넌트 테스트에서 세 행을 비교한다: `tv_concentrated` 참(1위 비중 85%) 행은 ⚠가 있다. 거짓(1위 비중 40%) 행은 ⚠가 없다. `tv_single_member` 참(1위 비중 100%, `tv_concentrated` 거짓) 행은 ⚠ 없이 단일 종목 표지가 있다.
 - **AC-VLD-016a (이름 구분)**: 새 거래대금 비중 열의 머리글은 "거래대금비중"이며 기존 "섹터비중"과 다르다(D-7). 응답 필드 이름은 `tv_share_in_group`이다.
 - 검증: `.venv/bin/pytest backend/tests/test_value_leaders_api.py -q`, `npm --prefix frontend run test -- SectorRankingTableTv StockTableTv LiquidityFilter`
 
@@ -419,7 +426,7 @@ git status --short -- . ':!.moai/specs/SPEC-VALUE-LEADERS-001' ':!.moai/logs' ':
 - `backend/services/sector_ranking_service.py`
 - `backend/services/stage_service.py`
 - `backend/services/screen_service.py`
-- `frontend/src/types/market.ts`
+- `frontend/src/types/market.ts` (`SectorRankItem` 블록 안에서만 수정, 아래 "블록 제한" 참조)
 - `frontend/src/types/stage.ts`
 - `frontend/src/types/filter.ts`
 - `frontend/src/presets/utils.ts`
@@ -442,11 +449,17 @@ git status --short -- . ':!.moai/specs/SPEC-VALUE-LEADERS-001' ':!.moai/logs' ':
 - `tests/conftest.py`
 - `tests/fixtures/frozen/aggregation-2026-08-11/` 아래 모든 파일
 - `backend/services/market_service.py`, `backend/schemas/market.py`
+- `tests/test_daily.py`
 - `frontend/package-lock.json`, `frontend/pnpm-lock.yaml`
 - `frontend/src/components/ChartGrid/ChartCell.tsx`
 - `backend/services/sector_detail_service.py`, `frontend/src/components/SectorAnalysis/SectorDetailPanel.tsx` (하위 업종 수준은 후속 SPEC, plan.md D-2)
 
-이 중 하나를 고쳐야 할 필요가 생기면 run 단계에서 차단 보고를 하고 SPEC을 개정한다.
+이 중 하나를 고쳐야 할 필요가 생기면 run 단계에서 차단 보고를 하고 SPEC을 개정한다. `my_chart/db/daily.py`, `tests/test_daily.py`, `backend/services/market_service.py`, `backend/schemas/market.py`는 카드 지시로 고치지 않는 파일이다(카드 t35와의 겹침 회피).
+
+블록 제한 — `frontend/src/types/market.ts`:
+- 카드 지시에 따라 이 파일은 `export interface SectorRankItem {` 블록(기준 SHA에서 90-105행) 안에서만 고친다. 다른 타입(`SectorRankingResponse`, `ExcludedSector` 등)과 블록 밖 줄은 바꾸지 않는다.
+- 점검 명령: `git diff -U0 <기준 SHA> -- frontend/src/types/market.ts`. 출력의 모든 hunk 머리글 `@@ -a,b +c,d @@`에서 기준 쪽 범위가 블록 안이어야 한다. 줄 삽입(`b = 0`)이면 90 ≤ a ≤ 104, 줄 수정·삭제(`b > 0`)이면 91 ≤ a이고 a + b − 1 ≤ 104다. 하나라도 벗어나면 미통과다.
+- 결과적으로 `{value, reason}` 형태의 새 필드 타입은 블록 안에 인라인으로 쓴다. 블록 밖에 `import` 줄이나 공용 타입을 더하는 것도 블록 밖 수정이므로 허용하지 않는다. 응답 메타 `tv_thresholds`·`tv_windows`는 화면이 쓰지 않으므로 `SectorRankingResponse`에 선언하지 않는다.
 
 ## 6. 완료 정의 (Definition of Done)
 
@@ -455,7 +468,7 @@ git status --short -- . ':!.moai/specs/SPEC-VALUE-LEADERS-001' ':!.moai/logs' ':
   - 가상환경·프론트 의존성 준비
   - 기준 SHA
   - 변경 전 기준선: 파이썬·프론트 테스트 통과 수, 타입·린트 종료 코드와 오류 수
-  - 응답 기준선 캡처 직전의 HEAD SHA와 `git status --short`, 캡처 명령(`scripts/spec_checks/capture_value_leaders_baseline.py`)과 출력(불러온 `backend` 경로, 파일 14개 목록, 13개 모두 200)
+  - 응답 기준선 캡처 직전의 HEAD SHA와 `git status --short`, 캡처 명령(`scripts/spec_checks/capture_value_leaders_baseline.py`)과 출력(불러온 `backend` 경로, 파일 14개 목록, 13개 모두 200, `MANIFEST.json`의 고정 입력 파일 sha256 3개)
 - [ ] `npm --prefix frontend run test`의 실제 출력(작업 디렉터리, 수집된 테스트 파일 수)이 §E.2에 있다. `frontend/` 밖 테스트가 수집되지 않았음을 보이는 근거다
 - [ ] AC-VLD-014의 RED 원문 출력이 §E.2에 있다. 변경 전 코드에서 안내 테스트는 통과하고, 재현 테스트는 단언 (2)에서 실패해야 한다 (Reproduction-First 증거)
 - [ ] AC-VLD-001~010 새 테스트가 구현 전에 실패한 RED 원문 출력이 §E.2에 있다 (test-first 증거)
@@ -470,7 +483,7 @@ git status --short -- . ':!.moai/specs/SPEC-VALUE-LEADERS-001' ':!.moai/logs' ':
   - `npm --prefix frontend run test -- SectorRankingTableTv StockTableTv LiquidityFilter filter-presets`
   - `npm --prefix frontend run typecheck`
   - `npm --prefix frontend run lint`
-- [ ] §5 범위 점검 명령 출력이 허용 목록 안에 있고, 락 파일 변화가 없다
+- [ ] §5 범위 점검 명령 출력이 허용 목록 안에 있고, 락 파일 변화가 없으며, `frontend/src/types/market.ts`의 `git diff -U0` 점검이 블록 제한을 통과한다
 - [ ] 새 모듈 커버리지가 85% 이상이다 (명령 출력 기록)
 - [ ] 수동 화면 확인을 마쳤다. 개발 서버를 재시작한 뒤 사람이 다음을 확인한다. 자동 판정이 불가능한 항목이라 병합 뒤 리더·사용자가 확인한다.
   - 섹터 표의 새 열

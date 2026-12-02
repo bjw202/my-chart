@@ -39,13 +39,13 @@
 
 | 수준 | 응답 | 필드 | 의미 |
 | --- | --- | --- | --- |
-| 종목 | 종목 표 `Stage2Candidate` | `avg_tv_5d`, `avg_tv_60d` | REQ-VLD-001 (억원, `{value, reason}`) |
-| 종목 | 종목 표 | `tv_share_in_group`, `tv_rank_in_group`, `is_tv_leader` | REQ-VLD-005 |
+| 종목 | 종목 표 `Stage2Candidate` | `avg_tv_5d`, `avg_tv_60d` | REQ-VLD-001 (억원, `{value, reason}`). `avg_tv_60d`는 API 전용(화면 자리 없음) |
+| 종목 | 종목 표 | `tv_share_in_group`, `tv_rank_in_group`, `is_tv_leader` | REQ-VLD-005. `tv_rank_in_group`은 API 전용(화면 자리 없음) |
 | 종목 | 종목 표 | `ud_tv_ratio` | REQ-VLD-004 |
 | 그룹 | 섹터 표 `SectorRankItem` | `tv_leader_name`, `tv_top1_share`, `tv_concentrated`, `tv_single_member` | REQ-VLD-005·006 |
 | 그룹 | 섹터 표 | `tv_breadth_5d`, `tv_multiple_5d_60d`, `group_action` | REQ-VLD-007·008·009 |
 | 그룹 | 섹터 표 | `tv_share_change_1w` | REQ-VLD-010 (%p) |
-| 메타 | 두 응답 공통 | `tv_thresholds`, `tv_windows`(실제 t 포함) | REQ-VLD-016 |
+| 메타 | 두 응답 공통 | `tv_thresholds`, `tv_windows`(실제 t 포함) | REQ-VLD-016. 화면 표시 없음, 프론트 타입에도 선언하지 않음(`market.ts` 블록 제한) |
 | 요청 | `ScreenRequest` | `avg_tv_5d_min` | REQ-VLD-013 (억원, `None`이면 필터 없음, 음수 거부) |
 
 - 값 필드는 `MetricValueModel` 형태(`{value, reason}`)다. 플래그는 `true`/`false`/`null`(판정 불가)이다.
@@ -66,6 +66,8 @@
 | 차트 그리드 탭 | 필터 막대(`FilterBar`) | "5일 평균 거래대금 하한(억)" | 기본 꺼짐, 켜면 50 (D-9) |
 
 - 좁은 화면에서는 새 열부터 접는다.
+- 이 표에 없는 `avg_tv_60d`·`tv_rank_in_group`과 응답 메타는 화면에 표시하지 않는다(spec.md REQ-VLD-016).
+- 프론트 섹터 표 타입은 `frontend/src/types/market.ts`의 `SectorRankItem` 블록 안에서만 확장한다. `{value, reason}` 필드 타입은 그 블록 안에 인라인으로 쓴다(acceptance.md §5 블록 제한).
 - 결측 칸은 "—"이고 `title` 툴팁에 이유 문장을 넣는다(D-4).
 
 ## 4. 전환 알림 거래대금 기준 (D-13 확정안)
