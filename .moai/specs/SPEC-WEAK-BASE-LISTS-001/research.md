@@ -1,6 +1,6 @@
 # SPEC-WEAK-BASE-LISTS-001 사전 조사 (research)
 
-> 읽기 전용 조사다. 코드를 바꾸지 않았고 개발 서버를 띄우지 않았다. 운영 DB는 `mode=ro`로만 열었다(`Output/stock_data_weekly.db`). 명령과 출력 원문 중 길이가 긴 것은 요약하고 줄 번호를 남겼다. 기준 커밋: `eb55199`(main, 브랜치 `WT-weak-base-lists`).
+> 읽기 전용 조사다. 코드를 바꾸지 않았고 개발 서버를 띄우지 않았다. 운영 DB는 `mode=ro`로만 열었다(`Output/stock_data_weekly.db`). 명령과 출력 원문 중 길이가 긴 것은 요약하고 줄 번호를 남겼다. 기준 커밋: `eb55199`(main, 브랜치 `WT-weak-base-lists`). **줄 번호는 이 커밋 기준이며, 병합 main(0eb7795) 재조회 결과는 `plan.md` §G.1.1이 현재 기준이다.**
 
 ## §1 정의 두 개를 계산하는 데 필요한 값이 서버에 이미 있는가
 
@@ -16,8 +16,8 @@
 | 거래대금(5일 평균, 억원) | 있음 | `StageStock.avg_tv_5d` — `backend/schemas/stage.py:122`; 하한 상수 `TvThresholds.leader_floor = 50.0` — `my_chart/analysis/trading_value_metrics.py:57-65` | 재사용 (50억 하한은 같은 상수) |
 | 30주선 기울기·평평 판정 | 있음 (S2, t36) | `Weekly30Model.sma30_slope_4w_pct`, `slope_state`(±1%·4칸) — `backend/schemas/stage.py:56-63`; 엔진 `my_chart/analysis/price_badges.py:100-125`(`SLOPE_FLAT_BAND_PCT = 1.0`) | 재사용 |
 | 13주 박스 폭 | 없음 | 저장 열은 `High/Low`(주봉 `stock_prices`)와 `MAX10`(10주)·`MAX52`·`min52`뿐이다(`weekly.py:36-60` 컬럼 목록). 13주 창 열은 없다 | **새로 계산** (주봉 13칸 `High`/`Low`) |
-| RS 3개월 변화(+5%) | 의미가 모호함 | 저장된 후보가 둘이다: ① 원시 3개월 상대수익률 `stock_prices.RS_3M`, ② 3개월 RS 등급 `relative_strength.RS_3M_Rating`(순위 백분위). 보고서 문구 "RS 3개월 +5% 이상"은 단위가 없다 | **결정 필요** (D5) |
-| "하락 뒤"(베이스 앞의 하락) | 정의 없음 | 보고서가 수치를 주지 않았다. 저장 열 `MAX52`, `Close`로 52주 고점 대비 낙폭을 계산할 수 있다 | **결정 필요** (D4) |
+| RS 3개월 변화(+5%) | 의미가 모호함 | 저장된 후보가 둘이다: ① 원시 3개월 상대수익률 `stock_prices.RS_3M`, ② 3개월 RS 등급 `relative_strength.RS_3M_Rating`(순위 백분위). 보고서 문구 "RS 3개월 +5% 이상"은 단위가 없다 | **확정** (D5): ② 등급 포인트 차, +5 이상 |
+| "하락 뒤"(베이스 앞의 하락) | 정의 없음 | 보고서가 수치를 주지 않았다. 저장 열 `MAX52`, `Close`로 52주 고점 대비 낙폭을 계산할 수 있다 | **확정** (D4): 52주 고점 대비 −20% 이하 |
 | 격자 날짜(13주 전) | 있음 | `compute_weekly_grid(weekly_db_path, date).dates` — 주 단위 정규 격자(`my_chart/analysis/weekly_grid.py`). 운영 DB에서 격자는 362개 날짜이고 끝은 `2026-11-20, 2026-11-27, 2026-12-01`. 주봉 날짜가 같은 주에 둘일 수 있으므로(11-27·12-01) "13주 전"은 달력 91일이 아니라 **격자 13칸 전**으로 정의해야 한다 | 재사용 |
 
 ### 1.1 정의를 운영 DB(읽기 전용)에 대 본 결과 — 후보 수
@@ -87,7 +87,7 @@ grep -rn  "FILTER_PRESETS|PresetId|toHaveLength(3)" frontend/src tests backend/t
 grep -rln "rs_top_pct" tests backend/tests frontend/src                              → 섹터 순위 필드 소비 20개 파일
 ```
 
-판정은 acceptance.md §2 "변경 허용 목록"에 파일별로 옮겼다. 요지: 새 응답 필드를 **선택(optional)** 으로만 더하면 응답 키 집합을 `==`로 비교하는 시험이 없다는 것을 확인했다(`grep -n "set(\|keys()\|== {"` — 단언은 값 단위 `{"value","reason"}` 모양이거나 `pbg_thresholds` 딕셔너리 동등이다; 새 필드를 `StageStock` 최상위에 더해도 깨지지 않음). 깨질 수 있는 곳은 ① 섹터 순위의 골든 JSON·키 개수 단언(`tests/test_golden_baseline.py`, `tests/test_ac_sag_045_r1_r4_r5a.py`가 `ranking-current.json`을 읽음 — 구조 비교 방식은 run 단계가 첫 RED로 확인), ② 프리셋 개수 단언 2건(D1=A이면 영향 없음, D1=B이면 깨짐), ③ 종목 탐색기 필터 칩 영역 렌더 시험(칩 개수·텍스트 쿼리), ④ `vi.mock('../../../api/stage')`로 `fetchStageOverview`만 내놓는 시험 15개(새 API 함수를 `api/stage`에 추가하고 컴포넌트가 그것을 부르면 모의에 없어 깨짐 — D6 설계가 "기존 응답에 필드 추가"이면 영향 0).
+판정은 acceptance.md §2 "변경 허용 목록"에 파일별로 옮겼다. 요지: 새 응답 필드를 **선택(optional)** 으로만 더하면 응답 키 집합을 `==`로 비교하는 시험이 없다는 것을 확인했다(`grep -n "set(\|keys()\|== {"` — 단언은 값 단위 `{"value","reason"}` 모양이거나 `pbg_thresholds` 딕셔너리 동등이다; 새 필드를 `StageStock` 최상위에 더해도 깨지지 않음). 깨질 수 있는 곳은 ① 섹터 순위의 골든 JSON·키 개수 단언(`tests/test_golden_baseline.py`, `tests/test_ac_sag_045_r1_r4_r5a.py`가 `ranking-current.json`을 읽음 — 구조 비교 방식은 run 단계가 첫 RED로 확인), ② 프리셋 개수 단언 2건(D1=A 확정 — 영향 없음), ③ 종목 탐색기 필터 칩 영역 렌더 시험(칩 개수·텍스트 쿼리), ④ `vi.mock('../../../api/stage')`로 `fetchStageOverview`만 내놓는 시험 15개(새 API 함수를 `api/stage`에 추가하고 컴포넌트가 그것을 부르면 모의에 없어 깨짐 — D1=A 확정 "기존 응답에 필드 추가"이므로 영향 0).
 
 ## §6 확인하지 못한 것
 

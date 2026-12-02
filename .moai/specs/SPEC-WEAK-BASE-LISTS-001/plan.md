@@ -118,12 +118,42 @@
 
 ### 웨이브 A 카드와의 재사용·충돌 회피 (한 줄씩)
 
-- **t39**: stage 파일(`schemas/stage.py`, `stage_service.py`)과 `ChartGrid.tsx`를 고치지 않는다. 이 plan 앞부분의 "★ t39" 겹침 표시 중 stage 파일 쪽은 틀린 가정이므로 무시한다. 겹침이 남는 곳은 `StockTable.tsx`(RS 열) 정도이며 끝에 추가만 한다.
-- **t40 `dd_52w_pct`**: 이 카드의 `weak_base.drawdown_52w_pct`와 정의(Close/주봉 MAX52 −1)가 같은지 M0에서 비교한다. 같으면 값을 재사용해 계산 중복을 없애고 이름은 `weak_base` 안에서 별칭 없이 유지한다. 다르면 별도 필드로 둔다. 어느 쪽이든 t40 필드 이름·정의를 바꾸지 않는다.
-- **t40 섹터 띠·비교 패널**: 섹터 순위 표의 새 열(`rs_1m_med` 방향)은 `RS 80+ 비중` 오른쪽에만 더하고 띠·비교 패널 컴포넌트·선택 상태는 건드리지 않는다. M5는 t40 병합 뒤라 병합 main에서 열 위치를 재확인한다.
-- **t41 `rs_missing_reason`**: 현재 RS 결측의 이유 코드는 t41이 만든 `rs_missing_reason`을 우선 재사용하고, 병렬 이유 코드를 새로 만들지 않는다(없으면 이 plan의 `rs_missing` 계열 코드로 대체하고 M0에서 정리). `weak_base`의 RS 결측 칸 사유 표시는 t41이 RS·52W고 칸에 쓰는 같은 `title` 메커니즘을 따른다. RS·52W고 칸 자체는 건드리지 않는다.
+- **t39**: stage 파일(`schemas/stage.py`, `stage_service.py`)과 `ChartGrid.tsx`를 고치지 않는다. 겹침이 남는 곳은 `StockTable.tsx`(RS 열) 정도이며 끝에 추가만 한다.
+- **t40 `dd_52w_pct`**: 이 카드의 `weak_base.drawdown_52w_pct`와 정의(Close/주봉 MAX52 −1)가 같은지 M0에서 비교한다. 같으면 값을 재사용해 계산 중복을 없애고 이름은 `weak_base` 안에서 별칭 없이 유지한다. 다르면 별도 필드로 둔다. 어느 쪽이든 t40 필드 이름·정의를 바꾸지 않는다. **M0 확인: 정의 동일**(`stage_service.py:205-207`, 소수 둘째 자리 반올림 포함) — 재사용한다.
+- **t40 섹터 띠·비교 패널**: 섹터 순위 표의 새 열(`rs_1m_med` 방향)은 `RS 80+ 비중` 오른쪽에만 더하고 띠·비교 패널 컴포넌트·선택 상태는 건드리지 않는다. **M0 확인**: t40이 `SectorRankingTable.tsx`를 건드리지 않았다(`git log` 확인). 열 헤더 정의는 `SectorRankingTable.tsx:56-61`(`RS Avg:56`·`RS Med:59`·`RS 80+ 비중:61`), 셀 렌더는 `:312-337`. t40의 띠·비교는 `ChartGrid/SectorComparePanel.tsx`·`sectorSegments.ts`다 — 건드리지 않는다.
+- **t41 `rs_missing_reason`**: 현재 RS 결측의 이유 코드는 t41이 만든 `rs_missing_reason`을 우선 재사용하고, 병렬 이유 코드를 새로 만들지 않는다(없으면 이 plan의 `rs_missing` 계열 코드로 대체하고 M0에서 정리). **M0 확인: 존재**(`schemas/stage.py:136`, `stage_service.py:454`, `types/stage.ts:68`, `StockTable.tsx` `RS_REASON_TITLE:131`) — 재사용한다. `weak_base`의 RS 결측 칸 사유 표시는 t41이 RS·52W고 칸에 쓰는 같은 `title` 메커니즘을 따른다. RS·52W고 칸 자체는 건드리지 않는다.
+
+### §G.1.1 M0 재조회 결과 (2026-12-03, HEAD 0eb7795 기준)
+
+병합된 main을 재조회해 갱신한 파일·줄·심볼 사실이다(명령: `grep -n` 재조회, 원문은 progress.md §E.2).
+
+| 파일 | 심볼/사실 | plan 초안 → 현재 |
+|------|-----------|------------------|
+| `backend/schemas/stage.py` | `StageStock`(91)·`rs_12m`(101)·`rs_1m`(103)·`avg_tv_5d`(118)·`weekly30`(127, `Weekly30Model` 71)·`dd_52w_pct`(132, t40)·`rs_missing_reason`(136, t41)·`StageOverviewResponse`(143) | :99→101, :122→118, weekly30 :56-63→71-79 |
+| `backend/services/stage_service.py` | `_apply_price_badge_fields`(115)·`_load_extended_weekly_fields`(153)·`get_stage_overview`(253)·rs 0.0 대체(424)·stage2 조립(390)·all_stocks 조립(439)·`dd_52w_pct` 계산(205-207)·`rs_missing_reason`(405/454, `_missing_reason` 484) | :397→424 |
+| `backend/schemas/sector.py` | `SectorRankItem`(33)·`rs_med`(42)·`rs_top_pct`(43)·`MetricValueModel` 계열(52-59) | :40-43→42-43 |
+| `backend/services/sector_ranking_service.py` | `_rank_item`(87)·`rs_med` 조립(105)·`get_sector_ranking`(117) | :105-106→105 |
+| `my_chart/analysis/sector_metrics.py` | `rs_med` 중앙값(467)·`SectorAggregate` 조립(494-495)·`compute_group_universe`(760) | 동일 |
+| `my_chart/analysis/aggregate_types.py` | `SectorAggregate`(176) | 동일 |
+| `frontend/src/types/stage.ts` | `rs_12m`(33)·`rs_1m`(49)·`avg_tv_5d`(52)·`weekly30`(60)·`dd_52w_pct`(64)·`rs_missing_reason`(68) | 동일 위치 확인 |
+| `frontend/src/types/market.ts` | `SectorRankItem`(124)·`rs_med`(132)·`rs_top_pct`(133) | 동일 |
+| `frontend/src/components/StockExplorer/stockFilter.ts` | `StockFilterState`(13)·`filterCandidates`(22)·`isUnclassified`(9) | 동일 |
+| `frontend/src/components/StockExplorer/StockExplorer.tsx` | `fetchStageOverview`(44)·`StockTable` 렌더(284)·`pbgThresholds` prop(293) | :42-46→44 |
+| `frontend/src/components/StockExplorer/StockTable.tsx` | 열 렌더 `rs_12m`(231/354)·`RS_REASON_TITLE`(131, t41)·`near_52w_high`(244/397)·`tvCellTitle`(115) | RS 열 확인 |
+| `frontend/src/components/StockExplorer/stockTableColumns.ts` | `COLLAPSE_ORDER` 6개·`INVARIANT_COLUMN_KEYS` 6개·`hiddenColumnKeys`(collapseLevel 0..3→n=min(6,level)) | n=0..6 유효 |
+| `frontend/src/components/SectorAnalysis/SectorAnalysis.tsx` | 기간 조인 spread(158)·`rs_top_pct` 정렬(53) | 동일 |
+| `frontend/src/components/SectorAnalysis/SectorRankingTable.tsx` | 열 헤더(56-61)·셀 렌더(312-337) — t40 미변경 | 동일 |
+| `my_chart/analysis/price_badges.py` | `SLOPE_FLAT_BAND_PCT`(41)·`sma30_slope_4w_pct`(92)·`slope_state`(102) | :100-125→41·92-110 |
+| `my_chart/analysis/trading_value_metrics.py` | `leader_floor`(52) | :57-65→52 |
+| `my_chart/db/weekly.py` | `_STOCK_PRICES_COLS`(33)·`_RELATIVE_STRENGTH_COLS`(48)·relative_strength DDL(491-502) | :36-60→33-47, :46-51→48-52, :491-498→491-502 |
+| `backend/tests/test_price_badges_api.py` | `PBG_STRIP_KEYS`(46, t40이 `dd_52w_pct` 원소 포함)·`|=` 추가(48, t41 `rs_missing_reason`)·baseline skip(139-141) | 추가만 방식 유효 |
+| `backend/tests/test_value_leaders_api.py` | `TV_STRIP_KEYS`(56)·`|=` 추가(58)·baseline skip(161-163) | 동일 |
+| 단일 날짜 RS 질의 | `sector_advanced.py:200/209/233/240` (`WHERE Date = ?`) | :263→240 |
+
+t39 `rs_summary`(chart 응답, `schemas/chart.py:74`·`chart_service.py:139/240`·`rs_summary.py`)는 이 카드와 무관 — 확인만 했다.
 
 ## §G.2 작업자 기본값 (감사 D12)
+
 
 - 5일 평균 거래대금은 기존 `avg_tv_5d`를 그대로 쓴다.
 - 박스 폭 분모는 최저가(`min(Low)`)다. 바꾸면 AC-WBL-004를 개정한다.
@@ -131,7 +161,7 @@
 
 ## §G.3 M0 읽기 전용 측정 (run 첫 마일스톤)
 
-거래대금 50억 조건을 건 최종 후보 수와 날짜별 안정성은 research.md §6의 미확인 항목이다. M0에서 운영 DB를 `mode=ro`로만 열어 최근 4개 격자 날짜 각각에 대해 (a) 무너진 옛 주도주(대금 조건 포함) (b) 베이스 후보 개수를 세어 `progress.md` §E.2에 명령과 출력 원문을 남긴다. 쓰기·개발 서버는 쓰지 않는다. 결과가 0 또는 극단적으로 흔들리면 임계 정의 개정을 리더에 보고한다.
+거래대금 50억 조건을 건 최종 후보 수와 날짜별 안정성은 research.md §6의 미확인 항목이다. M0에서 운영 DB를 `mode=ro`로만 열어 최근 4개 격자 날짜 각각에 대해 (a) 무너진 옛 주도주(대금 조건 포함) (b) 베이스 후보 개수를 세어 `progress.md` §E.2에 명령과 출력 원문을 남긴다. 판정은 `relative_strength` 기준일 행을 읽는다(응답 `rs_12m`은 결측을 0.0으로 채우므로). 쓰기·개발 서버는 쓰지 않는다. 안정성 기준(수치): **같은 목록의 날짜별 개수가 2배 이상 차이 나거나 0개 날짜가 있으면 흔들림으로 보고 임계 정의 개정을 리더에 보고한다**(감사 D11).
 
 ## §H 확인하지 못한 것
 

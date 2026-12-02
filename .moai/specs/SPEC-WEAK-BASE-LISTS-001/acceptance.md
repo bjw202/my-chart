@@ -60,7 +60,7 @@
 - Given `vi.mock('../../../api/stage')`로 `fetchStageOverview`만 모의해 `weak_base`가 서로 다른 종목 4개와 `weak_base_thresholds`를 반환, **`StockExplorer`를 렌더**(자식 직접 렌더 금지, `StockExplorerPbgThresholds.test.tsx` 방식)
 - When "무너진 옛 주도주" 칩 클릭
 - Then 표 행은 `collapsed_leader.value === true`인 종목만이고, 푸터 종목 수와 표 행 수가 같으며(같은 술어 단일 출처), 판정 null 종목은 제외된다. 칩을 끄면 원래 행 수로 돌아온다.
-- 되돌림: `stockFilter.ts`의 새 목록 술어 줄을 지운다 → 행 수 단언 RED. `StockExplorer`가 `weak_base_thresholds`를 `WeakBaseListBar`에 넘기는 prop 한 줄을 지운다 → 칩 설명 단언 RED. `StockExplorer`가 `weak_base`를 `StockTable`에 넘기는 줄을 지운다 → AC-WBL-012 근거 열 단언 RED.
+- 되돌림: `stockFilter.ts`의 새 목록 술어 줄을 지운다 → 이 시험의 행 수 단언 RED. `StockExplorer`가 `weak_base`를 `StockTable`에 넘기는 줄을 지운다 → AC-WBL-012의 근거 열 단언 RED(그 시험의 단언이므로 AC-WBL-012 실행으로 관측한다).
 
 **AC-WBL-011 — 기존 필터와 겹쳐 쓴다** (REQ-WBL-012)
 - Given 같은 부모 렌더, Stage 2 세그먼트 + 목록 칩 동시 선택
@@ -75,8 +75,8 @@
 
 **AC-WBL-013 — 임계값은 응답 메타에서만 온다** (REQ-WBL-008)
 - Given 부모 렌더에서 `weak_base_thresholds`를 모의 응답에서 −25로 바꿔 준다
-- Then 칩 설명·열 머리말 툴팁의 숫자가 −25로 바뀐다. `grep -rnE "\b(85|60|-20|30)\b" frontend/src/components/StockExplorer/WeakBaseListBar.tsx` 소스 단언으로 임계값 리터럴이 없음을 확인.
-- 되돌림: 칩 설명에 `−20%`을 리터럴로 쓴다 → RED.
+- Then 칩 설명·열 머리말 툴팁의 숫자가 −25로 바뀐다. 소스 단언은 두 grep으로 나눠 확인한다: `grep -rnE "\b(85|60|30)\b" frontend/src/components/StockExplorer/WeakBaseListBar.tsx`와 `grep -rnE "[-−]20" frontend/src/components/StockExplorer/WeakBaseListBar.tsx`(마이너스는 ASCII 하이픈·U+2212 둘 다 — 감사 D9)로 임계값 리터럴이 없음을 확인.
+- 되돌림: 칩 설명에 `−20%`을 리터럴로 쓴다 → 위 두 grep 단언 RED. `StockExplorer`가 `weak_base_thresholds`를 `WeakBaseListBar`에 넘기는 prop 한 줄을 지운다 → 칩 설명(−25 변경) 단언 RED(감사 D10 — 이 되돌림은 AC-WBL-010에서 이곳으로 옮겨졌다).
 
 **AC-WBL-014 — 섹터 순위 표에 RS 1개월 방향이 보인다** (REQ-WBL-015)
 - Given `SectorAnalysis`(부모) 렌더, 모의 `fetchSectorRanking`이 방향 up/flat/down/null을 반환
@@ -111,18 +111,18 @@
 
 | # | 기존 시험 파일 | 바뀌는(바뀔 수 있는) 단언 한 줄 | 근거 |
 |---|---|---|---|
-| 1 | `frontend/src/components/SectorAnalysis/__tests__/SectorRankingTable.rsMed.test.tsx:42-55` | `RS Avg`·`RS Med`·`RS 80+ 비중` 세 열이 인접해야 한다는 단언. 새 열을 `RS 80+ 비중` **오른쪽**에 두므로 불변(불변 확인 예외) | REQ-WBL-015 위치 고정 |
+| 1 | `frontend/src/components/SectorAnalysis/__tests__/SectorRankingTable.rsMed.test.tsx:51-58` | `RS Avg`·`RS Med`·`RS 80+ 비중` 세 열이 인접해야 한다는 단언. 새 열을 `RS 80+ 비중` **오른쪽**에 두므로 불변(불변 확인 예외) | REQ-WBL-015 위치 고정 |
 | 2 | `…/SectorRankingTable.test.tsx`, `SectorRankingTable.m4.test.tsx`, `SectorRankingTableTv.test.tsx` | 열 개수·모바일 접기 순서·`rs_med` 근처 인덱스 단언이 있으면 새 열 1개만큼 변한다(`columnheader` 길이 단언은 없음을 확인함 — 인덱스 단언 유무는 M0 기준선에서 확정) | D7=A 열 추가 |
 | 3 | `frontend/src/components/StockExplorer/__tests__/stockTableColumns.test.ts:7`, `StockTable.m4.test.tsx:73-140` | `COLLAPSE_ORDER` 정확 배열·접기 단계 단언. 배열을 바꾸지 않고 새 열을 접기 비대상으로 처리하므로 불변(불변 확인 예외, REQ-WBL-014) | 접기 동작 |
-| 5 | `…/SectorAnalysis.test.tsx`, `SectorAnalysis.m4.test.tsx`, `sectorPeriodToggle.test.tsx` | 섹터 목록 모의 응답 고정 객체 모양(필드 추가는 영향 없음, 열 개수 단언이 있으면 영향) | 같음 |
-| 6 | `frontend/src/components/StockExplorer/__tests__/StockExplorer.test.tsx` | 필터 영역 버튼/칩 개수 단언이 있다면 칩 2개가 더해진다 | 칩 바 추가 |
-| 7 | `…/StockExplorer.m6.test.tsx:99` | `empty-state-filter-label` `toHaveLength(3)` — 칩이 꺼진 상태에선 불변(목록 칩이 켜진 경우에만 라벨 +1). 불변 확인용으로 예외에 둔다 | 빈 상태 라벨 |
-| 8 | `…/StockExplorerPbgThresholds.test.tsx`, `StockExplorer1WDefinition.test.tsx`, `StockExplorerThemeTags.test.tsx`, `StockTablePriceBadges.test.tsx` | 응답 모의 객체에 `weak_base_thresholds`가 없을 때 칩 바가 안전하게 숨는지(불변 기대) | 선택 필드 기본값 |
-| 9 | `tests/test_sector_metrics.py`, `tests/test_rsr_m4_rs_med.py` | `SectorAggregate` 필드 목록·`asdict` 키 집합 단언이 있으면 새 필드 3개 추가 | 집계 데이터클래스 확장 |
-| 10 | `tests/test_golden_baseline.py`, `tests/test_ac_sag_045_r1_r4_r5a.py` | 키 집합 **포함** 비교(`key in s`)라 불변 기대. 골든 JSON은 수정하지 않는다 | 읽은 범위에서 포함 비교 |
-| 11a | `backend/tests/test_price_badges_api.py:46` (`PBG_STRIP_KEYS`) | 새 응답 최상위·종목 키 `weak_base`, `weak_base_thresholds`를 집합 **끝에 추가**(기존 원소 줄은 바꾸지 않는다). 기준선 응답 비교에서 새 키가 제거돼야 하므로 필요(M0에서 키 추가 전 RED로 확인) | 공유 STRIP 집합 |
-| 11b | `backend/tests/test_value_leaders_api.py:56` (`TV_STRIP_KEYS`) | `"weak_base"`, `"weak_base_thresholds"`와 섹터 새 필드 `"rs_1m_med"`, `"rs_1m_med_prev"`, `"rs_1m_dir"`, `"rs_1m_reason"`를 합집합 끝에 추가(값 리더 기준선은 `/api/sectors/ranking`도 캡처하므로 섹터 키도 필요). 두 비교는 `PBG_BASELINE_DIR`·`VLD_BASELINE_DIR`가 없으면 건너뛰므로 M0 RED 확인은 그 환경변수를 켠 실행으로 한다 | 공유 STRIP 집합 |
-| 11 | `backend/tests/test_price_badges_api.py:410-440` | 질의 카운트는 호출 모듈 `my_chart.analysis.price_badges`만 센다 → 새 모듈 `weak_base`는 세지 않아 불변 | 모듈 필터 |
+| 4 | `…/SectorAnalysis.test.tsx`, `SectorAnalysis.m4.test.tsx`, `sectorPeriodToggle.test.tsx` | 섹터 목록 모의 응답 고정 객체 모양(필드 추가는 영향 없음, 열 개수 단언이 있으면 영향) | 같음 |
+| 5 | `frontend/src/components/StockExplorer/__tests__/StockExplorer.test.tsx` | 필터 영역 버튼/칩 개수 단언이 있다면 칩 2개가 더해진다 | 칩 바 추가 |
+| 6 | `…/StockExplorer.m6.test.tsx:99` | `empty-state-filter-label` `toHaveLength(3)` — 칩이 꺼진 상태에선 불변(목록 칩이 켜진 경우에만 라벨 +1). 불변 확인용으로 예외에 둔다 | 빈 상태 라벨 |
+| 7 | `…/StockExplorerPbgThresholds.test.tsx`, `StockExplorer1WDefinition.test.tsx`, `StockExplorerThemeTags.test.tsx`, `StockTablePriceBadges.test.tsx` | 응답 모의 객체에 `weak_base_thresholds`가 없을 때 칩 바가 안전하게 숨는지(불변 기대) | 선택 필드 기본값 |
+| 8 | `tests/test_sector_metrics.py`, `tests/test_rsr_m4_rs_med.py` | `SectorAggregate` 필드 목록·`asdict` 키 집합 단언이 있으면 새 필드 3개 추가 | 집계 데이터클래스 확장 |
+| 9 | `tests/test_golden_baseline.py`, `tests/test_ac_sag_045_r1_r4_r5a.py` | 키 집합 **포함** 비교(`key in s`)라 불변 기대. 골든 JSON은 수정하지 않는다 | 읽은 범위에서 포함 비교 |
+| 10 | `backend/tests/test_price_badges_api.py:46` (`PBG_STRIP_KEYS`) | 새 응답 최상위·종목 키 `weak_base`, `weak_base_thresholds`를 집합 **끝에 추가**(기존 원소 줄과 기존 `|=` 줄은 바꾸지 않는다 — 다음 줄에 `|=` 한 줄을 더한다). 기준선 응답 비교에서 새 키가 제거돼야 하므로 필요. RED 관측 방법: **변경 전에** `scripts/spec_checks/capture_price_badges_baseline.py`로 기준선 디렉터리를 캡처해 두고, 키를 추가한 뒤 `PBG_BASELINE_DIR=<그 경로>`를 두고 이 시험 파일을 실행해 `test_existing_fields_unchanged`가 RED인 것을 관측한다(감사 D1 — 비교는 환경변수가 있을 때만 돈다, `:139-141`) | 공유 STRIP 집합 |
+| 10b | `backend/tests/test_value_leaders_api.py:56` (`TV_STRIP_KEYS`) | `"weak_base"`, `"weak_base_thresholds"`와 섹터 새 필드 `"rs_1m_med"`, `"rs_1m_med_prev"`, `"rs_1m_dir"`, `"rs_1m_reason"`를 합집합 끝에 추가(값 리더 기준선은 `/api/sectors/ranking`도 캡처하므로 섹터 키도 필요 — `scripts/spec_checks/capture_value_leaders_baseline.py:49-50`). RED 관측 방법은 10행과 같고 환경변수는 `VLD_BASELINE_DIR`(`:161-163`)다 | 공유 STRIP 집합 |
+| 10c | `backend/tests/test_price_badges_api.py:410-440` | 질의 카운트는 호출 모듈 `my_chart.analysis.price_badges`만 센다 → 새 모듈 `weak_base`는 세지 않아 불변 | 모듈 필터 |
 
 `vi.mock('../../../api/stage')` 시험 15개: 새 함수를 `api/stage.ts`에 더하지 않으므로 불변이다(§plan B2). 만약 run 중 새 호출이 필요해지면 그 시점에 파일을 이 표에 더하고 plan을 개정한다.
 
