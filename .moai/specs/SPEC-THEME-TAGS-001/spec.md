@@ -2,7 +2,7 @@
 id: SPEC-THEME-TAGS-001
 title: "종목→테마 태그 — 종목마다 속한 테마를 빠짐없이 모아 저장하고, 섹터로는 안 보이는 재료 묶음을 화면에서 찾게 한다"
 version: "0.2.0"
-status: draft
+status: in-progress
 created: 2026-12-02
 updated: 2026-12-02
 author: jw

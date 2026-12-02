@@ -604,3 +604,152 @@ def test_strong_themes_carries_top_stocks_preview():
     assert pd.isna(preview_by_id[402]), (
         f"402의 결측이 아니다: {preview_by_id[402]!r} — pandas가 만든 NaN도 결측으로 판정해야 한다"
     )
+
+
+# ---------------------------------------------------------------------------
+# SPEC-THEME-TAGS-001 AC-TTG-007 [불변] — 기존 스냅샷·quick 경로 무변경 (REQ-TTG-007)
+#
+# 이 파일의 autouse 고정구(_no_request_sleep)를 그대로 쓴다 — 이 시험은 간격을 판정하지 않는다.
+# ---------------------------------------------------------------------------
+
+
+def _make_25_theme_mock():
+    """테마 25개(한 쪽) + 상세는 항상 hasNext=True·cursor 있음.
+
+    현행 서비스는 상세를 한 쪽만 받으므로 테마당 상세 요청 1회다.
+    모든 종목 item에 marketValue를 넣어 운영 일봉 DB를 열 일이 없게 한다(§A-5).
+    """
+    themes = [
+        {
+            "code": str(100 + i),
+            "name": f"테마{i}",
+            "changeRate": 5.0,
+            "risingCount": 3,
+            "unchangedCount": 2,
+            "fallingCount": 1,
+            "topItems": [],
+        }
+        for i in range(25)
+    ]
+    detail_calls: list[dict] = []
+
+    def _resp(body):
+        resp = mock.MagicMock()
+        resp.status_code = 200
+        resp.headers = {"Content-Type": "application/json; charset=utf-8"}
+        resp.json.return_value = body
+        return resp
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        params = params or {}
+        if "sectors/all" in url:
+            return _resp({
+                "isSuccess": True,
+                "result": {"sectors": themes, "hasNext": False, "cursor": None},
+            })
+        detail_calls.append(dict(params))
+        # 다음 쪽이 있다는 응답(hasNext=True·cursor) — 현행 경로는 cursor를 따르지 않는다
+        return _resp({
+            "isSuccess": True,
+            "result": {
+                "sectorInfo": {"sectorName": f"테마", "sectorDescription": None},
+                "items": [
+                    {
+                        "itemCode": params["sectorCode"] + "01",
+                        "name": "종목A",
+                        "marketValue": 1000,
+                        "fluctuationsRatio": "1.0",
+                        "accumulatedTradingVolume": 10,
+                        "accumulatedTradingValue": 100,
+                        "description": None,
+                    },
+                    {
+                        "itemCode": params["sectorCode"] + "02",
+                        "name": "종목B",
+                        "marketValue": 2000,
+                        "fluctuationsRatio": "2.0",
+                        "accumulatedTradingVolume": 20,
+                        "accumulatedTradingValue": 200,
+                        "description": None,
+                    },
+                ],
+                "hasNext": True,
+                "cursor": "NEXT-CURSOR",
+            },
+        })
+
+    return mock.patch(
+        "backend.services.naver_theme_v2.crawler.requests.Session.get",
+        side_effect=fake_get,
+    ), detail_calls
+
+
+@pytest.mark.unit
+def test_existing_snapshot_requests_and_result_unchanged(monkeypatch):
+    """AC-TTG-007 [불변]: 상세 20회·파라미터 BASE와 같고, 열 집합·enrich 호출이 BASE와 같다.
+
+    확인 방법(acceptance.md AC-TTG-007): 같은 시험을 BASE 코드에서 GREEN으로 기록하고,
+    수정 뒤 다시 GREEN을 기록한다. 기존 스냅샷의 50개 잘림이 그대로 남는 것(상세 1쪽)이 정상이다.
+    """
+    detail_mock, detail_calls = _make_25_theme_mock()
+
+    enrich_calls: list = []
+
+    def fake_enrich(df, db_path):
+        enrich_calls.append(db_path)
+        return df
+
+    monkeypatch.setattr(
+        "backend.services.naver_theme_v2.service.enrich_market_cap", fake_enrich
+    )
+
+    with detail_mock:
+        result = collect_and_analyze_v2()
+
+    # 상세 요청은 상위 20 테마당 1회씩 정확히 20회
+    assert len(detail_calls) == 20
+    # 모든 상세 요청의 파라미터가 BASE 시점과 같다 — cursor 없음, page=1, pageSize=50
+    for params in detail_calls:
+        assert "cursor" not in params
+        assert params["page"] == 1
+        assert params["pageSize"] == 50
+        assert params["sectorType"] == "theme"
+        assert params["sectorSortType"] == "CHANGE_RATE"
+
+    # 열 집합과 값이 BASE 시점과 같다 (V1 실측 컬럼 세트)
+    assert set(result.themes_df.columns) >= V1_THEMES_COLUMNS
+    assert set(result.stocks_df.columns) >= V1_STOCKS_COLUMNS
+    assert len(result.themes_df) == 25
+    assert len(result.stocks_df) == 40  # 20 테마 × 2종목 — 상세 1쪽(50개 잘림은 Q6대로 유지)
+    assert set(result.leaders_df.columns) == {
+        "theme_id", "theme_name", "rank", "stock_code", "stock_name",
+        "leader_score", "change_pct", "volume", "market_cap", "trade_value",
+    }
+    assert set(result.multi_theme_stocks_df.columns) == {
+        "stock_code", "stock_name", "theme_names", "theme_count", "avg_change_pct",
+    }
+    # 종목 코드가 테마마다 다르므로 multi_theme_stocks는 비어 있다 (BASE와 같은 값)
+    assert len(result.multi_theme_stocks_df) == 0
+    # enrich_market_cap 대역 호출 0회 — 모든 item에 marketValue가 있었다
+    assert enrich_calls == []
+
+
+@pytest.mark.unit
+def test_existing_quick_path_makes_zero_detail_requests(monkeypatch):
+    """AC-TTG-007 [불변]: quick 모드는 상세 요청 0회다(수정 뒤에도)."""
+    detail_mock, detail_calls = _make_25_theme_mock()
+
+    def fake_enrich(df, db_path):
+        raise AssertionError("quick 경로는 enrich_market_cap을 부르지 않는다")
+
+    monkeypatch.setattr(
+        "backend.services.naver_theme_v2.service.enrich_market_cap", fake_enrich
+    )
+
+    with detail_mock:
+        result = collect_and_analyze_v2(skip_details=True)
+
+    assert len(detail_calls) == 0
+    assert len(result.themes_df) == 25
+    assert len(result.stocks_df) == 0
+    assert len(result.leaders_df) == 0

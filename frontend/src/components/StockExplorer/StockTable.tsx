@@ -24,6 +24,9 @@ import {
   reasonText,
   stageCellTitle,
 } from '../../utils/priceBadges'
+// SPEC-THEME-TAGS-001: 이름 칸 아래 테마 태그(REQ-TTG-012·013·014) — 상태 타입은 useThemeTags가 소유한다
+import { ThemeTags } from '../common/ThemeTags'
+import type { ThemeTagsState } from './useThemeTags'
 
 interface StockTableProps {
   candidates: Stage2Candidate[]
@@ -40,6 +43,9 @@ interface StockTableProps {
   // SPEC-PRICE-BADGES-001 (REQ-PBG-012): 과열 임계값 메타 — 응답의 pbg_thresholds.
   // 표시 문구에만 쓰인다(배지 판정은 백엔드 단계 값). 없으면 기준 줄을 생략한다.
   pbgThresholds?: Record<string, number> | null
+  // SPEC-THEME-TAGS-001 (REQ-TTG-014): 컨테이너(StockExplorer)가 받아 넘기는 테마 태그 상태.
+  // 선택 prop — 넘기지 않으면 태그 자리를 아예 그리지 않는다(plan.md §6.2).
+  themeTags?: ThemeTagsState
 }
 
 type SortKey = 'name' | 'market' | 'stage' | 'rs_12m' | 'chg_1m' | 'volume_ratio'
@@ -126,6 +132,7 @@ export function StockTable({
   selectedStocks,
   collapseLevel = 0,
   pbgThresholds = null,
+  themeTags,
 }: StockTableProps): ReactElement {
   const [sortKey, setSortKey] = useState<SortKey>('rs_12m')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
@@ -277,6 +284,16 @@ export function StockTable({
                 <td data-col-key="name">
                   <span className="stock-name">{c.name}</span>
                   <span className="stock-code"> {c.code}</span>
+                  {/* SPEC-THEME-TAGS-001 (REQ-TTG-012): 이름 칸 아래 테마 태그 — 새 열 없다(Q4).
+                      prop이 없으면 태그 자리를 그리지 않아 컨테이너 배선 누락이 RED로 잡힌다(AC-TTG-010). */}
+                  {themeTags && (
+                    <ThemeTags
+                      code={c.code}
+                      tags={themeTags.tags}
+                      completedAt={themeTags.completedAt}
+                      loadFailed={themeTags.loadFailed}
+                    />
+                  )}
                 </td>
                 <td data-col-key="market">{c.market}</td>
                 <td data-col-key="stage" title={stageCellTitle(c, pbgThresholds)}>

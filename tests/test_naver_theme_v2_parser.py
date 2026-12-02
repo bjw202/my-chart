@@ -276,3 +276,29 @@ def test_parse_theme_list_empty_top_or_missing_top_is_none():
         sec["topItems"] = None
     for theme in parse_theme_list(null_items):
         assert theme["top_stocks_preview"] is None
+
+
+# ---------------------------------------------------------------------------
+# SPEC-THEME-TAGS-001 — 상세 응답의 다음 cursor 읽기 (REQ-TTG-001·003)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+def test_parse_detail_next_cursor():
+    """상세 응답도 목록과 같은 규칙(isSuccess·hasNext·cursor)으로 다음 cursor를 읽는다."""
+    assert nt2_parser.parse_detail_next_cursor(_load("detail_live.json")) is None  # hasNext 없음(마지막 쪽)
+    assert nt2_parser.parse_detail_next_cursor(_load("error_5xx_response.json")) is None
+
+    more = {"isSuccess": True, "result": {"items": [], "hasNext": True, "cursor": "MTIzNzAw"}}
+    assert nt2_parser.parse_detail_next_cursor(more) == "MTIzNzAw"
+
+    last = {"isSuccess": True, "result": {"items": [], "hasNext": False, "cursor": None}}
+    assert nt2_parser.parse_detail_next_cursor(last) is None
+
+    # hasNext=True인데 cursor 키가 없거나 빈 문자열이면 None — 수집기가 끊김으로 판정한다
+    assert nt2_parser.parse_detail_next_cursor(
+        {"isSuccess": True, "result": {"items": [], "hasNext": True}}
+    ) is None
+    assert nt2_parser.parse_detail_next_cursor(
+        {"isSuccess": True, "result": {"items": [], "hasNext": True, "cursor": ""}}
+    ) is None

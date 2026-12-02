@@ -199,7 +199,7 @@ TDD로 진행한다(`quality.yaml:4`). M1~M5 각각 실패하는 시험을 먼�
 
 - **새 이름**: 훅 `useThemeTags`(파일 `useThemeTags.ts`), 컴포넌트 `ThemeTagsCollectBar`(파일 `ThemeTagsCollectBar.tsx`), `StockTable`에 새로 넘기는 prop은 `themeTags` 하나다(타입 `ThemeTagsState`, `useThemeTags.ts`가 내보냄). 수집 막대도 같은 `themeTags` 값 하나만 받는다.
 - **버튼 자리**: "테마 태그 새로 받기" 버튼은 새 파일 `ThemeTagsCollectBar.tsx`에 있다. 버튼, 진행 중 표시, 마지막 수집 완료 시각을 한 줄 막대로 그린다. `StockExplorer.tsx`는 그 막대를 한 줄로 놓기만 한다.
-- **건드리지 않는 것**: `RETRY_DELAYS_MS`(`:19`)와 `stageMeta`(`:22-26`), stage `useQuery` 호출의 키·조회 함수·옵션(`:40-45`), `data`·`loading`·`error`(`:46-48`), 필터 상태와 처리 함수들, `visibleRows`와 게시 효과(`:163-171`), 데이터가 없을 때의 이른 반환(`:175-191`, 그래서 stage 응답이 오기 전에는 수집 막대가 보이지 않는다), `DataStatusBar`(`:197-205`), 도구 막대 전체(`:207-242`, 섹터 칩·선택 수·View Charts), `StageDistributionBar`(`:245-254`), `EmptyStateWithCause`(`:257-271`), 표 래퍼 `div`의 `ref`·`className`(`:277`), `StockTable`의 기존 9개 prop(`:279-287`)과 그 값.
+- **건드리지 않는 것**: `RETRY_DELAYS_MS`(`:19`)와 `stageMeta`(`:22-26`), stage `useQuery` 호출의 키·조회 함수·옵션(`:40-45`), `data`·`loading`·`error`(`:46-48`), 필터 상태와 처리 함수들, `visibleRows`와 게시 효과(`:157-171`), 데이터가 없을 때의 이른 반환(`:175-192`, 그래서 stage 응답이 오기 전에는 수집 막대가 보이지 않는다), `DataStatusBar`(`:197-205`), 도구 막대 전체(`:207-242`, 섹터 칩·선택 수·View Charts), `StageDistributionBar`(`:245-254`), `EmptyStateWithCause`(`:257-271`), 표 래퍼 `div`의 `ref`·`className`(`:277`), `StockTable`의 기존 9개 prop(`:279-287`)과 그 값.
 - **재확인 명령**: `git diff "$BASE" HEAD -- frontend/src/components/StockExplorer/StockExplorer.tsx | grep -cE '^-[^-]'` → `0`(지운 줄 없음), `… | grep -cE '^\+[^+]'` → `6` 이하.
 
 ### §6.2 `StockTable.tsx` 변경 범위 (HEAD `305fa9d`, 396줄)
@@ -211,7 +211,7 @@ TDD로 진행한다(`quality.yaml:4`). M1~M5 각각 실패하는 시험을 먼�
 | 3 | 구조 분해, `:128`(`pbgThresholds = null,`) 바로 뒤 | `themeTags,` |
 | 4 | 이름 칸 `<td data-col-key="name">`(`:277-280`) 안, `:279`(`stock-code` span) 바로 뒤 | 그 종목의 태그를 그리는 `ThemeTags` 한 요소 |
 
-- prop을 선택으로 두는 이유: 기존 `StockTable` 단위 시험 6개(`StockTable.test.tsx` 등)는 이 prop 없이 그린다. 시험 파일도 `tsc -b`의 대상이라(`tsconfig.test.json:8-15`) 필수로 두면 허용 목록 밖 시험 파일을 고쳐야 한다. 대신 prop이 없으면 태그 자리를 아예 그리지 않는다. 그래서 컨테이너가 prop을 넘기지 않으면 태그 문자열도 결측 표기도 보이지 않고, AC-TTG-010의 대조가 그 누락을 RED로 잡는다.
+- prop을 선택으로 두는 이유: `StockTable`을 직접 그리는 기존 시험 파일 6개(`StockTable.test.tsx`·`StockTable.m4.test.tsx`·`StockTable.rsHeat.test.tsx`·`StockTablePriceBadges.test.tsx`·`StockTableTv.test.tsx`·`M7.perf-mobile.test.tsx`)와 컨테이너를 그리는 기존 시험(`StockExplorer.test.tsx` 등)은 이 prop 없이 그린다. 시험 파일도 `tsc -b`의 대상이라(`tsconfig.test.json:8-15`) 필수로 두면 허용 목록 밖 시험 파일을 고쳐야 한다. 대신 prop이 없으면 태그 자리를 아예 그리지 않는다. 그래서 컨테이너가 prop을 넘기지 않으면 태그 문자열도 결측 표기도 보이지 않고, AC-TTG-010의 대조가 그 누락을 RED로 잡는다.
 - **건드리지 않는 것**: 열 머리(`<thead>`, `:189-241`)와 정렬 키, `COLLAPSE_ORDER`·`hiddenColumnKeys`(`:4`) 그리고 `stockTableColumns.ts`, 필터(`filterCandidates`), 체크리스트, 이름 칸 밖의 모든 칸(시장·Stage·RS·등락률·거래대금 등), `<tr>`의 `title`(`:268`), 기존 prop 9개의 기본값과 쓰임.
 
 ---

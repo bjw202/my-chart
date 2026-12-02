@@ -2297,6 +2297,19 @@ html, body, #root {
 .stock-name { color: var(--text-primary); font-weight: 500; }
 .stock-code { color: var(--text-muted); font-size: 11px; }
 
+/* 종목→테마 태그 (SPEC-THEME-TAGS-001 REQ-TTG-012) — 이름 칸 아래 두 줄 표시 */
+.stock-theme-tags { display: block; margin-top: 1px; font-size: 10px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-theme-tag { color: var(--text-muted); margin-right: 4px; }
+.stock-theme-tag-more { color: var(--accent); margin-right: 4px; font-weight: 600; }
+.stock-theme-tags--missing { color: var(--text-muted); }
+/* "테마 태그 새로 받기" 수집 막대 (REQ-TTG-015) */
+.theme-tags-collect-bar { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 11px; }
+.theme-tags-collect-btn { padding: 3px 10px; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--text-primary); font-size: 11px; cursor: pointer; }
+.theme-tags-collect-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.theme-tags-collect-progress { color: var(--accent); }
+.theme-tags-collect-error { color: #ef5350; }
+.theme-tags-collect-time { color: var(--text-muted); }
+
 /* Stage badges */
 .stage-badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 600; }
 .stage-badge--s1 { background: rgba(107,114,128,0.2); color: #9ca3af; }
