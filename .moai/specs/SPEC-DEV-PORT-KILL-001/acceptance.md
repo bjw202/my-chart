@@ -2,19 +2,20 @@
 
 모든 검증은 저장소 루트에서 bash로 실행하며 개발 서버를 기동하지 않는다. 각 AC는 명령과 기대 결과가 이진(통과/실패)으로 판정된다. 이 파일이 명령과 기대 출력의 기준이고, `spec.md` 4절은 대응표 요약이다.
 
-기준선(수정 전) 관측, 2026-12-02: 이 파일의 코드 블록을 그대로 추출해 수정 전 트리에서 일곱 AC를 모두 실행했다. AC-001 FAIL(`N=4 L=0 bare=4`), AC-002 통과(`SYNTAX_OK`, 2, 2 — 보존 확인용이라 처음부터 통과), AC-003 FAIL(네 줄 모두 client 종료), AC-004 FAIL, AC-005 FAIL, AC-006 FAIL. AC-007은 `.moai/state/` 허용을 추가하기 전에는 훅이 다시 쓴 `.moai/state/session-memo.md` 때문에 FAIL했고, 허용 집합에 포함한 뒤 아래 사전 관측 절의 결과를 얻었다.
+번호 안내: 0.1.2에서 프록시 AC를 삭제하면서 뒤 번호가 하나씩 당겨졌다. 아래 기준선·사전 관측 기록의 AC-006·AC-007은 지금 AC-005·AC-006이다.
+
+기준선(수정 전) 관측, 2026-12-02: 이 파일의 코드 블록을 그대로 추출해 수정 전 트리에서 일곱 AC(당시 번호)를 모두 실행했다. AC-001 FAIL(`N=4 L=0 bare=4`), AC-002 통과(`SYNTAX_OK`, 2, 2 — 보존 확인용이라 처음부터 통과), AC-003 FAIL(네 줄 모두 client 종료), AC-004 FAIL, AC-005 FAIL. AC-006은 `.moai/state/` 허용을 추가하기 전에는 훅이 다시 쓴 `.moai/state/session-memo.md` 때문에 FAIL했고, 허용 집합에 포함한 뒤 아래 사전 관측 절의 결과를 얻었다.
 
 ## AC-001 — LISTEN 필터 적용 (REQ-001)
 
 **Given** `launch-dev.sh` 수정이 끝난 상태에서
 **When** `lsof`로 시작하는 줄을 모두 세고, 그 중 `-sTCP:LISTEN`을 포함한 줄을 센다
-**Then** 두 값이 같고 4이며, `-sTCP:LISTEN` 없이 포트만 지정하는 맨 `lsof -ti:PORT` 형태는 0건이다. LISTEN 필터를 갖춘 올바른 형태(`lsof -ti tcp:PORT -sTCP:LISTEN`, `lsof -nP -iTCP:PORT -sTCP:LISTEN -t` 등)는 모두 통과한다.
+**Then** 두 값이 같고 4이다. 즉 줄 머리가 `lsof`인 모든 줄이 `-sTCP:LISTEN`을 포함한다. 맨 `lsof -ti:PORT` 형태가 남았는지는 따로 세지 않는다. 그런 줄은 `-sTCP:LISTEN`이 없으면 위 조건에서 걸리고, 필터를 갖췄다면 올바른 형태이기 때문이다(`lsof -ti:PORT -sTCP:LISTEN` 포함). 필터를 갖춘 올바른 형태(`lsof -ti tcp:PORT -sTCP:LISTEN`, `lsof -nP -iTCP:PORT -sTCP:LISTEN -t` 등)는 모두 통과한다. 줄이 `PIDS=$(lsof ...)`처럼 `lsof`로 시작하지 않는 형태는 이 AC의 줄 세기가 잡지 못하므로, 그렇게 바꾸면 이 AC의 세기 기준도 함께 고쳐야 한다(실제 동작은 AC-003이 판정한다).
 
 ```bash
 N=$(grep -cE '^[[:space:]]*lsof[[:space:]]' launch-dev.sh)
 L=$(grep -E '^[[:space:]]*lsof[[:space:]]' launch-dev.sh | grep -c -- '-sTCP:LISTEN')
-B=$(grep -cE 'lsof -ti:' launch-dev.sh)
-[ "$N" = "4" ] && [ "$L" = "$N" ] && [ "$B" = "0" ] && echo PASS || echo "FAIL N=$N L=$L bare=$B"
+[ "$N" = "4" ] && [ "$L" = "$N" ] && echo PASS || echo "FAIL N=$N L=$L"
 ```
 
 기대 출력: `PASS`
@@ -92,23 +93,7 @@ F=frontend/vite.config.ts
 
 기대 출력: `PASS`
 
-## AC-005 — Vite 프록시 대상 (REQ-003)
-
-REQ-003이 사용자 승인 대기 상태이므로, 사용자가 거부하면 이 AC와 REQ-003을 함께 제거한다. AC-004는 영향을 받지 않는다.
-
-**Given** `frontend/vite.config.ts` 수정이 끝난 상태에서
-**When** 프록시 대상과 `localhost` 잔존을 검사한다
-**Then** 프록시 `target: 'http://127.0.0.1:8000'`이 정확히 1건 있고 `localhost`는 0건이다
-
-```bash
-F=frontend/vite.config.ts
-[ "$(grep -cE "target:[[:space:]]*'http://127\.0\.0\.1:8000'" $F)" = "1" ] \
- && [ "$(grep -c 'localhost' $F)" = "0" ] && echo PASS || echo FAIL
-```
-
-기대 출력: `PASS`
-
-## AC-006 — 준비 확인과 브라우저 열기 주소 정렬 (REQ-004)
+## AC-005 — 준비 확인과 브라우저 열기 주소 정렬 (REQ-003)
 
 **Given** `launch-dev.sh` 수정이 끝난 상태에서
 **When** `curl`·`open` 줄의 호스트를 검사한다
@@ -121,7 +106,7 @@ F=frontend/vite.config.ts
 
 기대 출력: `PASS`
 
-## AC-007 — 변경 범위 가드 (REQ-005)
+## AC-006 — 변경 범위 가드 (REQ-004)
 
 **Given** 카드 작업 브랜치에서
 **When** 커밋된 변경, 작업 트리·스테이징 변경, 미추적 파일을 모두 합쳐 변경 파일 목록을 만들고 허용 집합과 비교한다
@@ -139,7 +124,7 @@ F=frontend/vite.config.ts
 `.moai/` 전체를 허용하지 않는다. 다른 SPEC 디렉터리나 `.moai/config/` 같은 경로의 변경은 FAIL한다. `main`은 로컬 브랜치 `main`을 가리킨다. 런타임 경로 두 곳(`.moai/logs/`, `.moai/state/`)은 커밋 대상이 아니므로 커밋할 때는 경로를 명시해 스테이징해야 한다(`git add -A` 금지).
 
 ```bash
-ALLOWED='^(launch-dev\.sh|frontend/vite\.config\.ts|\.moai/specs/SPEC-DEV-PORT-KILL-001/|\.moai/reports/plan-audit/|\.moai/logs/|\.moai/state/)'
+ALLOWED='^(launch-dev\.sh$|frontend/vite\.config\.ts$|\.moai/specs/SPEC-DEV-PORT-KILL-001/|\.moai/reports/plan-audit/|\.moai/logs/|\.moai/state/)'
 OUT=$({ git diff --name-only main...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u | grep -vE "$ALLOWED")
 if [ -z "$OUT" ]; then echo PASS; else echo "FAIL: $(echo $OUT)"; fi
 ```
@@ -154,4 +139,4 @@ plan 단계 사전 관측(2026-12-02): 이 절의 코드 블록을 그대로 추
 
 - 경계 사례: 포트에 LISTEN 프로세스가 없으면 파이프 앞 단계가 빈 출력을 내고 `|| true` 때문에 스크립트는 계속 진행해야 한다(AC-002가 `|| true` 보존을 확인하고, 빈 포트에서 `lsof -ti tcp:PORT -sTCP:LISTEN`이 종료 코드 1을 내도 `set -euo pipefail`을 통과함은 감사에서 관측되었다).
 - 미검증 항목(명시): 실제 개발 서버 기동 상태에서 브라우저가 종료되지 않는다는 종단 관측, `localhost` 북마크 접속, `localhost`가 `::1`로 풀리는 환경, Playwright e2e 실행은 본 SPEC의 검증 범위에 포함하지 않았다. AC-003은 임시 소켓에 대한 동작 검증이며 실제 Chrome·Vite를 쓰지 않는다. `lsof` 동작은 macOS 한 환경에서만 관측했다.
-- 완료 정의: AC-001 ~ AC-007 통과(위 명령 출력 인용). REQ-003이 거부되면 REQ-003과 AC-005를 뺀 나머지 전부 통과. 변경은 허용 집합 안에 한정.
+- 완료 정의: AC-001 ~ AC-006 통과(위 명령 출력 인용). 변경은 허용 집합 안에 한정.

@@ -24,6 +24,10 @@ notes: >
   시대 분류에 영향)은 §E.2~§E.4 자리표시 제목을 그대로 두는 알려진 참고 사항이다.
   [NEEDS CLARIFICATION] 1건(Vite 프록시 대상 변경 승인, plan.md)은 사용자 결정 대기 상태로
   열려 있으며 해소하지 않았다. 해소 전에는 Implementation Kickoff Approval을 진행할 수 없다.
+  [v0.1.2 개정, 2026-12-02] 사용자가 프록시 대상을 바꾸지 않기로 결정해 마커를 해소했다.
+  프록시 REQ와 AC를 삭제하고 번호를 당겼다(REQ 4개, AC 6개). plan-auditor iter-2 부채
+  D9~D12를 반영했다(AC-001 완화, AC-006 파일명 끝 앵커, 문구 정리). 위 notes의 AC·REQ 번호는
+  v0.1.1 기준이다.
 ```
 
 ## §E.2 Run-phase Evidence
