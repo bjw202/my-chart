@@ -2,7 +2,7 @@
 id: SPEC-DAILY-INDEX-001
 title: "일봉 지수 저장과 시장 판단 — 분산일·팔로스루 데이, 조정 구간 지표"
 version: "0.4.0"
-status: in-progress
+status: completed
 created: 2026-12-02
 updated: 2026-12-02
 author: manager-spec

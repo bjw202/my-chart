@@ -238,4 +238,11 @@ milestones_remaining: []
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-_<pending sync-phase>_
+```yaml
+sync_status: complete           # 3-phase close — 2026-12-02, 단일 sync 커밋(이 커밋이 completed 전환을 싣는다)
+sync_complete_at: 2026-12-02
+sync_commit_sha: pending-backfill   # 커밋은 자기 SHA를 모르므로 플레이스홀더 — 다음 문서 커밋에서 실제 SHA로 되돌려 채움
+pr: none                        # 리더 지시: 커밋까지만, push·PR·main 병합 없음
+```
+
+sync 단계 내용: `CHANGELOG.md` [Unreleased]에 SPEC-DAILY-INDEX-001 항목 추가, `spec.md` frontmatter 상태 전환(`in-progress` → `completed`), 이 §E.4 기록. 코드·시험 변경 없음(run 단계에서 이미 완료). PR은 만들지 않았다("PR 없음").
