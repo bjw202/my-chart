@@ -58,6 +58,10 @@ class StageBasisModel(BaseModel):
 
     ``sma10``/``sma40`` 은 주봉 10주·40주선이다(기존 ``sma50``/``sma200`` 필드와
     같은 값, 실제 창을 이름에 넣은 것 — plan B4). 기울기는 저장 열 × 100(%).
+
+    SPEC-STAGE-MA-001 REQ-S30-009 (D6) — ``stage_ma=30`` 응답에서는 ``sma40`` 이
+    SMA30 값, ``sma40_slope_pct`` 가 16칸 기울기(%)다. ``ma_weeks`` (30|40)가
+    실제로 담긴 기간을 알린다. 필드 이름은 유지한다.
     """
 
     close: MetricValueModel = Field(default_factory=MetricValueModel)
@@ -66,6 +70,7 @@ class StageBasisModel(BaseModel):
     sma40_slope_pct: MetricValueModel = Field(default_factory=MetricValueModel)
     dist_from_sma10_pct: MetricValueModel = Field(default_factory=MetricValueModel)
     dist_from_sma40_pct: MetricValueModel = Field(default_factory=MetricValueModel)
+    ma_weeks: int = 40
 
 
 class Weekly30Model(BaseModel):
@@ -190,6 +195,9 @@ class StageOverviewResponse(EnvelopeMixin, W1DefinitionMixin):
     by_sector: list[SectorStageBreakdown]
     stage2_candidates: list[StageStock]
     all_stocks: list[StageStock] = []
+    # SPEC-STAGE-MA-001 REQ-S30-002 — 응답이 사용한 분류 기준 이동평균 기간(30|40).
+    # 기본 40은 이 SPEC 이전과 같은 분류 기준이다(REQ-S30-003).
+    stage_ma: int = 40
     # SPEC-VALUE-LEADERS-001 — 응답 메타(REQ-VLD-016). EnvelopeMixin 이 아니라
     # 응답 모델에 직접 둔다(기존 봉투 키 집합 검사 불변).
     tv_thresholds: dict[str, float] | None = None

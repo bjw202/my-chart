@@ -15,6 +15,7 @@ router = APIRouter()
 async def stage_overview(
     market: str = Query(default="all", pattern="^(all|kospi|kosdaq)$"),
     group_by: str = Query(default="major", pattern="^(major|minor)$"),
+    stage_ma: str = Query(default="40", pattern="^(30|40)$"),
 ):
     """Return stage distribution, per-sector breakdown, and Stage 2 entry candidates.
 
@@ -26,15 +27,22 @@ async def stage_overview(
     ``is_tv_leader``)의 단위(SPEC-SECTOR-MINOR-GROUPS-001 REQ-SMG-006, D2=A).
     ``minor`` 일 때만 응답 JSON에 ``group_by`` echo를 얹는다. ``by_sector``·
     ``sector_major``·``weight_in_sector`` 는 단위와 무관하게 대분류로 남는다.
-    응답 모델에 필드를 새로 선언하지 않으므로 기본 응답 키 집합은 불변이다
-    (design.md §2.2.1).
+    ``group_by`` echo는 JSONResponse 경로로만 얹히고 ``stage_ma`` echo는 응답
+    모델 필드다 — 두 echo는 독립 공존한다(SPEC-STAGE-MA-001, 카드 지시).
+
+    ``stage_ma`` — 분류 기준 이동평균 기간(30|40, 기본 40 — SPEC-STAGE-MA-001
+    REQ-S30-001). ``Literal[30,40]`` 은 FastAPI 0.133.1·pydantic 2.12.5 에서
+    ``?stage_ma=30`` 도 422 로 거절해 쓰지 않는다(plan §C 4행 감사 프로브).
+    ``30``·``40`` 외 값은 422 다.
     """
     from fastapi.encoders import jsonable_encoder
     from fastapi.responses import JSONResponse
 
+    stage_ma_weeks = int(stage_ma)
     try:
         response = get_stage_overview(
-            WEEKLY_DB_PATH, daily_db_path=DAILY_DB_PATH, market=market, group_by=group_by)
+            WEEKLY_DB_PATH, daily_db_path=DAILY_DB_PATH, market=market,
+            group_by=group_by, stage_ma=stage_ma_weeks)
         if group_by != "minor":
             return response
         payload = jsonable_encoder(response)

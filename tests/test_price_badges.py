@@ -414,6 +414,10 @@ def test_missing_badges_reason_bundle() -> None:
         for key, metric in bundle[section].items():
             if key == "evaluated":
                 assert metric is None
+            elif key == "ma_weeks":
+                # SPEC-STAGE-MA-001 예외 행(acceptance.md §2.3) — 기간 표시는
+                # 결측 MetricValue 가 아니라 정수다(REQ-S30-009, D6).
+                assert metric == 40
             else:
                 assert metric["value"] is None
                 assert metric["reason"] == "calc_unavailable"

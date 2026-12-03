@@ -200,8 +200,15 @@ def fetch_from_sma50_by_name(
 # 배지 묶음 조립
 # ---------------------------------------------------------------------------
 
-def _stage_basis(row: dict[str, Any]) -> dict[str, Any]:
-    """판정 근거(REQ-PBG-001) — 분류기가 읽은 같은 행의 값. 기울기는 저장 열 × 100."""
+def _stage_basis(
+    row: dict[str, Any], ma_weeks: int = 40,
+) -> dict[str, Any]:
+    """판정 근거(REQ-PBG-001) — 분류기가 읽은 같은 행의 값. 기울기는 저장 열 × 100.
+
+    SPEC-STAGE-MA-001 REQ-S30-009 (D6) — 30주 분류 입력에서는 ``SMA40``·
+    ``SMA40_slope`` 자리에 SMA30 값·16칸 기울기가 들어 있으므로 이 함수는
+    자리 값을 그대로 읽고, ``ma_weeks`` 로 사용한 기간을 알린다(기본 40 = 현재).
+    """
     close = row.get("Close")
     sma10 = row.get("SMA10")
     sma40 = row.get("SMA40")
@@ -217,6 +224,7 @@ def _stage_basis(row: dict[str, Any]) -> dict[str, Any]:
                                 if slope_decimal is not None else _mv(None)),
             "dist_from_sma10_pct": _mv(None),
             "dist_from_sma40_pct": _mv(None),
+            "ma_weeks": ma_weeks,
         }
     return {
         "close": _mv(float(close)),
@@ -226,6 +234,7 @@ def _stage_basis(row: dict[str, Any]) -> dict[str, Any]:
                             if slope_decimal is not None else _mv(None)),
         "dist_from_sma10_pct": _mv(deviation_pct(float(close), float(sma10))),
         "dist_from_sma40_pct": _mv(deviation_pct(float(close), float(sma40))),
+        "ma_weeks": ma_weeks,
     }
 
 
@@ -294,14 +303,19 @@ def _overheat(
     }
 
 
-def missing_badges(reason: str) -> dict[str, Any]:
-    """전체 배지를 한 이유의 결측으로 만든다(REQ-PBG-015 예외 격리 경로)."""
+def missing_badges(reason: str, ma_weeks: int = 40) -> dict[str, Any]:
+    """전체 배지를 한 이유의 결측으로 만든다(REQ-PBG-015 예외 격리 경로).
+
+    SPEC-STAGE-MA-001 — 결측 배지도 응답이 선택한 기간을 알려야 한다
+    (REQ-S30-009, D6 — 결측 배지가 40주선 근거로 잘못 표시되는 오류 방지).
+    """
     return {
         "stage_basis": {
             "close": _mv(None, reason), "sma10": _mv(None, reason),
             "sma40": _mv(None, reason), "sma40_slope_pct": _mv(None, reason),
             "dist_from_sma10_pct": _mv(None, reason),
             "dist_from_sma40_pct": _mv(None, reason),
+            "ma_weeks": ma_weeks,
         },
         "weekly30": {
             "sma30": _mv(None, reason), "position": _sv(None, reason),
@@ -328,17 +342,22 @@ def compute_price_badges(
     ref_date: str,
     daily_db_path: str | None,
     chg_3m_by_name: dict[str, float | None] | None = None,
+    ma_weeks: int = 40,
 ) -> dict[str, dict[str, Any]]:
     """분류 입력 행들에 배지 묶음을 붙인다 — 종목 이름 지도로 반환.
 
     Args:
         stock_rows: ``_load_stocks_for_classification`` 의 같은 행 꼴
-            (``Name``·``Close``·``SMA10``·``SMA40``·``SMA40_slope``).
+            (``Name``·``Close``·``SMA10``·``SMA40``·``SMA40_slope``). 30주
+            분류 입력이면 ``SMA40`` 자리에 SMA30 값이 들어 있다 — 이 함수는
+            자리 값을 그대로 읽는다(SPEC-STAGE-MA-001 REQ-S30-009).
         weekly_db_path: 주봉 DB 경로 — SMA30 기준일·4칸 전 두 조회가 이 DB로 연다.
         grid_dates: 정규 주간 격자 날짜 목록(미완성 최신 바 포함, 오름차순).
         ref_date: 기준일(격자 최신 바).
         daily_db_path: 일봉 DB 경로(``None`` 이면 FromSMA50 은 전 종목 결측).
         chg_3m_by_name: 응답이 이미 계산한 ``chg_3m``(% — REQ-PBG-010, 같은 값 재사용).
+        ma_weeks: 분류 기준 이동평균 기간(30|40, 기본 40 — stage_basis 의
+            ``ma_weeks`` 필드 값).
     """
     chg_map = chg_3m_by_name or {}
     prev4_date = prev4_grid_date(grid_dates, ref_date)
@@ -388,7 +407,7 @@ def compute_price_badges(
         chg_3m_pct = chg_map.get(name)
 
         out[name] = {
-            "stage_basis": _stage_basis(row),
+            "stage_basis": _stage_basis(row, ma_weeks),
             "weekly30": _weekly30(
                 close, sma30_now, sma30_prev, prev4_date, sma30_column_ok),
             "overheat": _overheat(from_sma50_pct, from_sma50_reason, dev_pct, chg_3m_pct),

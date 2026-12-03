@@ -120,7 +120,7 @@ def _apply_tv_fields(response, *, weekly_db_path: str, daily_db_path: str | None
 
 def _apply_price_badge_fields(
     response, stock_rows: list[dict], *, weekly_db_path: str,
-    daily_db_path: str | None, date: str,
+    daily_db_path: str | None, date: str, ma_weeks: int = 40,
 ) -> None:
     """종목 표 전체에 가격 구조 배지를 배선한다(SPEC-PRICE-BADGES-001 M4).
 
@@ -128,7 +128,8 @@ def _apply_price_badge_fields(
     필드는 이유 코드 결측으로 채운다(REQ-PBG-015). 조회는 price_badges 엔진의
     날짜 단위 일괄(주봉 ≤2·일봉 ≤1)이며 종목별 조회는 없다. ``stock_rows`` 는
     분류 입력에 쓴 같은 raw 행(시장 필터 전)으로, 후보·전체 목록 두 표면을 한 번에
-    커버한다.
+    커버한다. SPEC-STAGE-MA-001 REQ-S30-009 (D6) — 30주 응답의 ``stage_basis`` 는
+    SMA30 기준이며 결측 배지도 같은 ``ma_weeks`` 를 알린다.
     """
     response.pbg_thresholds = pb.pbg_thresholds()
     try:
@@ -139,10 +140,11 @@ def _apply_price_badge_fields(
         grid_dates = list(compute_weekly_grid(weekly_db_path, date).dates)
         badges = pb.compute_price_badges(
             stock_rows, weekly_db_path, grid_dates, date, daily_db_path,
-            chg_3m_by_name=chg_3m_by_name,
+            chg_3m_by_name=chg_3m_by_name, ma_weeks=ma_weeks,
         )
         for stock in [*response.stage2_candidates, *response.all_stocks]:
-            bundle = badges.get(stock.name) or pb.missing_badges(pb.REASON_CALC_UNAVAILABLE)
+            bundle = badges.get(stock.name) or pb.missing_badges(
+                pb.REASON_CALC_UNAVAILABLE, ma_weeks=ma_weeks)
             stock.stage_basis = StageBasisModel(**bundle["stage_basis"])
             stock.weekly30 = Weekly30Model(**bundle["weekly30"])
             stock.overheat = OverheatModel(**bundle["overheat"])
@@ -150,7 +152,7 @@ def _apply_price_badge_fields(
         logger.warning(
             "가격 구조 배지 계산을 건너뛴다 — %s: %s", type(exc).__name__, exc)
         for stock in [*response.stage2_candidates, *response.all_stocks]:
-            bundle = pb.missing_badges(pb.REASON_CALC_UNAVAILABLE)
+            bundle = pb.missing_badges(pb.REASON_CALC_UNAVAILABLE, ma_weeks=ma_weeks)
             stock.stage_basis = StageBasisModel(**bundle["stage_basis"])
             stock.weekly30 = Weekly30Model(**bundle["weekly30"])
             stock.overheat = OverheatModel(**bundle["overheat"])
@@ -258,7 +260,7 @@ def _weight_in_sector_map(
 
 def get_stage_overview(
     weekly_db_path: str, daily_db_path: str | None = None, market: str = "all",
-    group_by: str = "major",
+    group_by: str = "major", stage_ma: int = 40,
 ) -> StageOverviewResponse:
     """Compute stage distribution and entry candidates.
 
@@ -273,6 +275,11 @@ def get_stage_overview(
             ``tv_rank_in_group``·``is_tv_leader`` 만 이 단위를 따르고 ``by_sector``·
             ``sector_major``·``sector_minor``·``weight_in_sector`` 는 종전대로다.
             단위 echo를 응답에 얹는 것은 라우터 소관(design.md §2.2.1).
+        stage_ma: 분류 기준 이동평균 기간(30|40, 기본 40 — SPEC-STAGE-MA-001
+            REQ-S30-001). 30이면 SMA30·격자 16칸 기울기로 분류하고 ``distribution``·
+            ``by_sector``·``all_stocks``·``stage2_candidates`` 가 모두 같은 기준을
+            쓴다(REQ-S30-007). ``stage_basis``·``sma200`` 은 선택한 이동평균의
+            값을 담고 ``stage_basis.ma_weeks`` 로 알린다(REQ-S30-009).
 
     Returns:
         StageOverviewResponse with distribution, by_sector, and candidates.
@@ -304,7 +311,13 @@ def get_stage_overview(
     # unclassified_count 로 별도 노출한다(0/Stage1 흡수 금지, §8.6 불변식).
     conn = sqlite3.connect(weekly_db_path, check_same_thread=False)
     try:
-        raw_stocks = _load_stocks_for_classification(conn, date)
+        if stage_ma == 30:
+            # SPEC-STAGE-MA-001 — 30주 로더는 격자가 필요하다(16칸 기준 날짜).
+            grid_dates = list(compute_weekly_grid(weekly_db_path, date).dates)
+            raw_stocks = _load_stocks_for_classification(
+                conn, date, ma_weeks=30, grid_dates=grid_dates)
+        else:
+            raw_stocks = _load_stocks_for_classification(conn, date)
     finally:
         conn.close()
 
@@ -372,8 +385,9 @@ def get_stage_overview(
             total=s_total,
         ))
 
-    # Stage 2 entry candidates
-    candidates_raw = screen_stage2_entry(weekly_db_path, date)
+    # Stage 2 entry candidates — stage_ma=30 이면 골든크로스가 SMA10>SMA30 이 된다
+    # (REQ-S30-008). distribution·by_sector·all_stocks 와 같은 기준(REQ-S30-007).
+    candidates_raw = screen_stage2_entry(weekly_db_path, date, ma_weeks=stage_ma)
     if market_key not in ("", "all"):
         candidates_raw = [
             c for c in candidates_raw
@@ -492,13 +506,15 @@ def get_stage_overview(
         w1_label=W1_LABEL,
         w1_window_start=t5.window_start,
         w1_window_end=t5.window_end,
+        # SPEC-STAGE-MA-001 REQ-S30-002 — 응답이 사용한 분류 기준(30|40).
+        stage_ma=stage_ma,
     )
     _apply_tv_fields(
         response, weekly_db_path=weekly_db_path, daily_db_path=daily_db_path,
         date=date, market=market_key, group_level=group_by or "major")
     _apply_price_badge_fields(
         response, raw_stocks, weekly_db_path=weekly_db_path,
-        daily_db_path=daily_db_path, date=date)
+        daily_db_path=daily_db_path, date=date, ma_weeks=stage_ma)
     _apply_weak_base_fields(response, weekly_db_path=weekly_db_path)
     return response
 
