@@ -28,6 +28,13 @@ _STAGE3_SLOPE_MAX = 0.02          # SMA200 slope 둔화 기준 (±2%)
 _STAGE1_SLOPE_FLAT = 0.005        # abs(SMA200_slope) < 0.5%
 _STAGE1_PROXIMITY = 0.05          # Close within SMA200 ±5%
 
+# @MX:NOTE: [AUTO] SPEC-STAGE-EARLY-SLOPE-001 — 기본 분기 기울기 문턱. 종가가 장기선
+#   위여도 16주 기울기가 이 값보다 가파르게 내려가면(하락 추세 속 반등) Stage 2 Early
+#   대신 Stage 4 Rebound 로 내보낸다. 단위는 비율(-0.10 = -10%). 근거: 과거 성과에서
+#   -10%~-5% 구간은 정식 Stage 2 와 성과가 같고 -10% 미만부터 뚜렷이 갈린다(research §3).
+#   경계(= -0.10)는 Early 다. 30주·40주 공통(결정 D1~D4).
+_EARLY_REBOUND_SLOPE = -0.10
+
 
 @dataclass
 class StageResult:
@@ -64,7 +71,8 @@ def classify_stage(stock_row: dict[str, Any]) -> StageResult:
        - Stage 2 Weak: RS_12M_Rating <= 60
     3. Stage 3 (Top): Close near SMA200 (±3%) AND SMA200 flattening AND SMA50 declining
     4. Stage 1 (Base): abs(SMA200_slope) < 0.5% AND Close within SMA200 ±5%
-    5. Default: Close > SMA200 → Stage 2 Early; else → Stage 4 Late
+    5. Default: Close > SMA200 → Stage 2 Early (단, 16주 기울기가 -10%보다 가파르게
+       내려가면 하락 추세 속 반등으로 Stage 4 Rebound); else → Stage 4 Late
 
     Args:
         stock_row: Dict with keys: Name, Close, SMA10, SMA40, SMA40_slope,
@@ -163,7 +171,13 @@ def classify_stage(stock_row: dict[str, Any]) -> StageResult:
 
     # --- Priority 5: Default ---
     if sma200_proxy > 0 and close > sma200_proxy:
-        stage, detail = 2, "Stage 2 Early"
+        # SPEC-STAGE-EARLY-SLOPE-001 — 선 위 종목이라도 16주 기울기가 -10%보다 가파르게
+        # 내려가면 하락 추세 속 반등이다(레인보우로보틱스 12-03: 30주선 -21.2%인데
+        # Stage 2 Early). 경계(= -0.10)는 Early 다(결정 D3).
+        if sma40_slope < _EARLY_REBOUND_SLOPE:
+            stage, detail = 4, "Stage 4 Rebound"
+        else:
+            stage, detail = 2, "Stage 2 Early"
     else:
         stage, detail = 4, "Stage 4 Late"
 
