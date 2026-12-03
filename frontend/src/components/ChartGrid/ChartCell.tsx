@@ -442,83 +442,91 @@ export function ChartCell({ stock, isSelected, onClick, timeframe, pbgThresholds
       aria-label={`Chart for ${stock.name}`}
     >
       <div className="chart-cell-header">
+        {/* aside 리뷰 F21(t43) — 머리글 두 줄화. 위 줄(chart-cell-title)은 종목명·섹터,
+            아래 줄(chart-cell-badges)은 코드·등락·RS·Stage·가격구조·시가총액 배지.
+            배지와 버튼이 줄지 않아 종목명·섹터가 잘리던 기존 한 줄 구조를 나눠
+            좁은 배치(2×2)에서도 종목명·섹터가 읽히게 한다. 요소·버튼은 하나도 빼지 않는다. */}
         <div className="chart-cell-info">
-          <span className="chart-cell-name">{stock.name}</span>
-          <span className="chart-cell-code">{stock.code}</span>
-          {stock.sector_major && (
-            <span className="chart-cell-group">
-              {stock.sector_minor ? `${stock.sector_major} > ${stock.sector_minor}` : stock.sector_major}
-            </span>
-          )}
-          <span className={`chart-cell-change ${changeColor}`}>{changeDisplay}</span>
-          {/* REQ-SDU-004 (M6): 'RS' → 'RS등급' — 같은 셀의 RS Line 버튼과 지시 대상을 구분. */}
-          {/* REQ-SDU-003: 강조 술어(≥RS_TOP_THRESHOLD)의 상수 유래 title. */}
-          <span
-            className={`chart-cell-rs${rsHighlight ? ' chart-cell-rs--high' : ''}`}
-            title={`RS 등급(0-100) — ${RS_TOP_THRESHOLD} 이상 강조`}
-          >RS등급 {rsDisplay}</span>
-          {/* SPEC-RS-READABILITY-001 (REQ-RSRD-014): RS Line 1개월 변화 글자 — 응답의
-              rs_summary.rs_line_change_1m_pct에서 온다. null이면 글자를 적지 않는다. */}
-          {rsSummary && rsSummary.rs_line_change_1m_pct !== null && (
+          <div className="chart-cell-title">
+            <span className="chart-cell-name">{stock.name}</span>
+            {stock.sector_major && (
+              <span className="chart-cell-group">
+                {stock.sector_minor ? `${stock.sector_major} > ${stock.sector_minor}` : stock.sector_major}
+              </span>
+            )}
+          </div>
+          <div className="chart-cell-badges">
+            <span className="chart-cell-code">{stock.code}</span>
+            <span className={`chart-cell-change ${changeColor}`}>{changeDisplay}</span>
+            {/* REQ-SDU-004 (M6): 'RS' → 'RS등급' — 같은 셀의 RS Line 버튼과 지시 대상을 구분. */}
+            {/* REQ-SDU-003: 강조 술어(≥RS_TOP_THRESHOLD)의 상수 유래 title. */}
             <span
-              className="chart-cell-rs-summary-change"
-              data-testid="chart-cell-rs-change"
-              title="RS Line 최근 1개월(일봉 21봉·주봉 4봉) 변화율"
-            >{`RS1M ${formatRsChange1m(rsSummary.rs_line_change_1m_pct)}`}</span>
-          )}
-          {/* SPEC-RS-READABILITY-001 (REQ-RSRD-014): RS 52주 신고가 배지. */}
-          {rsSummary?.rs_new_high_52w === true && (
-            <span
-              className="chart-cell-rs-summary-newhigh"
-              data-testid="chart-cell-rs-newhigh"
-              title="RS가 최근 52주(일봉 250점·주봉 52점) 최고치와 같거나 높음"
-            >RS신고가</span>
-          )}
-          {stock.stage !== null && (
-            <span className={`stage-badge stage-badge--s${stock.stage}`}>S{stock.stage}</span>
-          )}
-          {/* SPEC-PRICE-BADGES-001 (REQ-PBG-014): 머리글 과열 배지 + 30주 표지 —
-              같은 응답 한 번에서 온다(ChartGrid stageMap 확장, 셀마다 추가 요청 없음).
-              price_badge 가 없으면 기존 머리글과 같다. */}
-          {stock.price_badge && (() => {
-            const badge = stock.price_badge
-            const label = overheatBadgeLabel(badge.level)
-            const marker = weekly30Marker(badge.position, badge.slope)
-            return (
-              <>
-                {label && (
-                  <span
-                    className={`pbg-badge pbg-badge--${badge.level}`}
-                    data-testid="chart-pbg-badge"
-                    title={overheatBadgeTitle(pbgThresholds, badge.level)}
-                  >
-                    {label}
-                  </span>
-                )}
-                {!label && badge.level === null && (
-                  <span
-                    className="pbg-badge pbg-badge--missing"
-                    data-testid="chart-pbg-badge"
-                    title="과열 단계 결측"
-                  >
-                    —
-                  </span>
-                )}
-                {marker && (
-                  <span
-                    className="pbg-weekly30-marker"
-                    data-testid="chart-pbg-weekly30"
-                    title={weekly30MarkerTitle(badge.position, badge.slope)}
-                  >
-                    {marker}
-                  </span>
-                )}
-              </>
-            )
-          })()}
-          {stock.market_cap != null && stock.market_cap > 0 && (
-            <span className="chart-cell-mcap">{formatMarketCap(stock.market_cap)}</span>
-          )}
+              className={`chart-cell-rs${rsHighlight ? ' chart-cell-rs--high' : ''}`}
+              title={`RS 등급(0-100) — ${RS_TOP_THRESHOLD} 이상 강조`}
+            >RS등급 {rsDisplay}</span>
+            {/* SPEC-RS-READABILITY-001 (REQ-RSRD-014): RS Line 1개월 변화 글자 — 응답의
+                rs_summary.rs_line_change_1m_pct에서 온다. null이면 글자를 적지 않는다. */}
+            {rsSummary && rsSummary.rs_line_change_1m_pct !== null && (
+              <span
+                className="chart-cell-rs-summary-change"
+                data-testid="chart-cell-rs-change"
+                title="RS Line 최근 1개월(일봉 21봉·주봉 4봉) 변화율"
+              >{`RS1M ${formatRsChange1m(rsSummary.rs_line_change_1m_pct)}`}</span>
+            )}
+            {/* SPEC-RS-READABILITY-001 (REQ-RSRD-014): RS 52주 신고가 배지. */}
+            {rsSummary?.rs_new_high_52w === true && (
+              <span
+                className="chart-cell-rs-summary-newhigh"
+                data-testid="chart-cell-rs-newhigh"
+                title="RS가 최근 52주(일봉 250점·주봉 52점) 최고치와 같거나 높음"
+              >RS신고가</span>
+            )}
+            {stock.stage !== null && (
+              <span className={`stage-badge stage-badge--s${stock.stage}`}>S{stock.stage}</span>
+            )}
+            {/* SPEC-PRICE-BADGES-001 (REQ-PBG-014): 머리글 과열 배지 + 30주 표지 —
+                같은 응답 한 번에서 온다(ChartGrid stageMap 확장, 셀마다 추가 요청 없음).
+                price_badge 가 없으면 기존 머리글과 같다. */}
+            {stock.price_badge && (() => {
+              const badge = stock.price_badge
+              const label = overheatBadgeLabel(badge.level)
+              const marker = weekly30Marker(badge.position, badge.slope)
+              return (
+                <>
+                  {label && (
+                    <span
+                      className={`pbg-badge pbg-badge--${badge.level}`}
+                      data-testid="chart-pbg-badge"
+                      title={overheatBadgeTitle(pbgThresholds, badge.level)}
+                    >
+                      {label}
+                    </span>
+                  )}
+                  {!label && badge.level === null && (
+                    <span
+                      className="pbg-badge pbg-badge--missing"
+                      data-testid="chart-pbg-badge"
+                      title="과열 단계 결측"
+                    >
+                      —
+                    </span>
+                  )}
+                  {marker && (
+                    <span
+                      className="pbg-weekly30-marker"
+                      data-testid="chart-pbg-weekly30"
+                      title={weekly30MarkerTitle(badge.position, badge.slope)}
+                    >
+                      {marker}
+                    </span>
+                  )}
+                </>
+              )
+            })()}
+            {stock.market_cap != null && stock.market_cap > 0 && (
+              <span className="chart-cell-mcap">{formatMarketCap(stock.market_cap)}</span>
+            )}
+          </div>
         </div>
         <button
           className={`chart-cell-measure-btn${phase !== 'idle' ? ' chart-cell-measure-btn--active' : ''}`}

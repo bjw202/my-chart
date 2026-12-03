@@ -39,6 +39,8 @@ interface SectorStripProps {
   basis?: SectorMetricBasis | null
   onSectorFilter?: (sector: string | null) => void
   activeSectorFilter?: string | null
+  /** aside 리뷰 F20(t43) — 점프로 고른 섹터. 같은 이름의 칩을 강조한다. null = 기억 없음. */
+  focusSector?: string | null
 }
 
 /** 고정 이유 문구 — REQ-SEX-003의 세 종. 이 컴포넌트가 소유한다. */
@@ -89,6 +91,7 @@ export function SectorStrip({
   basis,
   onSectorFilter,
   activeSectorFilter = null,
+  focusSector = null,
 }: SectorStripProps): ReactElement {
   const hasFilterControl = typeof onSectorFilter === 'function'
 
@@ -113,7 +116,7 @@ export function SectorStrip({
         return (
           <div
             key={chip.sector}
-            className="sector-explore-chip"
+            className={`sector-explore-chip${chip.sector === focusSector ? ' sector-explore-chip--focus' : ''}`}
             data-testid={`sector-strip-chip-${chip.sector}`}
           >
             {/* 칩 글자는 하나의 텍스트 노드로 둔다 — 셀 머리글("대 > 중")과 겹쳐

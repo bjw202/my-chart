@@ -830,13 +830,13 @@ describe('AC-SEX-009/010 비교 모드', () => {
     expect(visibleCellNames()).toEqual(['조선1', '조선2'])
   })
 
-  it('AC-SEX-010 — 열은 정확히 여섯 개이고 RS 변화·낙폭이 정의 툴팁과 함께 보인다', async () => {
+  it('AC-SEX-010 — 열은 아홉 개이고(I18 t43에서 3열 추가) RS 변화·낙폭이 정의 툴팁과 함께 보인다', async () => {
     const capture: Record<string, unknown> = {}
     await renderWithCompare(capture)
 
     const panel = screen.getByTestId('sector-compare-panel')
     const headers = Array.from(panel.querySelectorAll('thead th')).map((th) => th.textContent)
-    expect(headers).toEqual(['종목명', '낙폭', 'RS 변화', '1W', '3M', 'Stage'])
+    expect(headers).toEqual(['종목명', '낙폭', 'RS 변화', '1W', '3M', 'Stage', '5일 대금(억)', '대금 비중(%)', '50일 이격(%)'])
     // "RS 1M"은 툴팁(title) 밖에 열 머리로 나오지 않는다.
     expect(headers.filter((h) => (h ?? '').includes('RS 1M'))).toEqual([])
     const ths = panel.querySelectorAll('thead th')
@@ -846,16 +846,132 @@ describe('AC-SEX-009/010 비교 모드', () => {
     const rows = Array.from(panel.querySelectorAll('tbody tr'))
     const rowCells = (tr: Element): string[] =>
       Array.from(tr.querySelectorAll('td')).map((td) => td.textContent ?? '')
-    // (a) 반도체A — RS 변화 +20, 낙폭 -3.5%.
-    expect(rowCells(rows[0])).toEqual(['반도체A', '-3.5%', '+20', '1.1%', '11.1%', '2'])
-    // (b) 반도체B — RS 변화 -20(부호), 낙폭 -20.12%.
-    expect(rowCells(rows[1])).toEqual(['반도체B', '-20.12%', '-20', '2.2%', '12.2%', '2'])
+    // (a) 반도체A — RS 변화 +20pt(I18: pt 단위), 낙폭 -3.5%.
+    expect(rowCells(rows[0])).toEqual(['반도체A', '-3.5%', '+20pt', '1.1%', '11.1%', '2', '—', '—', '—'])
+    // (b) 반도체B — RS 변화 -20pt(부호), 낙폭 -20.12%.
+    expect(rowCells(rows[1])).toEqual(['반도체B', '-20.12%', '-20pt', '2.2%', '12.2%', '2', '—', '—', '—'])
     // (c) 장비A — rs_1m 결측 → RS 변화 "—".
-    expect(rowCells(rows[2])).toEqual(['장비A', '-5.5%', '—', '0.5%', '5.5%', '2'])
+    expect(rowCells(rows[2])).toEqual(['장비A', '-5.5%', '—', '0.5%', '5.5%', '2', '—', '—', '—'])
     // (d) 장비B — dd 키 없음(구 백엔드) → 낙폭 "—".
-    expect(rowCells(rows[3])).toEqual(['장비B', '—', '-10', '0.4%', '4.4%', '2'])
+    expect(rowCells(rows[3])).toEqual(['장비B', '—', '-10pt', '0.4%', '4.4%', '2', '—', '—', '—'])
     // (e) 장비C — 모든 값.
-    expect(rowCells(rows[4])).toEqual(['장비C', '-1.25%', '+2', '0.3%', '3.3%', '2'])
+    expect(rowCells(rows[4])).toEqual(['장비C', '-1.25%', '+2pt', '0.3%', '3.3%', '2', '—', '—', '—'])
+  })
+})
+
+// ─────────────────────────────────────────────────────────────
+// aside 리뷰 I18(카드 t43) — 비교 보기 표에 열 3개(5일 대금·대금 비중·50일선
+// 이격)와 머리글 클릭 정렬을 넣고, RS 변화에 pt 단위를 붙이고, 묶음 키를
+// code로 바꾼다. 값은 이미 받는 /api/stage/overview all_stocks의 {value, reason}
+// 모양에서 온다. 부모(ChartGrid)를 렌더해 새 열이 실제 값으로 나오는지 판정한다.
+// ─────────────────────────────────────────────────────────────
+
+/** FIXTURE의 일부 종목에 거래대금·이격 값을 얹은 stage 응답. */
+function stageResponseWithTv(items: FixtureStock[]): Record<string, unknown> {
+  const resp = stageResponse(items) as Record<string, unknown>
+  const tvByCode: Record<string, { avg?: { value: number | null; reason: string | null }; share?: { value: number | null; reason: string | null }; sma50?: { value: number | null; reason: string | null } }> = {
+    M00001: { avg: { value: 12.3, reason: null }, share: { value: 45, reason: null }, sma50: { value: 81.8, reason: null } },
+    M00002: { avg: { value: 8.5, reason: null }, share: { value: 30, reason: null }, sma50: { value: 45.2, reason: null } },
+    E00003: { avg: { value: null, reason: 'insufficient_history' }, share: { value: null, reason: 'not_in_group_universe' } },
+    E00005: { avg: { value: 3.2, reason: null }, share: { value: 5.5, reason: null }, sma50: { value: 12.4, reason: null } },
+  }
+  resp.all_stocks = (resp.all_stocks as Record<string, unknown>[]).map((s) => {
+    const tv = tvByCode[s.code as string]
+    if (!tv) return s
+    const added: Record<string, unknown> = {}
+    if (tv.avg) added.avg_tv_5d = tv.avg
+    if (tv.share) added.tv_share_in_group = tv.share
+    if (tv.sma50) {
+      added.overheat = {
+        from_sma50_pct: tv.sma50,
+        dev_from_sma10_pct: { value: null, reason: null },
+        chg_3m_pct: { value: null, reason: null },
+        level: { value: null, reason: null },
+        evaluated: null,
+      }
+    }
+    return { ...s, ...added }
+  })
+  return resp
+}
+
+describe('I18 비교 표 새 열(카드 t43)', () => {
+  function rowCellsOf(tr: Element): string[] {
+    return Array.from(tr.querySelectorAll('td')).map((td) => td.textContent ?? '')
+  }
+
+  it('부모(ChartGrid) 렌더에서 새 열 3개가 실제 값으로 보이고 결측은 "—"+사유 툴팁이다', async () => {
+    mockFetchStageOverview.mockResolvedValue(stageResponseWithTv(FIXTURE))
+    const capture: Record<string, unknown> = {}
+    await renderApp(capture)
+    act(() => { screen.getByTestId('sector-compare-toggle').click() })
+    await waitFor(() => expect(screen.getByTestId('sector-compare-panel')).toBeTruthy())
+
+    const panel = screen.getByTestId('sector-compare-panel')
+    const rows = Array.from(panel.querySelectorAll('tbody tr'))
+    // (a) 반도체A — 12.3억, 45.0%, 81.8%.
+    expect(rowCellsOf(rows[0])).toEqual(['반도체A', '-3.5%', '+20pt', '1.1%', '11.1%', '2', '12.3', '45.0%', '81.8%'])
+    // (b) 반도체B — 8.5억, 30.0%, 45.2%.
+    expect(rowCellsOf(rows[1])).toEqual(['반도체B', '-20.12%', '-20pt', '2.2%', '12.2%', '2', '8.5', '30.0%', '45.2%'])
+    // (c) 장비A — 5일대금·비중 결측(사유 코드 툴팁), 50일 이격은 overheat 키 자체가 없어 "—".
+    const 장비A = rows[2].querySelectorAll('td')
+    expect(장비A[6].textContent).toBe('—')
+    expect(장비A[6].getAttribute('title')).toContain('거래 이력이 부족하다')
+    expect(장비A[7].textContent).toBe('—')
+    expect(장비A[7].getAttribute('title')).toContain('그룹 유니버스 밖')
+    expect(장비A[8].textContent).toBe('—')
+    // (d) 장비C — 3.2억, 5.5%, 12.4%.
+    expect(rowCellsOf(rows[4])).toEqual(['장비C', '-1.25%', '+2pt', '0.3%', '3.3%', '2', '3.2', '5.5%', '12.4%'])
+  })
+
+  it('머리글을 누르면 오름→내림 정렬되고 정렬 상태(▲/▼·aria-sort)가 보인다', async () => {
+    mockFetchStageOverview.mockResolvedValue(stageResponseWithTv(FIXTURE))
+    const capture: Record<string, unknown> = {}
+    await renderApp(capture)
+    act(() => { screen.getByTestId('sector-compare-toggle').click() })
+    await waitFor(() => expect(screen.getByTestId('sector-compare-panel')).toBeTruthy())
+    const panel = screen.getByTestId('sector-compare-panel')
+    const rowNames = (): string[] =>
+      Array.from(panel.querySelectorAll('tbody tr td:first-child')).map((td) => td.textContent ?? '')
+
+    // RS 변화 오름차순 — 결측(장비A)은 맨 끝. -20 < -10 < +2 < +20.
+    const rsTh = Array.from(panel.querySelectorAll('thead th')).find((th) => th.textContent === 'RS 변화') as HTMLElement
+    fireEvent.click(rsTh)
+    expect(rowNames()).toEqual(['반도체B', '장비B', '장비C', '반도체A', '장비A'])
+    expect(rsTh.textContent).toBe('RS 변화 ▲')
+    expect(rsTh.getAttribute('aria-sort')).toBe('ascending')
+
+    // 같은 머리글을 다시 누르면 내림차순.
+    fireEvent.click(rsTh)
+    expect(rowNames()).toEqual(['반도체A', '장비C', '장비B', '반도체B', '장비A'])
+    expect(rsTh.textContent).toBe('RS 변화 ▼')
+    expect(rsTh.getAttribute('aria-sort')).toBe('descending')
+
+    // 새 열(5일 대금)으로도 정렬된다 — 3.2 < 8.5 < 12.3, 결측(장비A·장비B)은 끝.
+    const tvTh = Array.from(panel.querySelectorAll('thead th')).find((th) => th.textContent === '5일 대금(억)') as HTMLElement
+    fireEvent.click(tvTh)
+    expect(rowNames()).toEqual(['장비C', '반도체B', '반도체A', '장비A', '장비B'])
+    expect(tvTh.textContent).toBe('5일 대금(억) ▲')
+  })
+
+  it('묶음 키가 code라서 같은 이름 종목이 한 섹터에 둘 있어도 두 행이 서로 뒤섞이지 않는다', async () => {
+    const dup: FixtureStock[] = [
+      { code: 'D00001', name: '듀플리케이트', major: '로봇', minor: '산업로봇', rs1m: 10, rs12m: 90, dd: -1, chg1w: 1, chg3m: 10, stage: 2 },
+      { code: 'D00002', name: '듀플리케이트', major: '로봇', minor: '산업로봇', rs1m: 20, rs12m: 80, dd: -2, chg1w: 2, chg3m: 20, stage: 3 },
+    ]
+    mockScreenStocks.mockResolvedValue(screenResponse(dup))
+    mockFetchStageOverview.mockResolvedValue(stageResponse(dup))
+    const capture: Record<string, unknown> = {}
+    await renderApp(capture)
+    act(() => { screen.getByTestId('sector-compare-toggle').click() })
+    await waitFor(() => expect(screen.getByTestId('sector-compare-panel')).toBeTruthy())
+
+    const panel = screen.getByTestId('sector-compare-panel')
+    const rows = Array.from(panel.querySelectorAll('tbody tr'))
+    expect(rows).toHaveLength(2)
+    // 첫 행은 D00001 값(-1%·-80pt·1%·10%·Stage 2), 둘째 행은 D00002 값(-2%·-60pt·2%·20%·Stage 3).
+    expect(rowCellsOf(rows[0])).toEqual(['듀플리케이트', '-1%', '-80pt', '1%', '10%', '2', '—', '—', '—'])
+    expect(rowCellsOf(rows[1])).toEqual(['듀플리케이트', '-2%', '-60pt', '2%', '20%', '3', '—', '—', '—'])
   })
 })
 
@@ -955,5 +1071,111 @@ describe('AC-SEX-013 기본 동작 보존', () => {
     const panel = screen.getByTestId('sector-compare-panel')
     const ddCells = Array.from(panel.querySelectorAll('tbody tr td:nth-child(2)')).map((td) => td.textContent)
     expect(ddCells).toEqual(['—', '—', '—', '—', '—'])
+  })
+})
+
+// ─────────────────────────────────────────────────────────────
+// aside 리뷰 F20(카드 t43) — 드롭다운으로 고른 섹터를 띠·이 섹터만 보기·비교가 따른다.
+// FIXTURE(반도체 5·로봇 3·조선 2)를 2×2(4칸)로 보면 1쪽이
+// [장비C(반도체 끝), 로봇1, 로봇2, 로봇3] — 섹터 A 끝과 섹터 B 시작이 같은 쪽에 걸린다.
+// ─────────────────────────────────────────────────────────────
+describe('F20 점프 섹터 따르기(카드 t43)', () => {
+  /** 띠에서 첫 칩의 testid. */
+  function firstChipTestId(): string | null {
+    const chip = document.querySelector('.sector-explore-strip .sector-explore-chip')
+    return chip?.getAttribute('data-testid') ?? null
+  }
+
+  /** 띠에서 첫 "이 섹터만 보기" 버튼이 속한 칩의 testid. */
+  function firstOnlyBtnChipTestId(): string | null {
+    const btn = document.querySelector('.sector-explore-only-btn')
+    return btn?.closest('.sector-explore-chip')?.getAttribute('data-testid') ?? null
+  }
+
+  function prevButton(): HTMLButtonElement {
+    return document.querySelector('[aria-label="Previous page"]') as HTMLButtonElement
+  }
+
+  function compareCaption(): string | null {
+    return screen.getByTestId('sector-compare-panel').querySelector('caption')?.textContent ?? null
+  }
+
+  it('반도체 끝과 로봇 시작이 같은 쪽(1쪽)에서 로봇으로 점프하면 첫 칩·첫 이 섹터만 보기·비교 대상이 모두 로봇이다', async () => {
+    const capture: Record<string, unknown> = {}
+    await renderApp(capture)
+    const setGridSize = capture.setGridSize as (n: 4 | 9) => void
+    act(() => { setGridSize(4) })
+
+    // 로봇 점프 → 1쪽 도착(첫 칸 장비C는 반도체).
+    jumpTo('로봇')
+    expect(visibleCellNames()).toEqual(['장비C', '로봇1', '로봇2', '로봇3'])
+
+    // 첫 칩이 로봇이고, 그 칩이 강조된다.
+    expect(firstChipTestId()).toBe('sector-strip-chip-로봇')
+    expect(chipOf('로봇').className).toContain('sector-explore-chip--focus')
+
+    // 첫 "이 섹터만 보기" 버튼이 로봇 칩 안에 있다(반도체를 거르지 않는다).
+    expect(firstOnlyBtnChipTestId()).toBe('sector-strip-chip-로봇')
+
+    // 비교 대상도 로봇이다.
+    act(() => { screen.getByTestId('sector-compare-toggle').click() })
+    await waitFor(() => expect(screen.getByTestId('sector-compare-panel')).toBeTruthy())
+    expect(compareCaption()).toBe('로봇 종목 비교')
+  })
+
+  it('점프 뒤 다른 방법으로 쪽을 넘기면 기억이 지워져 첫 칩·강조·비교가 원래(첫 출현 순서)로 돌아온다', async () => {
+    const capture: Record<string, unknown> = {}
+    await renderApp(capture)
+    const setGridSize = capture.setGridSize as (n: 4 | 9) => void
+    act(() => { setGridSize(4) })
+
+    jumpTo('로봇')
+    expect(firstChipTestId()).toBe('sector-strip-chip-로봇')
+
+    // 다음 쪽(2쪽) → 이전 쪽(1쪽) — 기억이 지워진다.
+    act(() => { nextButton().click() })
+    act(() => { prevButton().click() })
+    expect(visibleCellNames()).toEqual(['장비C', '로봇1', '로봇2', '로봇3'])
+
+    // 첫 칩이 반도체(첫 출현 순서)로 돌아오고 강조도 사라진다.
+    expect(firstChipTestId()).toBe('sector-strip-chip-반도체')
+    expect(chipOf('로봇').className).not.toContain('sector-explore-chip--focus')
+
+    // 비교 대상도 첫 칸 섹터(반도체)로 돌아온다.
+    act(() => { screen.getByTestId('sector-compare-toggle').click() })
+    await waitFor(() => expect(screen.getByTestId('sector-compare-panel')).toBeTruthy())
+    expect(compareCaption()).toBe('반도체 종목 비교')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────
+// aside 리뷰 F21(카드 t43) — 셀 머리글 두 줄 구조. CSS는 vitest로 판정할 수
+// 없으므로 마크업 구조(종목명·섹터가 배지 줄과 분리됐는지)만 단정한다.
+// 화면 판정(잘림이 실제로 사라졌는지)은 병합 뒤 리더가 2×2·3×3에서 한다.
+// ─────────────────────────────────────────────────────────────
+describe('F21 셀 머리글 두 줄 구조(카드 t43)', () => {
+  it('종목명·섹터는 배지 줄과 분리된 위 줄(chart-cell-title)에 있고, 배지는 chart-cell-badges에 있다', async () => {
+    const capture: Record<string, unknown> = {}
+    await renderApp(capture)
+
+    // 위 줄(chart-cell-title)에 종목명과 섹터가 함께 있다.
+    const name = document.querySelector('.chart-cell-title .chart-cell-name')
+    expect(name).not.toBeNull()
+    expect(name!.textContent).toBe('반도체A')
+    const group = document.querySelector('.chart-cell-title .chart-cell-group')
+    expect(group).not.toBeNull()
+    expect(group!.textContent).toContain('반도체')
+
+    // 배지 줄(chart-cell-badges)에는 종목명이 없고(분리됨) 코드가 있다.
+    const badges = document.querySelector('.chart-cell-badges')
+    expect(badges).not.toBeNull()
+    expect(badges!.querySelector('.chart-cell-name')).toBeNull()
+    expect(badges!.querySelector('.chart-cell-code')).not.toBeNull()
+
+    // 위 줄과 배지 줄은 같은 .chart-cell-info 안의 형제다.
+    const info = name!.closest('.chart-cell-info')
+    expect(info).not.toBeNull()
+    expect(info).toBe(badges!.closest('.chart-cell-info'))
+    expect(info!.contains(badges!)).toBe(true)
   })
 })
