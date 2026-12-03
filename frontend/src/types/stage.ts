@@ -107,6 +107,9 @@ export interface PriceBadgeStrMetric {
 
 // REQ-PBG-001 — 판정 근거(stage basis). sma10/sma40 은 주봉 10주·40주선이다
 // (기존 sma50/sma200 필드와 같은 값, 실제 창을 이름에 넣은 것).
+// SPEC-STAGE-MA-001 REQ-S30-009 (D6) — stage_ma=30 응답에서는 sma40 이 SMA30 값,
+// sma40_slope_pct 가 16칸 기울기(%)다. ma_weeks 가 실제 기간을 알리고, 부재
+// (구 백엔드 undefined)는 40으로 취급한다.
 export interface StageBasis {
   close: PriceBadgeMetric
   sma10: PriceBadgeMetric
@@ -114,6 +117,7 @@ export interface StageBasis {
   sma40_slope_pct: PriceBadgeMetric
   dist_from_sma10_pct: PriceBadgeMetric
   dist_from_sma40_pct: PriceBadgeMetric
+  ma_weeks?: 30 | 40
 }
 
 // REQ-PBG-003·004 — 30주 성분: 위·같음·아래 3상태와 4주 기울기 3상태.
@@ -159,6 +163,9 @@ export interface StageOverviewResponse {
   // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-006, D2·D4=A) — minor 응답 echo. 기본
   // 응답에는 키 자체가 없다(optional).
   group_by?: 'major' | 'minor'
+  // SPEC-STAGE-MA-001 (REQ-S30-002) — 응답이 사용한 분류 기준 이동평균 기간(30|40).
+  // 구 백엔드는 키 자체가 없다(undefined → 40 취급 — REQ-S30-003 기본 불변).
+  stage_ma?: 30 | 40
 }
 
 // SPEC-DATA-FRESHNESS-001 REQ-DFR-009 — 1W 정의 메타(응답 루트 추가 필드의 프런트형).
