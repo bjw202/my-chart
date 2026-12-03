@@ -72,7 +72,14 @@ export function MarketOverview(): ReactElement {
         // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/011) — 응답 루트의 지수 1W 정의·구간.
         w1Definition={overview}
       />
-      <BreadthChart history={overview.breadth_history} />
+      {/* F22 — 범례(상단 숫자)는 진행 중인 주 현재 값(breadth.kospi)을 읽고, 기준일은
+          응답 루트의 w1_window_end(일봉 t−5 창 마지막 거래일)를 넘긴다. 차트 선은
+          완료된 주 이력(history) 그대로다. */}
+      <BreadthChart
+        history={overview.breadth_history}
+        current={overview.breadth.kospi}
+        basisDate={overview.w1_window_end ?? null}
+      />
       <div className="market-overview-bottom">
         <div className="heatmap-container">
           <div className="heatmap-toggle">

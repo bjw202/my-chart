@@ -31,19 +31,30 @@ function formatChange(chg: number): string {
   return `${sign}${chg.toFixed(1)}%`
 }
 
-// 시장 판단 한 지수의 표시 (SPEC-DAILY-INDEX-001 REQ-DIX-015).
+// 시장 판단 한 지수의 표시 (SPEC-DAILY-INDEX-001 REQ-DIX-015, aside 리뷰 F23).
 // reason이 있으면 숫자나 "없음" 대신 이력 부족을 그린다(감사 D27).
-function RegimeItems({ suffix, item }: { suffix: string; item: RegimeIndexData }): React.ReactElement {
+// F23 — 지수 이름을 제목으로, `분산일: N개`와 `팔로스루: 날짜/없음`을 줄로 나눠 그린다.
+// 분산일 날짜 목록(distribution_dates)은 화면 값으로 쓰지 않고 툴팁으로만 보인다.
+function RegimeItems({ suffix, name, item }: { suffix: string; name: string; item: RegimeIndexData }): React.ReactElement {
   const distribution = item.reason
-    ? '이력 부족'
-    : `분산일 ${item.distribution_count ?? 0}개`
+    ? '분산일: 이력 부족'
+    : `분산일: ${item.distribution_count ?? 0}개`
+  const dates = item.distribution_dates ?? []
+  const distributionTip = item.reason || dates.length === 0
+    ? undefined
+    : `분산일: ${dates.join(', ')}`
   const followThrough = item.reason
     ? '이력 부족'
     : (item.follow_through_date ?? '없음')
   return (
     <>
-      <span data-testid={`regime-distribution-${suffix}`}>{distribution}</span>
-      <span data-testid={`regime-ftd-${suffix}`}>{followThrough}</span>
+      <div className="regime-title">{name}</div>
+      <span className="regime-line" data-testid={`regime-distribution-${suffix}`} title={distributionTip}>
+        {distribution}
+      </span>
+      <span className="regime-line" data-testid={`regime-ftd-${suffix}`}>
+        {`팔로스루: ${followThrough}`}
+      </span>
     </>
   )
 }
@@ -128,17 +139,24 @@ export function MarketPhaseCard({
         {choppy && (
           <span className="choppy-badge">Choppy</span>
         )}
+        {/* F23 — 국면 배지는 KOSPI 주간 기준(market_service determine_cycle)이라 그 기준을 보인다. */}
+        <span
+          className="phase-basis-note"
+          title="국면(Bull/Sideways/Bear)은 KOSPI 주간 데이터 기준으로 판정합니다."
+        >
+          KOSPI 기준
+        </span>
       </div>
 
       {/* 시장 판단 (SPEC-DAILY-INDEX-001 REQ-DIX-015) — 판단이 있을 때만, 항목별로 그린다 */}
       {regime?.kospi && (
         <div className="market-phase-card-item">
-          <RegimeItems suffix="kospi" item={regime.kospi} />
+          <RegimeItems suffix="kospi" name="KOSPI" item={regime.kospi} />
         </div>
       )}
       {regime?.kosdaq && (
         <div className="market-phase-card-item">
-          <RegimeItems suffix="kosdaq" item={regime.kosdaq} />
+          <RegimeItems suffix="kosdaq" name="KOSDAQ" item={regime.kosdaq} />
         </div>
       )}
     </div>
