@@ -33,7 +33,9 @@ export interface Stage2Candidate {
   stage_detail: string | null
   rs_12m: number
   chg_1m: number | null
-  volume_ratio: number
+  // t52 — 평균 거래량(10주선)이 없는 신규 상장주는 null 이다(백엔드
+  // StageStock.volume_ratio 짝). 표시는 '–'(MetricCell 결측), 정렬은 맨 뒤.
+  volume_ratio: number | null
   close: number
   // REQ-NLS-004 — 값이 없으면 null 이다(거짓 0 금지). sma50 은 10주선 값.
   sma50: number | null
@@ -71,6 +73,9 @@ export interface Stage2Candidate {
   // SPEC-NEW-LISTING-STAGE-001 REQ-NLS-003 — Stage 미분류 사유. 분류 불가(주봉 이력
   // 부족) 종목은 'insufficient_history', 분류된 종목은 null(기본값).
   stage_missing_reason?: 'insufficient_history' | null
+  // t52 — volume_ratio 결측 사유(백엔드 StageStock.volume_ratio_missing_reason 짝).
+  // 평균 거래량을 산출할 수 없는 종목(상장 후 10주 미만 등)은 'insufficient_history'.
+  volume_ratio_missing_reason?: 'insufficient_history' | null
   // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-001 — 약세·베이스 판정·근거(3상태). 선택 필드
   // 로, 없는 응답(undefined)을 받아도 기존 클라이언트는 기존과 같게 동작한다.
   weak_base?: WeakBase | null
