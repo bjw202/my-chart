@@ -10,7 +10,7 @@
 2. **`[대조]`.** 되돌릴 한 줄을 적용한 코드에서 **실제 RED가 관측**돼야 한다("시험을 썼다"가 아니라 "되돌렸더니 RED를 봤다", lessons #9). 절차: 되돌림 적용 → 시험 실행·RED 출력 저장 → 복원 → GREEN → `git status --short`로 복원 증명. 기대값과 실제값을 같은 식에서 만들지 않는다. 가능하면 차집합 = ∅.
 3. **`[불변]`.** 지금도 통과하고 수정 뒤에도 통과해야 한다. RED가 없는 것이 정상이다.
 4. **[HARD] 컨테이너 렌더 규칙.** 새 응답 값(`stage: null`, `stage_missing_reason`)을 화면까지 잇는 요구사항(REQ-NLS-009~012)은 **그 값을 받아 `StockTable`에 넘기는 부모 `StockExplorer`를 그려서** 확인한다. 대역은 API 모듈(`api/stage`)과 컨텍스트(`TabContext`·`SelectionContext`)뿐이다(`StockExplorerPbgThresholds.test.tsx:14-24` 선례). 푸터 게시 값을 단언하는 시험은 `ScreenContext` 게시 spy도 대역에 넣는다(`StockExplorerWeakBase.test.tsx` 선례, `StockExplorer.tsx:17,42`). `StockTable`은 대역으로 바꾸지 않는다. 자식에 prop을 직접 넘기는 단위 시험은 보조다.
-5. **밀폐.** 백엔드 시험은 `tmp_path` 임시 SQLite만 쓴다. 운영 `Output/*.db`는 라이브 대조(AC-NLS-006·007)만 `mode=ro`로 연다. 서버(`launch-dev.sh`·uvicorn·vite)를 띄우지 않는다. 운영 DB·테마 캐시에 쓰지 않는다.
+5. **밀폐.** 백엔드 시험은 `tmp_path` 임시 SQLite만 쓴다. 운영 `Output/*.db`는 라이브 대조(AC-NLS-008·009)만 `mode=ro`로 연다. 서버(`launch-dev.sh`·uvicorn·vite)를 띄우지 않는다. 운영 DB·테마 캐시에 쓰지 않는다.
 6. **`[관측]`.** 현행 거동을 아직 읽지 못해 run이 처음 관측해 기록한다. 기대와 다르면 코드 결함이 아니라 SPEC 전제의 변경으로 보고한다.
 7. **증거 위치.** `.moai/state/verify/<session>/`(`/tmp` 금지). 기준 커밋 `BASE`는 M0의 `git rev-parse HEAD`. 증거는 요약만 복사.
 8. **기준선.** main `32c8772`: backend/tests + tests 실패 4·오류 52(목록 `/Users/byunjungwon/Dev/my-project-01/my_chart/.moai/state/verify/9fda51a9-w6/t46-fail-set.txt` — 기본 체크아웃, 읽기 전용, 존재 확인함), vitest 1078 통과(`e2e/preset-flow.spec.ts` 수집 실패 1건은 기존), tsc app·test 오류 0.
