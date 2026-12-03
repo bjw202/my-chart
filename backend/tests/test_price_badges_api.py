@@ -52,6 +52,8 @@ PBG_STRIP_KEYS |= {"weak_base", "weak_base_thresholds"}
 # SPEC-NEW-LISTING-STAGE-001 예외 행(acceptance.md §C) — Stage 미분류 사유 필드.
 # 기존 원소 줄은 바꾸지 않고 다음 줄에 `|=` 로만 추가한다.
 PBG_STRIP_KEYS |= {"stage_missing_reason"}
+# t52 예외 행 — volume_ratio 결측 사유 필드.
+PBG_STRIP_KEYS |= {"volume_ratio_missing_reason"}
 
 
 # ---------------------------------------------------------------------------

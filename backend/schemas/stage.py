@@ -141,7 +141,10 @@ class StageStock(BaseModel):
     rs_1m: float | None = None
     # REQ-NLS-004 — 값이 없으면 null 이다(거짓 0 금지). 분류된 종목의 값은 불변.
     chg_1m: float | None
-    volume_ratio: float
+    # t52 — 평균 거래량(10주선)이 없는 신규 상장주는 null 이다. 분모를 1.0 으로
+    # 접어 거래량 그 자체가 배수로 나오던 결함을 고친다(sector_advanced
+    # AC-SAG-028 과 같은 규칙). 정상 종목은 기존 숫자 그대로다.
+    volume_ratio: float | None
     close: float
     # REQ-NLS-004 — sma50 은 10주선 값(없으면 null), sma200 은 40주선 값(없으면 null).
     sma50: float | None
@@ -182,6 +185,9 @@ class StageStock(BaseModel):
     # 분류 불가 종목은 "insufficient_history", 분류된 종목은 None(기본값).
     # 값 집합은 후속 확장(예: 거래정지)을 위해 Literal 로 둔다.
     stage_missing_reason: Literal["insufficient_history"] | None = None
+    # t52 — volume_ratio 결측 사유(주봉 이력 부족 — 10주 평균 거래량 미산출).
+    # stage_missing_reason 과 같은 단일 코드 집합이고, 값이 있으면 None(기본값).
+    volume_ratio_missing_reason: Literal["insufficient_history"] | None = None
 
 
 # Keep backward-compatible alias
