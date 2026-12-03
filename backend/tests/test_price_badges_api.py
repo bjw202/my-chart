@@ -49,6 +49,9 @@ PBG_STRIP_KEYS |= {"rs_missing_reason"}
 # SPEC-WEAK-BASE-LISTS-001 AC-WBL-008 예외 행(acceptance.md §2.3 행 10) — 새 응답
 # 최상위·종목 키. 기존 원소 줄은 바꾸지 않고 다음 줄에 `|=` 로만 추가한다.
 PBG_STRIP_KEYS |= {"weak_base", "weak_base_thresholds"}
+# SPEC-NEW-LISTING-STAGE-001 예외 행(acceptance.md §C) — Stage 미분류 사유 필드.
+# 기존 원소 줄은 바꾸지 않고 다음 줄에 `|=` 로만 추가한다.
+PBG_STRIP_KEYS |= {"stage_missing_reason"}
 
 
 # ---------------------------------------------------------------------------

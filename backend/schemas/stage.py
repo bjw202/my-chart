@@ -126,16 +126,21 @@ class StageStock(BaseModel):
     market: str = ""
     sector_major: str = ""
     sector_minor: str = ""
-    stage: int
-    stage_detail: str
+    # SPEC-NEW-LISTING-STAGE-001 REQ-NLS-004 — stage·stage_detail 을 null 허용으로.
+    # 신규 상장주(40주선 없음)는 Stage만 비운다(REQ-NLS-002 — AC-SAG-026 의 완전
+    # 배제를 번복). 분류된 종목은 지금과 같은 정수·문자열이다.
+    stage: int | None
+    stage_detail: str | None
     rs_12m: float
     # SPEC-RS-REBALANCE-001 REQ-RSR-012 — 같은 주차 주간 RS_1M_Rating. RS 행 없으면 None.
     rs_1m: float | None = None
-    chg_1m: float
+    # REQ-NLS-004 — 값이 없으면 null 이다(거짓 0 금지). 분류된 종목의 값은 불변.
+    chg_1m: float | None
     volume_ratio: float
     close: float
-    sma50: float
-    sma200: float
+    # REQ-NLS-004 — sma50 은 10주선 값(없으면 null), sma200 은 40주선 값(없으면 null).
+    sma50: float | None
+    sma200: float | None
     # M6 신설 (spec.md §12.3, AC-SAG-041) — 종목 목록 3열 확장.
     chg_1w: float | None = None
     chg_3m: float | None = None
@@ -168,6 +173,10 @@ class StageStock(BaseModel):
     # 필드로, 서비스가 응답 생성 뒤 채운다. None(기본값)이면 기존 클라이언트는
     # 기존과 같게 동작한다.
     weak_base: WeakBaseModel | None = None
+    # SPEC-NEW-LISTING-STAGE-001 REQ-NLS-003 — Stage 미분류 사유(주봉 이력 부족).
+    # 분류 불가 종목은 "insufficient_history", 분류된 종목은 None(기본값).
+    # 값 집합은 후속 확장(예: 거래정지)을 위해 Literal 로 둔다.
+    stage_missing_reason: Literal["insufficient_history"] | None = None
 
 
 # Keep backward-compatible alias

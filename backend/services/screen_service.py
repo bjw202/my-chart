@@ -126,6 +126,13 @@ def _build_where(req: ScreenRequest) -> tuple[str, list[object]]:
         conditions.append(f"sector_major IN ({placeholders})")
         params.extend(req.sectors)
 
+    # SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-008) — 산업명(중) 포함 필터. ``sectors`` 와
+    # AND 결합이고 빈 목록은 조건이 없다(기본 요청 SQL 불변 — AC-SMG-010).
+    if req.sector_minors:
+        placeholders = ",".join("?" * len(req.sector_minors))
+        conditions.append(f"sector_minor IN ({placeholders})")
+        params.extend(req.sector_minors)
+
     if req.codes:
         placeholders = ",".join("?" * len(req.codes))
         conditions.append(f"code IN ({placeholders})")

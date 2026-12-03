@@ -34,6 +34,9 @@ export interface ScreenRequest {
   rs_min: number | null
   markets: MarketName[]
   sectors: string[]
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-008, D4=A) — 산업명(중) 포함 필터.
+  // sectors 와 AND 결합. 빈 목록은 전송 본문에서 생략한다(AC-SMG-014).
+  sector_minors?: string[]
   codes: string[] // Stock codes to filter by (from cross-tab navigation)
   minervini_trend_template?: boolean | null
   // SPEC-VALUE-LEADERS-001 (REQ-VLD-013·D-9): 5일 평균 거래대금 하한(억원).

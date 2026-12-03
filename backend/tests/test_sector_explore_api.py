@@ -143,8 +143,10 @@ def test_ac_sex_011_drawdown_only_new_key_and_rounding() -> None:
         dump = stock.model_dump()
         # SPEC-WEAK-BASE-LISTS-001 (t42) — StageStock.weak_base 가 새로 더해졌다
         # (acceptance.md §2.3 허용 최소 수정: 제외 집합에 키만 더한다).
-        assert set(dump) - {"dd_52w_pct", "rs_missing_reason", "weak_base"} == BASE_KEYS, (
-            f"{stock.name}: 예상 밖 키 변화 — {set(dump) ^ (BASE_KEYS | {'dd_52w_pct', 'rs_missing_reason', 'weak_base'})}"
+        # SPEC-NEW-LISTING-STAGE-001 (t49) — stage_missing_reason 도 같은 방식으로
+        # 더한다(REQ-NLS-003, acceptance.md §C 예외 행).
+        assert set(dump) - {"dd_52w_pct", "rs_missing_reason", "weak_base", "stage_missing_reason"} == BASE_KEYS, (
+            f"{stock.name}: 예상 밖 키 변화 — {set(dump) ^ (BASE_KEYS | {'dd_52w_pct', 'rs_missing_reason', 'weak_base', 'stage_missing_reason'})}"
         )
 
     by_name = {s.name: s.dd_52w_pct for s in resp.all_stocks}

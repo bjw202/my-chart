@@ -668,22 +668,28 @@ def _market_matches(market: str | None, market_key: str) -> bool:
 
 def _load_registry_mapping(
     registry_path: str | None = None,
+    level: str = "major",
 ) -> tuple[dict[str, list[str]], dict[str, str]]:
     """registry → ``(섹터별 종목 목록, 종목별 시장)`` (규칙 UN-1 — 섹터 소속 단일 원천).
 
     ``registry_path`` 를 주면 그 파일을 직접 dedup 로드한다. ``None`` 이면 모듈 수준에
     캐시되는 :func:`get_sector_registry` 를 쓴다 — 캐시는 경로 인자를 받지 않으므로
     픽스처 고정이 필요한 호출자는 **반드시 경로를 명시**한다.
+
+    ``level`` — 그룹 키로 쓸 산업명 열(SPEC-SECTOR-MINOR-GROUPS-001 REQ-SMG-002).
+    ``"major"`` 는 산업명(대)(종전 동작, 기본값), ``"minor"`` 는 산업명(중). 집계
+    알고리즘은 키를 불투명 문자열로만 쓰므로 이 선택자 하나가 단위 전환의 전부다.
     """
     if registry_path:
         df_sector, _dups = load_sector_registry_with_diagnostics(registry_path)
     else:
         df_sector = get_sector_registry()
+    column = "산업명(대)" if level == "major" else "산업명(중)"
     sector_to_stocks: dict[str, list[str]] = {}
     market_of: dict[str, str] = {}
     for _, row in df_sector.iterrows():
         name = str(row["Name"])
-        sector = str(row.get("산업명(대)") or ETC_SECTOR)
+        sector = str(row.get(column) or ETC_SECTOR)
         sector_to_stocks.setdefault(sector, []).append(name)
         if "Market" in row:
             market_of[name] = str(row.get("Market") or "")
@@ -736,21 +742,29 @@ class _SharedInputs:
     grid: Any
     universe: set[str] | None
     registry_mapping: tuple[dict[str, list[str]], dict[str, str]]
+    #: 이 묶음의 registry 매핑이 만들어진 그룹 단위("major"|"minor") — REQ-SMG-002.
+    #: 기본 "major"라 ``_SharedInputs(...)`` 를 직접 만드는 기존 호출자는 인자 변경이 없다.
+    group_level: str = "major"
 
 
 def build_shared_inputs(
     weekly_db_path: str, daily_db_path: str | None, as_of: str,
+    group_level: str = "major",
 ) -> _SharedInputs:
     """기준일 ``as_of`` 로 :func:`_compute_sector_aggregates_core` 가 스스로 계산할 것과
     **같은** 날짜 무관 입력을 미리 만든다(registry 는 모듈 캐시 — ``registry_path=None``).
 
     같은 기준일을 ``period`` 만 바꿔 두 번 집계할 때(표 엔드포인트의 ``data[]`` 기간 순위 +
     ``sectors[]`` composite 순위) 유효 유니버스(registry xlsx 재독)를 한 번만 계산하려는 용도다.
+
+    ``group_level`` — 공유 입력도 단위를 받는다(REQ-SMG-002): ``period`` 지정 표 경로가
+    기본 기간 요청에서도 중분류로 묶이려면 registry 매핑이 같은 단위여야 한다.
     """
     return _SharedInputs(
         grid=compute_weekly_grid(weekly_db_path, as_of),
         universe=_valid_universe(weekly_db_path, daily_db_path, None, as_of),
-        registry_mapping=_load_registry_mapping(None))
+        registry_mapping=_load_registry_mapping(None, level=group_level),
+        group_level=group_level)
 
 
 # @MX:ANCHOR: [AUTO] 화면 유니버스 U(m) 구조 조건의 공개 입구 — 섹터 표 집계(`_compute_sector_aggregates_core`
@@ -764,16 +778,25 @@ def compute_group_universe(
     market: str = "all",
     registry_path: str | None = None,
     shared: _SharedInputs | None = None,
+    group_level: str = "major",
 ) -> dict[str, list[str]]:
     """``{섹터: [종목]}`` — 섹터 표 집계가 구성원으로 받아들이는 종목(U(m) 구조 조건).
 
     레지스트리 종목 ∩ 기준일 ``date`` 주봉 스냅숏 ∩ 유효 유니버스 ∩ 시장 필터, 지수 제외.
     섹터 표 집계와 같은 술어이며 AG-5(구성원 5개 미만) 제외는 적용하지 않는다. "t 에 일봉
     행이 있는 종목" 조건은 거래대금 계산 쪽이 더한다. 구성원이 없는 섹터는 담지 않는다.
+
+    ``group_level`` — 그룹 키 단위(REQ-SMG-002). ``shared`` 가 있으면 단위가 일치해야
+    한다(불일치는 ValueError — 한 단위로 만든 공유 입력이 다른 단위 호출과 섞이는
+    일을 관측 가능하게 한다).
     """
+    if shared is not None and shared.group_level != group_level:
+        raise ValueError(
+            f"shared inputs were built for group_level={shared.group_level!r} "
+            f"but the call asked for {group_level!r}")
     sector_to_stocks, market_of = (
         shared.registry_mapping if shared is not None
-        else _load_registry_mapping(registry_path))
+        else _load_registry_mapping(registry_path, level=group_level))
     universe = (
         shared.universe if shared is not None
         else _valid_universe(weekly_db_path, daily_db_path, registry_path, date))
@@ -839,6 +862,7 @@ def _compute_sector_aggregates_core(
     period: str | None = None,
     shared: _SharedInputs | None = None,
     equal_weight_fallback: bool = False,
+    group_level: str = "major",
 ) -> SectorAggregationResult:
     """`compute_sector_aggregates` 의 rank_change 를 제외한 나머지 전체(벤치마크 ~ 순위).
 
@@ -848,7 +872,14 @@ def _compute_sector_aggregates_core(
 
     ``shared`` 가 주어지면 격자·유효 유니버스·registry 매핑을 다시 계산하지 않고 그 값을 쓴다
     (:class:`_SharedInputs` — 히스토리 전용, 기본 ``None`` 이면 종전과 동일).
+
+    ``group_level`` — 그룹 키 단위(REQ-SMG-002). ``shared`` 가 있으면 단위가 일치해야
+    한다(불일치는 ValueError). 집계 알고리즘은 키를 불투명 문자열로만 쓴다.
     """
+    if shared is not None and shared.group_level != group_level:
+        raise ValueError(
+            f"shared inputs were built for group_level={shared.group_level!r} "
+            f"but the call asked for {group_level!r}")
     grid = shared.grid if shared is not None else compute_weekly_grid(weekly_db_path, as_of or date)
     conn = sqlite3.connect(weekly_db_path, check_same_thread=False)
     try:
@@ -858,7 +889,7 @@ def _compute_sector_aggregates_core(
         caps = _load_market_caps(daily_db_path)
         sector_to_stocks, market_of = (
             shared.registry_mapping if shared is not None
-            else _load_registry_mapping(registry_path))
+            else _load_registry_mapping(registry_path, level=group_level))
         universe = (
             shared.universe if shared is not None
             else _valid_universe(weekly_db_path, daily_db_path, registry_path, as_of or date))
@@ -961,6 +992,7 @@ def compute_sector_aggregates(
     period: str | None = None,
     shared: _SharedInputs | None = None,
     equal_weight_fallback: bool = False,
+    group_level: str = "major",
 ) -> SectorAggregationResult:
     """섹터별 시총가중 집계(규칙 AG-1 ~ AG-9, BM-1 ~ BM-6) — 응답 ``data[]`` 의 단일 산출 경로.
 
@@ -990,11 +1022,14 @@ def compute_sector_aggregates(
         equal_weight_fallback: ``True`` 면 시총가중이 AG-4/AG-7 로 null 인 섹터의 수익률을
             등가중 수익률로 대체해 순위에 넣는다 — ``compute_sector_history``(Bump) 전용.
             ``False``(기본)이면 종전과 동일하다(표·알림 경로는 넘기지 않는다).
+        group_level: 그룹 키 단위(``"major"``|``"minor"``, 기본 ``"major"`` — REQ-SMG-002).
+            현재·기준일 두 집계 모두 같은 단위로 내려가 ``rank_change`` 가 동일 단위의
+            순위 이동을 비교한다. 기본값이라 기존 호출자는 인자 변경이 없다.
     """
     result = _compute_sector_aggregates_core(
         weekly_db_path, date, daily_db_path, registry_path, market, cap, as_of,
         apply_min_members, period=period, shared=shared,
-        equal_weight_fallback=equal_weight_fallback)
+        equal_weight_fallback=equal_weight_fallback, group_level=group_level)
 
     if compute_rank_change:
         grid = compute_weekly_grid(weekly_db_path, as_of or date)
@@ -1003,7 +1038,7 @@ def compute_sector_aggregates(
             baseline = _compute_sector_aggregates_core(
                 weekly_db_path, baseline_bar.date, daily_db_path, registry_path, market, cap,
                 baseline_bar.date, apply_min_members, period=period,
-                equal_weight_fallback=equal_weight_fallback)
+                equal_weight_fallback=equal_weight_fallback, group_level=group_level)
             prev_rank = {a.name: a.rank for a in baseline.aggregates}
             for a in result.aggregates:
                 p = prev_rank.get(a.name)

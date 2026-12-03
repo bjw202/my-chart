@@ -78,8 +78,11 @@ def _make_db(rows: list[tuple], rs: dict[str, float] | None = None) -> str:
     return tmp.name
 
 
-def test_ac_sag_026_unclassified_excluded_with_stage_none() -> None:
-    """SMA40/SMA10 결측 종목은 stage=None 처리되어 all_stocks/후보 목록에서 빠진다."""
+def test_ac_sag_026_new_listing_included_with_stage_none() -> None:
+    """AC-SAG-026 번복(SPEC-NEW-LISTING-STAGE-001 REQ-NLS-001·002) — SMA40/SMA10 결측
+    종목도 all_stocks 에 들어오고 Stage만 None(미분류)으로 내려간다. 사유 필드는
+    stage_missing_reason = "insufficient_history" 다(REQ-NLS-003).
+    """
     db_path = _make_db([
         _row("정상", close=120.0, sma10=100.0, sma40=80.0, sma40_trend_4m=78.0),
         _row("결측1", close=50.0, sma10=None, sma40=90.0),
@@ -90,8 +93,110 @@ def test_ac_sag_026_unclassified_excluded_with_stage_none() -> None:
 
     names = {s.name for s in resp.all_stocks}
     assert "정상" in names
-    assert "결측1" not in names
-    assert "결측2" not in names
+    assert "결측1" in names
+    assert "결측2" in names
+    by_name = {s.name: s for s in resp.all_stocks}
+    for missing in ("결측1", "결측2"):
+        assert by_name[missing].stage is None
+        assert by_name[missing].stage_detail is None
+        assert by_name[missing].stage_missing_reason == "insufficient_history"
+    assert by_name["정상"].stage_missing_reason is None
+
+
+# ---------------------------------------------------------------------------
+# SPEC-NEW-LISTING-STAGE-001 — 신규 상장주 포함 (AC-NLS-001·002·003)
+# ---------------------------------------------------------------------------
+
+def test_ac_nls_001_unclassified_stocks_included_stage_null() -> None:
+    """AC-NLS-001 — 네 종목이 모두 all_stocks 에 있고 나머지 셋은 Stage만 null 이다.
+
+    REQ-NLS-001·002·003. SMA10 만 NULL 이고 SMA40 은 있는 종목도 분류 불가다
+    (classify_stage_or_none 이 None 을 돌려주는 경우 — 기존 "결측1" 형태).
+    stage2_candidates 는 분류 불가 종목을 넣지 않는다.
+    """
+    db_path = _make_db([
+        _row("정상", close=120.0, sma10=100.0, sma40=80.0, sma40_trend_4m=78.0),
+        _row("SMA40만결측", close=50.0, sma10=80.0, sma40=None),
+        _row("둘다결측", close=50.0, sma10=None, sma40=None),
+        _row("SMA10만결측", close=50.0, sma10=None, sma40=90.0),
+    ], rs={"정상": 80.0, "SMA40만결측": 60.0, "둘다결측": 60.0, "SMA10만결측": 60.0})
+
+    resp = get_stage_overview(db_path)
+
+    names = {s.name for s in resp.all_stocks}
+    assert names == {"정상", "SMA40만결측", "둘다결측", "SMA10만결측"}
+    by_name = {s.name: s for s in resp.all_stocks}
+    # 정상: 정수 Stage + 사유 없음
+    assert by_name["정상"].stage in (1, 2, 3, 4)
+    assert by_name["정상"].stage_missing_reason is None
+    # 분류 불가 셋: stage·stage_detail 모두 None + 사유 insufficient_history
+    for missing in ("SMA40만결측", "둘다결측", "SMA10만결측"):
+        assert by_name[missing].stage is None
+        assert by_name[missing].stage_detail is None
+        assert by_name[missing].stage_missing_reason == "insufficient_history"
+    # stage2_candidates 에는 분류 불가 종목이 없다
+    candidate_names = {c.name for c in resp.stage2_candidates}
+    assert candidate_names.isdisjoint({"SMA40만결측", "둘다결측", "SMA10만결측"})
+
+
+def test_ac_nls_002_no_false_zero_for_missing_fields() -> None:
+    """AC-NLS-002 — 분류 불가 종목의 sma50·sma200·chg_1m 은 거짓 0 이 아닌 None 이다.
+
+    REQ-NLS-004. sma50 = SMA10 값(없으면 None), sma200 = None(SMA40 NULL),
+    chg_1m = CHG_1M 이 NULL 이면 None. 정상 종목의 세 필드는 입력 행에서 독립 계산.
+    """
+    db_path = _make_db([
+        _row("정상", close=120.0, sma10=100.0, sma40=80.0, sma40_trend_4m=78.0),
+        _row("SMA10없음", close=50.0, sma10=None, sma40=None),
+    ], rs={"정상": 80.0})
+    # SMA10 이 있고 CHG_1M 이 NULL 인 분류 불가 종목을 더한다(base[9] = CHG_1M).
+    row = list(_row("CHG없음", close=60.0, sma10=55.0, sma40=None))
+    row[9] = None
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        "INSERT INTO stock_prices VALUES (" + ",".join("?" * 33) + ")", tuple(row))
+    conn.commit()
+    conn.close()
+
+    resp = get_stage_overview(db_path)
+    by_name = {s.name: s for s in resp.all_stocks}
+
+    # 분류 불가 종목
+    assert by_name["SMA10없음"].stage is None
+    assert by_name["SMA10없음"].sma200 is None       # SMA40 NULL
+    assert by_name["SMA10없음"].sma50 is None        # SMA10 없음
+    assert by_name["CHG없음"].stage is None
+    assert by_name["CHG없음"].sma200 is None
+    assert by_name["CHG없음"].sma50 == 55.0          # SMA10 값은 살린다
+    assert by_name["CHG없음"].chg_1m is None         # CHG_1M NULL
+    # 정상 종목 — 입력 행에서 독립 계산한 기대값
+    assert by_name["정상"].sma50 == 100.0
+    assert by_name["정상"].sma200 == 80.0
+    assert by_name["정상"].chg_1m == round(0.05 * 100, 2)  # 5.0
+
+
+def test_ac_nls_003_aggregation_denominators_unchanged() -> None:
+    """AC-NLS-003 — all_stocks 의 null-stage 수 == unclassified_count 항등식(시장 필터 포함).
+
+    REQ-NLS-006·007. distribution·by_sector 는 raw_stocks 에서 계산되므로 all_stocks
+    포함 변화와 무관하다. AC-SAG-027 시험(위)이 기존 단언을 그대로 지킨다 — 여기서는
+    all_stocks 모집단과 분포의 동치만 더 단언한다.
+    """
+    db_path = _make_db([
+        _row("정상1", close=120.0, sma10=100.0, sma40=80.0, sma40_trend_4m=78.0),
+        _row("정상2", close=90.0, sma10=70.0, sma40=60.0, sma40_trend_4m=58.0),
+        _row("둘다결측", close=50.0, sma10=None, sma40=None),
+        _row("SMA10만결측", close=50.0, sma10=None, sma40=90.0),
+    ], rs={"정상1": 80.0, "정상2": 60.0, "둘다결측": 60.0, "SMA10만결측": 60.0})
+
+    resp = get_stage_overview(db_path)
+
+    null_count = sum(1 for s in resp.all_stocks if s.stage is None)
+    assert null_count == resp.distribution.unclassified_count
+    assert len(resp.all_stocks) == resp.distribution.total
+    assert (resp.distribution.stage1 + resp.distribution.stage2 + resp.distribution.stage3
+            + resp.distribution.stage4 + resp.distribution.unclassified_count
+            == resp.distribution.total)
 
 
 def test_ac_sag_027_stage_sum_identity_distribution_and_by_sector() -> None:

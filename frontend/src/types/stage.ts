@@ -27,15 +27,17 @@ export interface Stage2Candidate {
   market: string
   sector_major: string
   sector_minor: string
-  // API always returns integer stage values (1-4)
-  stage: number
-  stage_detail: string
+  // SPEC-NEW-LISTING-STAGE-001 (REQ-NLS-008) — 신규 상장주(40주선 없음)는 stage·
+  // stage_detail 이 null 로 내려온다. 정수를 가정한 코드는 null 처리가 필요하다.
+  stage: number | null
+  stage_detail: string | null
   rs_12m: number
-  chg_1m: number
+  chg_1m: number | null
   volume_ratio: number
   close: number
-  sma50: number
-  sma200: number
+  // REQ-NLS-004 — 값이 없으면 null 이다(거짓 0 금지). sma50 은 10주선 값.
+  sma50: number | null
+  sma200: number | null
   // M4 (AC-SUX-031, REQ-SUX-029/030): 종목 표 3열 확장 + 섹터비중. ② StageStock 추가 필드.
   chg_1w?: number | null        // 1W% 열
   chg_3m?: number | null        // 3M% 열
@@ -66,6 +68,9 @@ export interface Stage2Candidate {
   // (백엔드 StageStock.rs_missing_reason 짝). 등급이 있으면 null/undefined.
   // rs_12m 은 0.0 유지다(REQ-NLG-006) — 사유는 이 필드로만 전달한다.
   rs_missing_reason?: 'halted' | 'insufficient_history' | 'excluded' | null
+  // SPEC-NEW-LISTING-STAGE-001 REQ-NLS-003 — Stage 미분류 사유. 분류 불가(주봉 이력
+  // 부족) 종목은 'insufficient_history', 분류된 종목은 null(기본값).
+  stage_missing_reason?: 'insufficient_history' | null
   // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-001 — 약세·베이스 판정·근거(3상태). 선택 필드
   // 로, 없는 응답(undefined)을 받아도 기존 클라이언트는 기존과 같게 동작한다.
   weak_base?: WeakBase | null
@@ -151,6 +156,9 @@ export interface StageOverviewResponse {
   // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-008 — 약세·베이스 임계값 메타(85·60·−20·30·5·
   // 섹터 방향 경계 1.0 + leader_floor 복사). 프론트는 이 메타로만 임계값을 안다.
   weak_base_thresholds?: Record<string, number> | null
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-006, D2·D4=A) — minor 응답 echo. 기본
+  // 응답에는 키 자체가 없다(optional).
+  group_by?: 'major' | 'minor'
 }
 
 // SPEC-DATA-FRESHNESS-001 REQ-DFR-009 — 1W 정의 메타(응답 루트 추가 필드의 프런트형).

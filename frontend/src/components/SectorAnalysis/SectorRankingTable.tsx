@@ -292,7 +292,17 @@ export function SectorRankingTable({
                 {' '}<RankChange change={sector.rank_change} />
               </td>
               {/* Sector name */}
-              <td style={{ textAlign: 'left' }}>{sector.name}</td>
+              <td style={{ textAlign: 'left' }}>
+                {sector.name}
+                {/* SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-012, AC-SMG-015) — 중분류 모드에서
+                    이름 옆에 소속 대분류를 흐린 글씨로 표기. 대분류 모드 응답에는 이 키 자체가
+                    없어(선택 필드) 기존 렌더링은 그대로다. */}
+                {sector.parent_major != null && (
+                  <span className="sector-parent-major" data-testid="sector-parent-major">
+                    {' '}· {sector.parent_major}
+                  </span>
+                )}
+              </td>
               {/* 1W excess return — REQ-DFR-009/012: 섹터 정의(anchor_7d)·구간 툴팁 */}
               <td
                 style={{

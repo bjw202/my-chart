@@ -61,6 +61,9 @@ TV_STRIP_KEYS |= {"rs_missing_reason"}
 # /api/sectors/ranking 도 캡처한다). 기존 원소 줄은 바꾸지 않고 다음 줄에 `|=` 로만
 # 추가한다.
 TV_STRIP_KEYS |= {"weak_base", "weak_base_thresholds"}
+# SPEC-NEW-LISTING-STAGE-001 예외 행(acceptance.md §C) — Stage 미분류 사유 필드.
+# 기존 원소 줄은 바꾸지 않고 다음 줄에 `|=` 로만 추가한다.
+TV_STRIP_KEYS |= {"stage_missing_reason"}
 TV_STRIP_KEYS |= {"rs_1m_med", "rs_1m_med_prev", "rs_1m_dir", "rs_1m_reason"}
 #: 섹터 표 두 표면이 같아야 하는 그룹 지표 필드.
 GROUP_KEYS = ("tv_leader_name", "tv_top1_share", "tv_concentrated",

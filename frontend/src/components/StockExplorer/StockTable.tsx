@@ -40,6 +40,9 @@ interface StockTableProps {
   // number = stage 1-4 필터; 'unclassified' = 분류 불가 종목만(AC-SUX-030); null = 전체
   stageFilter: number | 'unclassified' | null
   sectorFilter: string | null
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-016) — 섹터 조건을 비교할 필드 단위.
+  // 선택 prop, 기본 'major'(sector_major 비교 — 기존 시험 불변).
+  sectorLevel?: 'major' | 'minor'
   // AC-SUX-018/054: 헤더 시장 토글(all/kospi/kosdaq) — 'all' 이면 필터하지 않는다.
   marketFilter?: 'all' | 'kospi' | 'kosdaq'
   onStockSelect: (code: string) => void
@@ -74,8 +77,11 @@ interface ChecklistResult {
 }
 
 function computeChecklist(c: Stage2Candidate): ChecklistResult {
+  // REQ-NLS-004 — sma50·sma200 이 null(신규 상장주)이면 MA 조건은 미충족(false)이다.
+  // 기존(거짓 0.0)에서도 false 였으므로 분류된 종목의 화면은 바뀌지 않는다.
+  const ma = c.sma50 != null && c.sma200 != null && c.close > c.sma50 && c.sma50 > c.sma200
   return {
-    ma: c.close > c.sma50 && c.sma50 > c.sma200,
+    ma,
     vol: c.volume_ratio >= 1.5,
     rs: c.rs_12m >= RS_STRONG_THRESHOLD,
   }
@@ -95,9 +101,12 @@ function CheckDot({ pass, label, checkKey }: { pass: boolean; label: string; che
 }
 
 // Determine badge class based on stage (integer 1-4) and RS rating
+// SPEC-NEW-LISTING-STAGE-001 (REQ-NLS-009) — stage 가 null(신규 상장주)이면
+// 미분류 배지를 그린다. 정수 1~4 판정은 그 아래에서 그대로다.
 function getStageBadgeClass(candidate: Stage2Candidate): string {
   const { stage, stage_detail, rs_12m } = candidate
 
+  if (stage == null) return 'stage-badge--unclassified'
   if (stage === 2) {
     // REQ-SDU-003: 60 매직넘버 제거 — RS_S2_STRONG_THRESHOLD 상수 사용.
     if (rs_12m > RS_S2_STRONG_THRESHOLD) return 'stage-badge--s2-strong'
@@ -135,7 +144,8 @@ function tvCellTitle(
 // @MX:NOTE: [AUTO] StockTable renders filtered/sorted stage candidates with multi-select support.
 // AC-SUX-031 (REQ-SUX-029/030): 1W%/1M%/3M%/섹터비중 4열 상설 + ⊤(weight_capped) 마커.
 // AC-SUX-061 (REQ-SUX-058): 좁은 화면 열 접기 — 섹터비중→Vol배→52W고 단일 상수 순서.
-// 필터는 stageFilter(정수·'unclassified') + sectorFilter(sector_major 만 — REQ-SUX-054 철회, 중분류 분기 없음).
+// 필터는 stageFilter(정수·'unclassified') + sectorFilter(단위별 — sectorLevel 기본 major;
+// minor는 sector_minor 비교 — SPEC-SECTOR-MINOR-GROUPS-001 REQ-SMG-016이 REQ-SUX-054 철회를 번복).
 
 // SPEC-NEW-LISTING-GAP-001 (REQ-NLG-008): RS 칸 결측 사유 문구 — 사유별 툴팁.
 const RS_REASON_TITLE: Record<NonNullable<Stage2Candidate['rs_missing_reason']>, string> = {
@@ -201,6 +211,7 @@ export function StockTable({
   candidates,
   stageFilter,
   sectorFilter,
+  sectorLevel = 'major',
   marketFilter = 'all',
   onStockSelect,
   onSelectAll,
@@ -225,7 +236,7 @@ export function StockTable({
   }
 
   // 모집단 판정은 stockFilter.ts 단일 출처를 쓴다 — 푸터 종목 수도 같은 술어를 통과한다.
-  const filtered = filterCandidates(candidates, { stageFilter, sectorFilter, marketFilter, weakBaseList })
+  const filtered = filterCandidates(candidates, { stageFilter, sectorFilter, sectorLevel, marketFilter, weakBaseList })
 
   // SPEC-WEAK-BASE-LISTS-001 (REQ-WBL-013): 목록이 켜졌을 때만 기존 열 뒤에 그 목록의
   // 새 근거 열을 더한다. 꺼진 상태(weakBaseList=null)의 표·열·순서는 이 SPEC 이전과
@@ -246,7 +257,14 @@ export function StockTable({
     : 'RS 3개월 등급 변화'
 
   // Apply sorting
+  // SPEC-NEW-LISTING-STAGE-001 (REQ-NLS-010) — 정렬 키 값이 null(stage·chg_1m 결측)
+  // 인 행은 오름·내림 어느 방향에서도 맨 뒤로 보낸다. 현행 `?? ''` 는 null 을 0 처럼
+  // 비교해 신규 상장주가 정렬 중간에 섞였다.
   const sorted = [...filtered].sort((a, b) => {
+    const aNull = a[sortKey] == null
+    const bNull = b[sortKey] == null
+    if (aNull && !bNull) return 1
+    if (!aNull && bNull) return -1
     let aVal: string | number = a[sortKey] ?? ''
     let bVal: string | number = b[sortKey] ?? ''
     if (typeof aVal === 'string') aVal = aVal.toLowerCase()
@@ -362,13 +380,15 @@ export function StockTable({
         <tbody>
           {sorted.map((c) => {
             const badgeClass = getStageBadgeClass(c)
-            const isEntry = c.stage_detail.toLowerCase().includes('entry')
+            // REQ-NLS-009 — stage_detail 이 null(신규 상장주)인 행도 TypeError 없이 렌더.
+            const isEntry = c.stage_detail?.toLowerCase().includes('entry') === true
             // AC-SUX-053 (ER-2): 결측을 0 으로 대체하지 않는다 — 색·바 폭 채널도 결측이면 중립.
-            const chgMissing = c.chg_1m == null || Number.isNaN(c.chg_1m)
-            const chgColor = chgMissing ? 'neutral' : c.chg_1m >= 0 ? 'positive' : 'negative'
+            // REQ-NLS-004 — chg_1m 이 null(신규 상장주)인 행도 같은 결측 경로로 그린다.
+            const chg = c.chg_1m == null || Number.isNaN(c.chg_1m) ? null : c.chg_1m
+            const chgColor = chg == null ? 'neutral' : chg >= 0 ? 'positive' : 'negative'
             // R4: Trend bar — width proportional to |chg_1m|, capped at 100% at 20%
-            const trendBarWidth = chgMissing ? 0 : Math.min(Math.abs(c.chg_1m) / 20 * 100, 100)
-            const trendBarClass = chgMissing ? 'trend-bar--neutral' : c.chg_1m >= 0 ? 'trend-bar--positive' : 'trend-bar--negative'
+            const trendBarWidth = chg == null ? 0 : Math.min(Math.abs(chg) / 20 * 100, 100)
+            const trendBarClass = chg == null ? 'trend-bar--neutral' : chg >= 0 ? 'trend-bar--positive' : 'trend-bar--negative'
 
             const checklist = computeChecklist(c)
 
@@ -410,13 +430,24 @@ export function StockTable({
                 </td>
                 <td data-col-key="market">{c.market}</td>
                 <td data-col-key="stage" title={stageCellTitle(c, pbgThresholds)}>
-                  <span
-                    className={`stage-badge ${badgeClass}`}
-                    // REQ-SDU-003: s2-strong 은 RS>60 판정 — 상수 유래 title 로 근거 노출.
-                    title={badgeClass === 'stage-badge--s2-strong' ? `RS ${RS_S2_STRONG_THRESHOLD} 초과 강세 판정` : undefined}
-                  >
-                    S{c.stage}
-                  </span>
+                  {/* SPEC-NEW-LISTING-STAGE-001 (REQ-NLS-009) — stage null(신규 상장주)
+                      행은 "—" 배지 + 사유 툴팁이다. "Snull" 이 화면에 나오지 않는다. */}
+                  {c.stage == null ? (
+                    <span
+                      className="stage-badge stage-badge--unclassified"
+                      title="주봉 이력이 부족해 Stage를 분류할 수 없습니다"
+                    >
+                      —
+                    </span>
+                  ) : (
+                    <span
+                      className={`stage-badge ${badgeClass}`}
+                      // REQ-SDU-003: s2-strong 은 RS>60 판정 — 상수 유래 title 로 근거 노출.
+                      title={badgeClass === 'stage-badge--s2-strong' ? `RS ${RS_S2_STRONG_THRESHOLD} 초과 강세 판정` : undefined}
+                    >
+                      S{c.stage}
+                    </span>
+                  )}
                   {isEntry && <span className="entry-star">★</span>}
                   {/* SPEC-PRICE-BADGES-001 (D4·D8): Stage 칸 옆 과열 배지 — 새 열 없음.
                       없음(none)은 배지가 없고, 결측(null)은 "—"와 이유 툴팁이다(REQ-PBG-012·013).

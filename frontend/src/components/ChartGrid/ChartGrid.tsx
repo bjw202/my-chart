@@ -33,6 +33,7 @@ import type { SectorMetricBasis } from './SectorStrip'
 import { SectorComparePanel } from './SectorComparePanel'
 import type { SectorCompareRow } from './SectorComparePanel'
 import { deriveSectorSegments, deriveSectorJumpOptions, jumpPageOf, sectorKeyOf } from './sectorSegments'
+import type { GroupLevel } from '../../contexts/AnalysisParamsContext'
 import type { SectorRankingResponse } from '../../types/market'
 import './cellHighlight.css'
 
@@ -58,6 +59,13 @@ export interface ChartGridProps {
   onSectorFilter?: (sector: string | null) => void
   /** 현재 적용된 단일 섹터 조건(filters.sectors가 정확히 하나일 때 그 값, 아니면 null). */
   activeSectorFilter?: string | null
+  // ── SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-011, 감사 D5) — 단위 전환은 props 전용.
+  // ChartGrid는 컨텍스트 훅을 호출하지 않는다(AppContent.tsx:63-66 계약 — 공급자 없이
+  // 렌더하는 기존 시험 4개가 throw하지 않게). 기본 'major'/no-op이라 구 호출자 불변.
+  /** 그룹 단위 — AppContent가 useAnalysisParams()로 읽어 내려준다. */
+  groupBy?: GroupLevel
+  /** 도구줄 단위 토글이 부르는 콜백 — AppContent가 setGroupBy와 선택 초기화를 잇는다. */
+  onGroupByChange?: (level: GroupLevel) => void
 }
 
 // ────────────────────────────────────────────────────────────
@@ -97,13 +105,16 @@ function ChartGridInner({
   sectorMetricBasis = null,
   onSectorFilter,
   activeSectorFilter = null,
+  groupBy = 'major',
+  onGroupByChange,
 }: ChartGridProps): React.ReactElement {
   const { activeTab } = useTab()
   const { intent } = useNavIntent()
   const { selectedIndex } = useNavigation()
   const listRef = useRef<VariableSizeList | null>(null)
   const [timeframe, setTimeframe] = useState<'daily' | 'weekly'>('daily')
-  const [stageMap, setStageMap] = useState<Map<string, number>>(new Map())
+  // SPEC-NEW-LISTING-STAGE-001 (REQ-NLS-013) — 값은 number | null 이다(신규 상장주).
+  const [stageMap, setStageMap] = useState<Map<string, number | null>>(new Map())
   // SPEC-PRICE-BADGES-001 — 차트 셀 머리글 배지(code → 묶음)와 임계값 메타.
   const [badgeMap, setBadgeMap] = useState<Map<string, NonNullable<StockItem['price_badge']>>>(new Map())
   const [pbgThresholds, setPbgThresholds] = useState<Record<string, number> | null>(null)
@@ -130,9 +141,14 @@ function ChartGridInner({
   // REQ-DFR-003 — 데이터 갱신 신호 때 이 호출 지점이 1회 더 조회한다(AC-DFR-003).
   const dataVersion = useDataVersion()
   useEffect(() => {
-    fetchStageOverview()
+    // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-011, AC-SMG-025) — 단위 전환 시 같은
+    // 조회 지점이 group_by 를 바꿔 다시 받아온다. major/미지정은 두 번째 인자 없이
+    // 호출한다(기존 URL 불변 — AC-SMG-014).
+    fetchStageOverview(groupBy === 'minor' ? groupBy : undefined)
       .then((data) => {
-        const map = new Map<string, number>()
+        // SPEC-NEW-LISTING-STAGE-001 (REQ-NLS-013) — stage 가 null(신규 상장주)인
+        // 행도 받는다. Map 값은 null 허용이고 읽는 곳은 `?? null` 경로로 통과한다.
+        const map = new Map<string, number | null>()
         const badges = new Map<string, NonNullable<StockItem['price_badge']>>()
         // SPEC-SECTOR-EXPLORE-001 — 같은 응답에서 비교 표 map을 함께 만든다
         // (REQ-SEX-014: 새 요청 없음). 구 백엔드면 dd_52w_pct·거래대금·과열 키가
@@ -140,7 +156,7 @@ function ChartGridInner({
         // 바꿔 동명 종목이 뒤섞이지 않게 하고, 새 열 3값({value, reason} 그대로)을 더한다.
         const compare = new Map<string, Omit<SectorCompareRow, 'name' | 'code'>>()
         for (const stock of data.all_stocks) {
-          map.set(stock.code, stock.stage)
+          map.set(stock.code, stock.stage ?? null)
           compare.set(stock.code, {
             stage: stock.stage ?? null,
             chg1w: stock.chg_1w ?? null,
@@ -164,7 +180,7 @@ function ChartGridInner({
       .catch(() => {
         // Stage data is optional; chart grid works without it
       })
-  }, [dataVersion])
+  }, [dataVersion, groupBy])
 
   // filterResults에 stage 데이터 enrich
   const enrichedFilterResults = useMemo<StockItem[]>(
@@ -203,8 +219,10 @@ function ChartGridInner({
   // 나오고 새 요청은 없다(REQ-SEX-014).
   // ────────────────────────────────────────────────────────
   const offset = displayedStocks.length - enrichedFilterResults.length
-  const segments = useMemo(() => deriveSectorSegments(enrichedFilterResults), [enrichedFilterResults])
-  const jumpOptions = useMemo(() => deriveSectorJumpOptions(enrichedFilterResults), [enrichedFilterResults])
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-015, D2=A) — 구간·점프·비교가 모두 같은
+  // 단위 키 함수(sectorKeyOf)를 통과한다. major(기본)는 종전과 같다(t43 보존 — REQ-SMG-017).
+  const segments = useMemo(() => deriveSectorSegments(enrichedFilterResults, groupBy), [enrichedFilterResults, groupBy])
+  const jumpOptions = useMemo(() => deriveSectorJumpOptions(enrichedFilterResults, groupBy), [enrichedFilterResults, groupBy])
 
   const pageChips = useMemo(() => {
     const start = currentPage * gridSize
@@ -292,7 +310,7 @@ function ChartGridInner({
   const compareRows = useMemo<SectorCompareRow[]>(() => {
     if (!compareOn || compareSector == null) return []
     return enrichedFilterResults
-      .filter((stock) => sectorKeyOf(stock) === compareSector)
+      .filter((stock) => sectorKeyOf(stock, groupBy) === compareSector)
       .map((stock) => {
         const v = compareMap.get(stock.code)
         return {
@@ -309,7 +327,20 @@ function ChartGridInner({
           fromSma50Pct: v?.fromSma50Pct ?? null,
         }
       })
-  }, [compareOn, compareSector, enrichedFilterResults, compareMap])
+  }, [compareOn, compareSector, enrichedFilterResults, compareMap, groupBy])
+
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-014, AC-SMG-017) — 단위 전환 시 점프 기억을
+  // 지운다. 이름 공간이 단위마다 다르고(7개 동명) 낡은 기억은 다른 단위의 칩을 잘못
+  // 강조·비교한다. 페이지 ref 도 함께 지운다. t43 점프 기억 자체는 대분류 모드에서
+  // 그대로다(REQ-SMG-017).
+  const prevGroupByRef = useRef(groupBy)
+  useEffect(() => {
+    if (prevGroupByRef.current !== groupBy) {
+      prevGroupByRef.current = groupBy
+      setJumpedSector(null)
+      jumpedSectorPageRef.current = null
+    }
+  }, [groupBy])
 
   // NavIntent focusStock consumer — 3-condition guard (target / activeTab / lastHandledId).
   useEffect(() => {
@@ -514,6 +545,24 @@ function ChartGridInner({
             </option>
           ))}
         </select>
+        {/* SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-011, D3=A) — 도구줄 단위 토글.
+            Sector Analysis 컨트롤 줄 토글과 같은 전역 상태(props로 받은
+            onGroupByChange — ChartGrid는 컨텍스트 훅을 호출하지 않는다). */}
+        {typeof onGroupByChange === 'function' && (
+          <span className="group-toggle" data-testid="chart-grid-group-toggle">
+            {(['major', 'minor'] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                className={groupBy === g ? 'active' : undefined}
+                data-testid={`chart-grid-group-toggle-${g}`}
+                onClick={() => onGroupByChange(g)}
+              >
+                {g === 'major' ? '대분류' : '중분류'}
+              </button>
+            ))}
+          </span>
+        )}
         {/* REQ-SEX-009(확정 Q3=A) — 비교 토글(기본 꺼짐). 새 탭이 아니라 그리드 모드다. */}
         <button
           type="button"
@@ -535,6 +584,9 @@ function ChartGridInner({
         onSectorFilter={onSectorFilter}
         activeSectorFilter={activeSectorFilter}
         focusSector={jumpedSector}
+        // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-015, D1=A) — 랭킹에 없는 중분류(5개 미만
+        // 제외) 칩의 "—" 툴팁 사유. major는 기존 문구 그대로(SectorStrip 기본값).
+        notInRankingReason={groupBy === 'minor' ? '구성종목 5개 미만' : undefined}
       />
 
       {/* REQ-SEX-009(확정 Q3=A) — 토글이 켜졌을 때만 띠와 셀 사이에 비교 표.

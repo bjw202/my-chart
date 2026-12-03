@@ -44,7 +44,8 @@ async def sectors() -> list[SectorInfo]:
 async def sector_ranking(
     market: str = Query(default="all", pattern="^(all|kospi|kosdaq)$"),
     period: str = Query(default="1m", pattern="^(1w|1m|3m)$"),
-) -> SectorRankingResponse:
+    group_by: str = Query(default="major", pattern="^(major|minor)$"),
+):
     """Return sector strength ranking ordered by composite score.
 
     Uses weekly DB for breadth and return data.
@@ -55,12 +56,32 @@ async def sector_ranking(
     based on (AC-SAG-021, M6-gap G22 fix) — the legacy ``sectors[]`` surface
     is unaffected and always carries all three windows (1w/1m/3m) per
     AC-SAG-036.
+
+    ``group_by`` — 그룹 단위(SPEC-SECTOR-MINOR-GROUPS-001 REQ-SMG-001, D4=A).
+    ``major``(기본)는 종전과 같은 응답이고 ``minor`` 일 때만 응답 JSON에 ``group_by``
+    echo와 각 ``data[]``·``sectors[]`` 항목의 ``parent_major`` 를 얹는다. 응답 모델에
+    필드를 새로 선언하지 않으므로 기본 응답 키 집합은 불변이다(design.md §2.2.1 —
+    모델에 optional 필드를 더하면 기본 응답에 null 키가 생긴다).
     """
+    from fastapi.encoders import jsonable_encoder
+    from fastapi.responses import JSONResponse
+
+    from backend.services.sector_ranking_service import get_group_parent_map
     from backend.services.sector_ranking_service import get_sector_ranking
 
     try:
         # 시총가중 집계(AG-1)의 시총 원천은 일봉 stock_meta 다 — 경로를 함께 넘긴다.
-        return get_sector_ranking(WEEKLY_DB_PATH, DAILY_DB_PATH, market=market, period=period)
+        response = get_sector_ranking(
+            WEEKLY_DB_PATH, DAILY_DB_PATH, market=market, period=period, group_by=group_by)
+        if group_by != "minor":
+            return response
+        # minor 전용 키는 기본 모델 직렬화 결과 dict 에만 얹는다(REQ-SMG-004).
+        payload = jsonable_encoder(response)
+        payload["group_by"] = "minor"
+        parent_map = get_group_parent_map("minor")
+        for item in [*payload.get("data", []), *payload.get("sectors", [])]:
+            item["parent_major"] = parent_map.get(item.get("name"))
+        return JSONResponse(content=payload)
     except Exception as exc:
         raise HTTPException(
             status_code=503,
@@ -149,6 +170,7 @@ async def sector_detail(
     sector_name: str,
     market: str = Query(default="all", pattern="^(all|kospi|kosdaq)$"),
     period: str = Query(default="1m", pattern="^(1w|1m|3m)$"),
+    group_by: str = Query(default="major", pattern="^(major|minor)$"),
 ) -> SectorDetailResponse:
     """Return sub-sector breakdown and top 5 stocks by RS for a major sector.
 
@@ -159,10 +181,14 @@ async def sector_detail(
     ``period`` is accepted for §12.3 parity but does not change ``top_stocks``
     (which always carries ``chg_1m`` only in M6 — the sub-sector 3-column
     return breakdown is out of this milestone's scope; documented Gap).
+
+    ``group_by`` — 조회 단위(REQ-SMG-007). ``minor`` 면 ``sector_name`` 을 산업명(중)으로
+    읽고 ``sub_sectors`` 는 빈 목록이다(없는 이름은 대분류 경로와 같이 빈 응답).
     """
     from backend.services.sector_detail_service import get_sector_detail
     return get_sector_detail(
-        DAILY_DB_PATH, sector_name, weekly_db_path=WEEKLY_DB_PATH, market=market)
+        DAILY_DB_PATH, sector_name, weekly_db_path=WEEKLY_DB_PATH, market=market,
+        group_by=group_by)
 
 
 # @MX:NOTE: [AUTO] /sectors/{sector_name}/bubble은 /sectors/bubble 다음에 선언

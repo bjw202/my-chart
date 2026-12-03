@@ -446,18 +446,23 @@ def compute_tv_snapshot(
     upper_bound_date: str | None,
     market: str = "all",
     thresholds: TvThresholds = DEFAULT_THRESHOLDS,
+    group_level: str = "major",
 ) -> TvSnapshot:
     """U(m) 구성원(``sector_metrics.compute_group_universe``)과 일봉 창을 읽어
     종목·그룹 지표를 함께 계산한다(design.md §2 방안 1).
 
     서비스 계층은 이 함수 한 번을 부르고 결과를 두 응답 표면에 나른다. 예외는
     호출자가 잡아 기존 필드를 지킨다(계정 창조 비용 없음 — 결측 기본값).
+
+    ``group_level`` — U(m) 그룹 키 단위("major"|"minor", 기본 "major" —
+    SPEC-SECTOR-MINOR-GROUPS-001 REQ-SMG-006). minor 면 종목별 tv_share·rank·대장
+    표지가 중분류 스냅숏 기준이 된다.
     """
     from my_chart.analysis.sector_metrics import compute_group_universe
 
     members_by_sector = compute_group_universe(
         weekly_db_path, upper_bound_date, daily_db_path=daily_db_path,
-        market=market)
+        market=market, group_level=group_level)
     window = load_daily_window(daily_db_path, upper_bound_date)
     stock_metrics = compute_stock_metrics(window)
     sector_of: dict[str, str] = {}
