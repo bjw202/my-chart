@@ -8,7 +8,7 @@
 //     StockTable.test.tsx 의 SK하이닉스 fixture 참조).
 //  3) includes('entry') 판별은 'Stage 4 Rebound' 를 오분류하지 않는다
 //     (s2-entry 배지·★ 없음).
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { Stage2Candidate } from '../../../types/stage'
 import { StockTable } from '../StockTable'
