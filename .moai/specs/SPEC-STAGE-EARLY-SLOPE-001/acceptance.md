@@ -9,7 +9,7 @@
 ### 엔진 (`tests/test_stage_classifier.py`, 합성 행)
 
 **AC-ESL-001 — 가파르게 내려가는 선 위 종목은 Stage 4 Rebound** (REQ-ESL-001)
-- Given `close=105`, `sma10=110`(Close < SMA10이라 Stage 2·4 우선순위 조건 미충족), `sma40=100`, `sma40_slope=-0.21`.
+- Given `close=105`, `sma10=110`(Close > SMA40이라 우선순위 1 Stage 4 미충족, Close < SMA10이라 우선순위 2 Stage 2 미충족), `sma40=100`, `sma40_slope=-0.21`.
 - Then `classify_stage(row)` = `(stage=4, detail="Stage 4 Rebound")`.
 - 되돌림: 기본 분기의 새 조건 `sma40_slope < _EARLY_REBOUND_SLOPE`를 삭제해 기존 `Stage 2 Early`로 둔다 → RED.
 
@@ -59,9 +59,9 @@
 - 되돌림: 분류기를 Rebound 없이 복원한다 → `stage2`=3으로 RED.
 
 **AC-ESL-010 — 섹터 Stage 2 %가 Rebound를 뺀다** (REQ-ESL-009)
-- Given 같은 섹터에 종목 4개(정식 Stage 2 1, Early 완만 1, Rebound 1, Stage 4 1), `get_sector_detail`(소분류 `stage2_pct`)과 `sector_metrics` 집계.
-- Then `stage2_pct`=50.0(4개 중 2개). Rebound를 포함하면 75.0이다.
-- 집계 경로: `_aggregate_members`(`sector_metrics.py` 370행)에 `_Member.stage2`(`_build_member`, 340-342행: SMA10·SMA40이 모두 있으면 `classify_stage(...).stage == 2`, 하나라도 None이면 `None`)를 넣는다. 구성: 같은 섹터 멤버 5개 — 정식 Stage 2 1, Early 완만(slope -0.07) 1, Rebound(slope -0.21) 1, Stage 4 1, SMA40 None 1. Then `stage2_pct == 50.0`(단위 %, 0~100; 분모는 `stage2`가 None이 아닌 4개, 분자는 정식 Stage 2와 Early 완만 2개 — 정의는 `sector_metrics.py` 476행 `sum(True)/len(valid)*100`). 변경 전에는 Rebound도 Early라 3/4 = 75.0이다. SMA40 None 멤버가 분모에서 빠지는지(5로 나누면 40.0)도 같은 시험에서 단언한다.
+- Given 같은 섹터에 종목 5개(정식 Stage 2 1, Early 완만 1, Rebound 1, Stage 4 1, SMA40 None 1), `get_sector_detail`(소분류 `stage2_pct`)과 `sector_metrics` 집계.
+- Then `stage2_pct == 50.0`(분모 4, 분자 2). Rebound를 포함하면 75.0이다.
+- 집계 경로: `_aggregate_members`(`sector_metrics.py` 370행)에 `_Member.stage2`(`_build_member`, 340-342행: SMA10·SMA40이 모두 있으면 `classify_stage(...).stage == 2`, 하나라도 None이면 `None`)를 넣는다. 기울기는 Early 완만 -0.07, Rebound -0.21. 단위 %, 0~100; 분모는 `stage2`가 None이 아닌 4개, 분자는 정식 Stage 2와 Early 완만 2개 — 정의는 `sector_metrics.py` 476행 `sum(True)/len(valid)*100`). 변경 전에는 Rebound도 Early라 3/4 = 75.0이다. SMA40 None 멤버가 분모에서 빠지는지(5로 나누면 40.0)도 같은 시험에서 단언한다.
 - 되돌림: 분류기 복원 → 75.0이라 RED.
 - 새 prop·새 응답 필드가 없으므로 부모 컨테이너 렌더 시험은 해당 없음(REQ-ESL-013).
 

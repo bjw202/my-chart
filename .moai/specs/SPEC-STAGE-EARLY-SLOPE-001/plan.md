@@ -10,7 +10,7 @@
 
 ### A.2 Tier 판단 — M
 
-- 소스 변경 1파일(`stage_classifier.py` 상수 1개 + 분기 1개), 새 시험 파일 1~2, 기존 시험 수정 예외 행 약 8(확정은 M0).
+- 소스 변경 1파일(`stage_classifier.py` 상수 1개 + 분기 1개), 새 시험 파일 3(`tests/test_stage_early_slope.py`, `backend/tests/test_stage_early_slope_api.py`, 프런트 1), 기존 시험 수정 예외 행 약 8(확정은 M0).
 - REQ 14 / AC 16. Tier M 상한(16) 안. 새 하위 시스템 없음. Tier S(2파일)는 AC가 많아 맞지 않다.
 
 ### A.3 PRESERVE (바꾸지 않는 것)
@@ -31,7 +31,7 @@
 |---|---|---|
 | `my_chart/analysis/stage_classifier.py` | 상수 1개 + 기본 분기 안 조건 1개 + 독스트링 우선순위 5 문구 | **t52와 같은 파일** — t52는 `volume_ratio`(84행·342행)를 고친다. 이 SPEC은 상수 블록(23-29행)과 147-151행. hunk는 다르나 병합 순서를 따른다. M0에서 병합 main으로 줄을 다시 읽는다 |
 | `tests/test_stage_classifier.py` | 신규 단위 시험 추가(Rebound·경계·불변) | **t52가 같은 파일을 건드릴 수 있음**(volume_ratio 시험) |
-| `tests/test_stage_early_slope.py` (신규) | 분포·후보·30주 경로 시험 | 없음 |
+| `tests/test_stage_early_slope.py` (신규) | 30주·40주 경로·후보·NULL 접힘 시험 | 없음 |
 | `backend/tests/test_stage_early_slope_api.py` (신규) | 분포·`stage_detail` 문자열 시험 | t52가 stage_service를 건드림 — 같은 파일이면 병합 후 확인 |
 | `frontend/src/components/StockExplorer/__tests__/` 신규 파일 1 | Rebound 배지 시험 | t52가 StockTable 시험을 건드릴 수 있음 — 신규 파일로 겹침 회피 |
 | `CHANGELOG.md` | sync가 한 항목 추가 | t51·t52도 쓸 수 있음 — 같은 `[Unreleased]` 구간, 병합 시 충돌 가능 |
