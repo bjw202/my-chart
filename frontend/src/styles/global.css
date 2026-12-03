@@ -2964,7 +2964,9 @@ html, body, #root {
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--border-color, #e5e7eb);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-primary);
+  color: var(--text-primary);
   font-size: 12px;
 }
 
@@ -2973,20 +2975,23 @@ html, body, #root {
   align-items: center;
   gap: 8px;
   padding: 2px 8px;
-  border: 1px solid var(--border-color, #e5e7eb);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--bg-secondary, #f9fafb);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .sector-explore-chip-name {
   white-space: nowrap;
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 .sector-explore-metrics {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--text-secondary, #6b7280);
+  color: var(--text-secondary);
 }
 
 .sector-explore-metric {
@@ -2994,18 +2999,22 @@ html, body, #root {
 }
 
 .sector-explore-only-btn,
-.sector-explore-reset-btn {
-  padding: 1px 6px;
+.sector-explore-reset-btn,
+.sector-explore-compare-toggle {
+  padding: 1px 8px;
   font-size: 11px;
-  border: 1px solid var(--border-color, #d1d5db);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: transparent;
+  background: var(--bg-hover);
+  color: var(--text-primary);
   cursor: pointer;
 }
 
 .sector-explore-only-btn:hover,
-.sector-explore-reset-btn:hover {
-  background: var(--bg-tertiary, #f3f4f6);
+.sector-explore-reset-btn:hover,
+.sector-explore-compare-toggle:hover {
+  border-color: var(--accent);
+  background: var(--bg-surface);
 }
 
 .sector-explore-active {
@@ -3014,23 +3023,31 @@ html, body, #root {
   gap: 6px;
   padding: 2px 8px;
   border-radius: 10px;
-  background: var(--bg-accent-soft, #eef2ff);
+  background: rgba(59, 130, 246, 0.15);
+  color: var(--text-primary);
 }
 
 .sector-explore-basis {
   margin-left: auto;
-  color: var(--text-secondary, #6b7280);
+  color: var(--text-secondary);
 }
 
 .sector-explore-basis-mismatch {
   margin-left: 6px;
-  color: var(--color-warning, #d97706);
+  color: #f59e0b;
 }
 
 .sector-explore-jump-select,
 .sector-explore-compare-toggle {
   font-size: 12px;
   padding: 2px 6px;
+}
+
+.sector-explore-jump-select {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
 }
 
 .sector-explore-jump-select:disabled {
@@ -3041,7 +3058,9 @@ html, body, #root {
 .sector-explore-compare {
   max-height: 240px;
   overflow-y: auto;
-  border-bottom: 1px solid var(--border-color, #e5e7eb);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-primary);
+  color: var(--text-primary);
 }
 
 .sector-explore-compare-table {
@@ -3055,19 +3074,21 @@ html, body, #root {
   padding: 3px 10px;
   text-align: left;
   white-space: nowrap;
+  border-bottom: 1px solid var(--border);
 }
 
 .sector-explore-compare-table thead th {
   position: sticky;
   top: 0;
-  background: var(--bg-secondary, #f9fafb);
-  border-bottom: 1px solid var(--border-color, #e5e7eb);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .sector-explore-compare-caption {
   text-align: left;
   font-weight: 600;
   padding: 4px 10px;
+  color: var(--text-primary);
 }
 
 .sector-explore-compare-name {
