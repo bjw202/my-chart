@@ -17,9 +17,9 @@
 
 | 대상 | 이유 |
 |---|---|
-| 우선순위 1~4 조건·상수 (`stage_classifier.py` 23-29행, 86-145행) | REQ-ESL-004 |
+| 우선순위 1~4 조건·상수 (`stage_classifier.py` 23-29행, 92-151행 — M0 병합 main 재측정) | REQ-ESL-004 |
 | `classify_stage`·`classify_stage_or_none` 시그니처 | 호출처 다수(research §6) |
-| `_load_stocks_for_classification`의 40주 NULL 접힘 (229행) | 결정 D5 — 별도 카드 |
+| `_load_stocks_for_classification`의 40주 NULL 접힘 (235행 — M0 병합 main 재측정) | 결정 D5 — 별도 카드 |
 | `my_chart/analysis/stage_ma.py` | 30주 기울기 계산 불변 |
 | `price_badges.py`, `stage_service.py`, `sector_*`, `screen_service.py` | 분류기를 따라 자동 변화. 코드 수정 없음(REQ-ESL-009) |
 | `frontend/src/**` (소스) | REQ-ESL-011. 시험만 추가 |
@@ -29,8 +29,8 @@
 
 | 파일 | 변경 | 겹침 |
 |---|---|---|
-| `my_chart/analysis/stage_classifier.py` | 상수 1개 + 기본 분기 안 조건 1개 + 독스트링 우선순위 5 문구 | **t52와 같은 파일** — t52는 `volume_ratio`(84행·342행)를 고친다. 이 SPEC은 상수 블록(23-29행)과 147-151행. hunk는 다르나 병합 순서를 따른다. M0에서 병합 main으로 줄을 다시 읽는다 |
-| `tests/test_stage_classifier.py` | 신규 단위 시험 추가(Rebound·경계·불변) | **t52가 같은 파일을 건드릴 수 있음**(volume_ratio 시험) |
+| `my_chart/analysis/stage_classifier.py` | 상수 1개 + 기본 분기 안 조건 1개 + 독스트링 우선순위 5 문구 | **t52와 같은 파일** — t52 병합 완료(35f864c). t52는 `volume_ratio`(classify_stage 84-90행·`_screen_from_stocks` 347-352행·StageResult 46행)와 응답 키 `volume_ratio_missing_reason`을 바꿨다. 이 SPEC은 상수 블록(23-29행)과 기본 분기(153-157행). volume_ratio 줄은 건드리지 않는다(M0 재측정) |
+| `tests/test_stage_classifier.py` | 신규 단위 시험 추가(Rebound·경계·불변) | t52 병합 완료 — 같은 파일을 고친 흔적 없음(05ab3f2 stat). M0에서 현재 상태 확인 |
 | `tests/test_stage_early_slope.py` (신규) | 30주·40주 경로·후보·NULL 접힘 시험 | 없음 |
 | `backend/tests/test_stage_early_slope_api.py` (신규) | 분포·`stage_detail` 문자열 시험 | t52가 stage_service를 건드림 — 같은 파일이면 병합 후 확인 |
 | `frontend/src/components/StockExplorer/__tests__/` 신규 파일 1 | Rebound 배지 시험 | t52가 StockTable 시험을 건드릴 수 있음 — 신규 파일로 겹침 회피 |
@@ -98,6 +98,13 @@ t51(Sector Analysis 대분류 표 노출)은 이 SPEC의 파일과 겹치지 않
 ## §G M0 재확인 조항 (병합 main 기준)
 
 run 첫 마일스톤(M0)에서 t51·t52가 main에 병합된 뒤의 파일·줄을 다시 읽는다. 이 문서의 줄 번호(147-151행, 23-29행, 229행, 84행·342행)는 4a23a86 기준이며 어긋나면 그 자리에서 갱신하고 `progress.md`에 기록한다. 구체: `grep -n "Stage 2 Early" my_chart/analysis/stage_classifier.py`, `grep -n "volume_ratio" my_chart/analysis/stage_classifier.py`.
+
+**M0 재측정 결과(2026-12-04, 병합 main 35f864c → merge fe77a4f 기준)**:
+- 기본 분기(우선순위 5): 153-157행(구 147-151행). 상수 블록: 23-29행(변화 없음).
+- 우선순위 1~4 조건: 92-151행(구 86-145행). 40주 NULL 접힘 `float(r[4] or 0.0)`: 235행(구 229행).
+- t52 병합물: `stage_classifier.py` — StageResult.volume_ratio 46행, classify_stage volume_ratio 계산 84-90행, `_screen_from_stocks` volume_ratio 계산 347-352행·volume 조건 364행, 진입 조건 1(`stage_result.stage != 2`) 338행(이 줄들은 이 SPEC이 건드리지 않는다). `stage_service.py`(422-435·488-507행), `schemas/stage.py`(147·188-190행), `types/stage.ts`(37-38·76-78행), `StockExplorer/StockTable.tsx`, `backend/tests/test_stage_volratio_null_t52.py`(신규), `frontend/…/StockExplorer.volRatioNull.test.tsx`(신규), 골든 키 집합 `tests/fixtures/golden/minor-groups/default-keysets.json`(+2 — `volume_ratio_missing_reason` 관련).
+- 참고: 이 SPEC의 M2 편집(상수·분기 추가 ~14줄) 이후 작업 트리에서 40주 NULL 접힘 줄은 249행으로 이동했다. 병합 main 기준 문서 표기는 235행이 맞다(재감사 D2 소명).
+- 응답 키 집합은 t52가 이미 늘렸다(`volume_ratio_missing_reason`). AC-008의 "변경 전과 같다"는 **병합 main 35f864c 기준 키 집합**에 고정한다(이 SPEC은 키를 하나도 더하지 않는다).
 
 ## §H aside 회신용 변경 요약 (미리 작성)
 

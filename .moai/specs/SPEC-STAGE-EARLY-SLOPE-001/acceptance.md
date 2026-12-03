@@ -67,9 +67,9 @@
 
 ### 프런트 (`frontend/src/components/StockExplorer/__tests__/StockTable.earlySlope.test.tsx`, 신규)
 
-**AC-ESL-011 — Rebound 배지는 s4, Early는 s2-entry 유지** (REQ-ESL-011)
-- Given `Stage2Candidate` 행 2개: `{stage:4, stage_detail:'Stage 4 Rebound', rs_12m:50}`, `{stage:2, stage_detail:'Stage 2 Early', rs_12m:50}`를 `StockTable`에 넣어 렌더한다.
-- Then 첫 행 배지 클래스에 `stage-badge--s4`, 둘째 행에 `stage-badge--s2-entry`가 있다. `Rebound` 행에 `s2-entry`가 없다.
+**AC-ESL-011 — Rebound 배지는 s4, Early 배지는 기존과 같음(s2·s2-strong)** (REQ-ESL-011, 재감사 D1 반영)
+- Given `Stage2Candidate` 행 3개: `{stage:4, stage_detail:'Stage 4 Rebound', rs_12m:50}`, `{stage:2, stage_detail:'Stage 2 Early', rs_12m:50}`, `{stage:2, stage_detail:'Stage 2 Early', rs_12m:75}`를 `StockTable`에 넣어 렌더한다.
+- Then 첫 행 배지 클래스에 `stage-badge--s4`가 있고 `s2`·`s2-entry`가 없다. 둘째 행(RS 50)에는 `stage-badge--s2`가 있고 `s2-entry`·`s2-strong`이 없다. 셋째 행(RS 75)에는 `stage-badge--s2-strong`이 있다. ('Stage 2 Early'에는 'entry' 문자열이 없으므로 s2-entry 가지는 히트하지 않는다 — `StockTable.tsx` `getStageBadgeClass`.)
 - 되돌림: `getStageBadgeClass`의 `if (stage === 4) return 'stage-badge--s4'`를 삭제한다 → 첫 행이 s1 배지로 RED.
 
 ### 불변·운영 DB
@@ -77,7 +77,7 @@
 **AC-ESL-012 — 기울기 0·NULL 접힘 불변 (결정 D5)** (REQ-ESL-012)
 - Given 합성 40주 DB에서 `SMA40_Trend_4M` NULL인 종목(SMA10·SMA40 존재). 관측 지점은 `classify_all`이 아니라 로더 행과 `classify_stage_or_none`이다(`classify_stage` 안에서도 None이 0.0으로 접히므로 `classify_all` 결과는 로더 변경에 반응하지 않는다).
 - Then `_load_stocks_for_classification`이 돌려준 행의 `SMA40_slope == 0.0`(40주 접힘). 같은 종목을 30주 로더로 읽으면 `SMA40_slope is None`이고 `classify_stage_or_none`이 `(None, None)`. (`tests/test_stage_ma.py` 338-350행의 비대칭 시험과 겹치는 characterization이며 이 SPEC의 변경이 이 비대칭을 건드리지 않음을 새 파일에서 한 번 더 못 박는다.)
-- 되돌림: 40주 로더 `float(r[4] or 0.0)`(229행)를 `r[4]`로 바꾼다 → 행의 `SMA40_slope`가 `None`이 되어 `== 0.0` 단언이 RED.
+- 되돌림: 40주 로더 `float(r[4] or 0.0)`(병합 main 35f864c 기준 235행 — plan §G, 재감사 D2 반영. 이 SPEC의 M2 편집 후 작업 트리에서는 249행)를 `r[4]`로 바꾼다 → 행의 `SMA40_slope`가 `None`이 되어 `== 0.0` 단언이 RED.
 
 **AC-ESL-013 — 12-03 운영 DB 분포 재현 (run-time 증거 항목, repo 시험 아님)** (REQ-ESL-001, 006)
 - 이 AC는 repo의 pytest 파일이 아니라 `progress.md` §E.2에 출력 원문을 남기는 측정이다. `tests/conftest.py`가 DB 경로를 존재하지 않는 임시 경로로 돌리고 워크트리에는 `Output/stock_data_weekly.db`가 없어서, 운영 DB를 읽는 시험은 hermetic 시험 규칙과 충돌한다.
@@ -125,6 +125,7 @@
 | `tests/test_sector_metrics.py`, `tests/test_sector_aggregation.py`, `tests/test_aggregation_fixture.py`, `tests/test_sag_m6_router_wiring.py` | 중간 | `stage2_pct`·`stage2` 비율 단언 |
 | `tests/test_golden_baseline.py` | 중간 | 분포 숫자를 고정한 `stage-overview.json` 골든이 있다면 `stage2`·`stage4` 수 |
 | `backend/tests/test_stage_service.py`, `backend/tests/test_stage_30w_api.py` | 중간 | `distribution`·`all_stocks[].stage_detail` 단언 |
+| `backend/tests/test_stage_volratio_null_t52.py` (재감사 D3 추가 — t52 신규) | 없음(확인) | M0 전수 grep(83파일)에 포함돼 확인했다. fixture 기울기 0.01(양수)이라 새 분기 무영향 |
 | `backend/tests/test_sector_detail_service.py`, `backend/tests/test_sector_explore_api.py`, `backend/tests/test_group_by_api.py`, `backend/tests/test_weak_base_api.py` | 낮음~중간 | 소분류 `stage2_pct`·`stage_detail` 단언. **응답 키 집합 단언은 키가 늘지 않으므로 영향 없음** (결정 D6) |
 | `backend/tests/test_price_badges_api.py` (`PBG_STRIP_KEYS`) | 없음 | 새 키 없음(결정 D6) |
 | `tests/test_market_api.py`, `tests/test_sector_transitions_rank_alignment.py` | 중간 | 둘 다 위 grep에 걸린다. 후자는 전환 감지(`stage2_delta`)·순위 정렬 단언이라 plan R2와 직결 — 새 규칙으로 기준일마다 재계산되는지 M0에서 확인 |

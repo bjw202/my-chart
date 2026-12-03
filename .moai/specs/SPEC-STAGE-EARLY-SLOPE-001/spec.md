@@ -2,7 +2,7 @@
 id: SPEC-STAGE-EARLY-SLOPE-001
 title: "Stage 2 Early는 장기선이 가파르게 내려가면 Stage 2에서 뺀다 — 기본 분기 기울기 문턱"
 version: "0.2.0"
-status: draft
+status: in-progress
 created: 2026-12-03
 updated: 2026-12-04
 author: jw
@@ -70,7 +70,7 @@ tier: M
 - **REQ-ESL-008** — 종목 분포(`/api/stage/overview`의 `distribution`, `by_sector`)와 `all_stocks`는 Rebound를 `stage=4`로 집계하고 `stage_detail`에 `"Stage 4 Rebound"` 문자열을 내린다.
 - **REQ-ESL-009** — 섹터 Stage 2 비율(섹터 표·소분류 `stage2_pct`·섹터 고급·전환 감지의 Stage 2 비율)은 같은 분류기를 따라 Rebound를 Stage 2 분자에서 뺀다. 이 계층의 코드는 바꾸지 않는다.
 - **REQ-ESL-010** — 분류 불가 판정(`classify_stage_or_none`: SMA10·SMA40 NULL, 30주 기울기 None)은 변하지 않는다.
-- **REQ-ESL-011** — 프런트엔드는 코드를 바꾸지 않는다. `Stage 4 Rebound`(stage=4)는 `stage-badge--s4` 배지로 그려지고, `Stage 2 Early`(stage=2)는 `stage-badge--s2-entry`를 유지한다. `includes('entry')` 판별이 Rebound를 오분류하지 않는다.
+- **REQ-ESL-011** — 프런트엔드는 코드를 바꾸지 않는다. `Stage 4 Rebound`(stage=4)는 `stage-badge--s4` 배지로 그려진다. `Stage 2 Early`(stage=2)의 배지는 이 SPEC 전후 같다: rs_12m이 60보다 크면 `stage-badge--s2-strong`, 이하면 `stage-badge--s2`다(세부명 `Stage 2 Early`에는 'entry' 문자열이 없어 `includes('entry')` 가지는 히트하지 않는다 — StockTable.tsx `getStageBadgeClass` 108-124행, 재감사 D1 반영). `includes('entry')` 판별이 Rebound를 오분류하지 않는다.
 - **REQ-ESL-012** — 기울기 0.0·NULL 접힘 처리(40주 로더 `float(r[4] or 0.0)`)는 이 SPEC에서 바꾸지 않는다(결정 D5).
 - **REQ-ESL-013** — 백엔드 응답 스키마는 `stage_detail`을 자유 문자열(`str | None`)로 받으므로 새 세부명 때문에 응답 검증이 실패하지 않는다. 응답 키 집합은 늘지 않는다.
 - **REQ-ESL-014** — 이 변경은 기본 응답 의미를 바꾸므로, 변경 요약(Stage 2 개수 감소, 섹터 Stage 2 %, 진입 후보, 새 세부명)을 CHANGELOG와 aside 회신용 문구(plan §H)에 남긴다.

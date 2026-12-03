@@ -441,3 +441,124 @@ class TestScreenStage2Entry:
             assert "rs_12m" in r
             assert "chg_1m" in r
             assert "volume_ratio" in r
+
+
+# ---------------------------------------------------------------------------
+# SPEC-STAGE-EARLY-SLOPE-001 — 기본 분기 기울기 문턱 (AC-ESL-001~005, 009)
+# 합성 행: 기울기를 명시적으로 넣는다(비율, -0.21 = -21%).
+# ---------------------------------------------------------------------------
+
+
+def _make_slope_row(
+    close: float,
+    sma10: float,
+    sma40: float,
+    sma40_slope: float,
+    rs_12m: float = 75.0,
+    chg_1m: float = 0.05,
+) -> dict:
+    """SPEC-STAGE-EARLY-SLOPE-001 합성 행 — SMA40_slope 를 비율로 직접 넣는다."""
+    return {
+        "Name": "SlopeStock",
+        "Date": "2026-12-04",
+        "Close": close,
+        "SMA10": sma10,
+        "SMA40": sma40,
+        "SMA40_slope": sma40_slope,
+        "RS_12M_Rating": rs_12m,
+        "CHG_1M": chg_1m,
+        "Volume": 1_000_000.0,
+        "VolumeSMA10": 800_000.0,
+    }
+
+
+class TestEarlySlopeRebound:
+    """기본 분기(우선순위 5) 기울기 문턱 — 가파르게 내려가는 선 위 종목은 Rebound."""
+
+    def test_steep_falling_ma_above_price_is_stage4_rebound(self) -> None:
+        """AC-ESL-001: close>장기선 이고 slope<-0.10 이면 (4, 'Stage 4 Rebound').
+
+        close=105 < sma10=110 → 우선순위 2(정식 Stage 2) 미충족,
+        close=105 > sma40=100 → 우선순위 1 미충족 → 기본 분기까지 내려온다.
+        """
+        from my_chart.analysis.stage_classifier import classify_stage
+
+        row = _make_slope_row(close=105.0, sma10=110.0, sma40=100.0,
+                              sma40_slope=-0.21)
+        result = classify_stage(row)
+        assert (result.stage, result.detail) == (4, "Stage 4 Rebound")
+
+    def test_threshold_boundary_is_early(self) -> None:
+        """AC-ESL-002: 경계값(= 문턱 -0.10)과 그 위는 Early, 아래는 Rebound."""
+        from my_chart.analysis.stage_classifier import classify_stage
+
+        at_threshold = classify_stage(_make_slope_row(
+            105.0, 110.0, 100.0, -0.10))
+        just_above = classify_stage(_make_slope_row(
+            105.0, 110.0, 100.0, -0.0999))
+        just_below = classify_stage(_make_slope_row(
+            105.0, 110.0, 100.0, -0.1001))
+        assert (at_threshold.stage, at_threshold.detail) == (2, "Stage 2 Early")
+        assert (just_above.stage, just_above.detail) == (2, "Stage 2 Early")
+        assert (just_below.stage, just_below.detail) == (4, "Stage 4 Rebound")
+
+    def test_moderate_decline_minus5_to_minus10_stays_early(self) -> None:
+        """AC-ESL-003: -10%~-5% 구간(결정 D1)은 Stage 2 Early 를 유지한다."""
+        from my_chart.analysis.stage_classifier import classify_stage
+
+        result = classify_stage(_make_slope_row(
+            105.0, 110.0, 100.0, -0.07))
+        assert (result.stage, result.detail) == (2, "Stage 2 Early")
+
+    def test_price_below_long_ma_ignores_slope(self) -> None:
+        """AC-ESL-004: close<=장기선이면 기울기와 무관하게 기존 Stage 4 Late."""
+        from my_chart.analysis.stage_classifier import classify_stage
+
+        result = classify_stage(_make_slope_row(
+            close=95.0, sma10=90.0, sma40=100.0, sma40_slope=-0.21))
+        assert (result.stage, result.detail) == (4, "Stage 4 Late")
+
+    def test_priority_1_to_4_results_unchanged(self) -> None:
+        """AC-ESL-005: 우선순위 1~4 대표 입력 6개의 결과는 변경 전 값으로 고정."""
+        from my_chart.analysis.stage_classifier import classify_stage
+
+        cases = [
+            # (설명, 행, 기대 (stage, detail)) — 값은 변경 전 기준 고정 상수.
+            # 우선순위 1: close<sma10·sma40, slope<-1% → "Stage 4" (Rebound·Late 아님)
+            ("stage4-p1", _make_slope_row(95.0, 100.0, 100.0, -0.21), (4, "Stage 4")),
+            # 우선순위 2 Strong: close>sma10>sma40, slope>+0.5%, RS>60
+            ("stage2-strong", _make_slope_row(100.0, 90.0, 85.0, 0.0119,
+                                              rs_12m=75.0), (2, "Stage 2 Strong")),
+            # 우선순위 2 Weak: RS<=60
+            ("stage2-weak", _make_slope_row(100.0, 90.0, 85.0, 0.0119,
+                                            rs_12m=50.0), (2, "Stage 2 Weak")),
+            # 우선순위 3: 근접 ±7%·|slope|<=2%·sma10<sma40
+            ("stage3", _make_slope_row(100.0, 98.0, 100.5, 0.005), (3, "Stage 3")),
+            # 우선순위 4: |slope|<0.5%·근접 ±5%
+            ("stage1", _make_slope_row(100.0, 100.0, 99.0, 0.002), (1, "Stage 1")),
+            # 기본 분기 Early(완만한 기울기 — Rebound 아님)
+            ("default-early", _make_slope_row(105.0, 110.0, 100.0, -0.05),
+             (2, "Stage 2 Early")),
+        ]
+        for label, row, expected in cases:
+            result = classify_stage(row)
+            assert (result.stage, result.detail) == expected, (
+                f"{label}: got {(result.stage, result.detail)}, want {expected}")
+
+    def test_unclassifiable_rows_stay_none(self) -> None:
+        """AC-ESL-009: 분류 불가 판정 불변 — SMA40·기울기·SMA10 NULL 은 (None, None)."""
+        from my_chart.analysis.stage_classifier import classify_stage_or_none
+
+        # (가) SMA40 NULL
+        row_a = _make_slope_row(105.0, 110.0, 100.0, -0.21)
+        row_a["SMA40"] = None
+        # (나) 기울기 None (30주 결측 경로)
+        row_b = _make_slope_row(105.0, 110.0, 100.0, -0.21)
+        row_b["SMA40_slope"] = None
+        # (다) SMA10 NULL
+        row_c = _make_slope_row(105.0, 110.0, 100.0, -0.21)
+        row_c["SMA10"] = None
+
+        assert classify_stage_or_none(row_a) == (None, None)
+        assert classify_stage_or_none(row_b) == (None, None)
+        assert classify_stage_or_none(row_c) == (None, None)
