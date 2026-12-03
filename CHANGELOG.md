@@ -696,6 +696,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **검증**: AC-RSRD-001~016 — 신규 시험 백엔드 14건·프런트 24건 통과, 되돌림 RED 30건 전수 관측(백엔드 15·프런트 15 — acceptance가 예고한 값 5.8·IndexError·ZeroDivisionError·0.862·1.111 등과 일치), `tsc --noEmit` app·test 오류 0건, 기존 시험 무수정 통과(지정 배치 154 passed + 백엔드 4종 78 passed), 회귀 비교: `pytest tests` 1,273→1,287 통과·실패 0 유지, backend/tests 실패·오류 집합 기준선과 동일(4 failed·52 errors — 기존 결함만), 프런트 전체 984→1,008 통과(+신규 24, 기존 수집 실패 1 유지). 공유 파일 규칙 준수: `global.css`는 파일 끝 추가만(-U0 @@ 머리 1개, 옛 줄 수 0, numstat 삭제 0), `CHANGELOG.md`는 이 항목만 추가
 - **알려진 한계**: `setMarkers`의 실제 화면 모양과 RS 숨김 때 표지 사라짐은 병합 뒤 리더가 ego-browser로 확인한다(AC-RSRD-016(4) — 이 카드 미관측). `rs_new_high_52w` 정의는 swing-scan `scan.py`의 계산(최근 260행·0.1% 허용)과 다르다(앱은 최근 250점 정확 비교 — 앱의 `HIGH_52W` 규약에 맞춤, spec §1.3 F8, 스킬 정렬은 후속). 52주 가로선 색(`#9ca3af`)은 REQ가 정하지 않은 값이다
 
+### Added (Stage 2 Early 기울기 문턱 — 가파르게 내려가는 선 위 종목을 Stage 4 Rebound로 보낸다 — SPEC-STAGE-EARLY-SLOPE-001, 카드 t56, 2026-12-04)
+
+- **계약 변경: 종가가 장기선(30주·40주) 위에 있어도 16주 기울기가 -10%보다 가파르게 내려가면 더 이상 `Stage 2 Early`가 아니다** — `stage=4`, `stage_detail="Stage 4 Rebound"`로 내려간다(하락 추세 속 반등 — aside 2026-12-03 I22, 레인보우로보틱스 30주선 기울기 -21.2%가 Stage 2 Early였던 사례). 기울기가 -10% 이상(완만)인 종목은 지금과 같고, 경계값(= -10%)은 Early다(사용자 확정 D1~D3). 문턱은 상수 하나(`_EARLY_REBOUND_SLOPE = -0.10`)이고 30주·40주가 같은 분류기·같은 문턱을 쓴다(D4)
+- **응답 키 집합은 그대로이고 `stage_detail`에 새 문자열이 나타난다** — 프런트 코드 변경 없음(Rebound는 기존 s4 배지로 그려진다), 진입 후보(`stage2_candidates`)에서 Rebound 종목이 빠지고, 섹터 Stage 2 %·전환 감지도 같은 분류기를 따라 줄어든다. 이전 판정을 유지하고 싶은 소비자는 `stage==4`이면서 `stage_detail=="Stage 4 Rebound"`인 행을 이전의 Stage 2 Early로 되돌려 읽으면 된다. 기울기 값은 기존 `stage_basis.sma40_slope_pct`(%)로 그대로 읽힌다(D6 — 문턱 값은 응답에 노출하지 않는다)
+- **운영 DB 실측(읽기 전용, 기준일 2026-12-03)**: 30주 Stage 2 571→307(Early 472→208, Rebound +264), 40주 Stage 2 393→316(Early 279→202, Rebound +77) — Stage 4는 1876→2140·2040→2117, 분류 합계 불변(2512·2515). 진입 후보 30주 29→16·40주 21→20. 섹터 Stage 2 % 상위 5개가 1.9~4.7%p 하락(예: 운송 30.23→25.58%)
+- **검증**: 기준선(병합 main 35f864c — pytest 실패 4·오류 52(리더 기준선 56줄과 동일) / 프런트 1,160 passed·수집 실패 1건 / tsc 두 설정 0건) 대비 새 실패 0 — 최종 pytest 실패 집합 기준선과 동일, 프런트 1,164 passed(+신규 4), tsc 두 설정 0건. plan-auditor 재감사는 1차 FAIL(배지 문구·줄 번호·후보 표 3결함) → 리더 승인 문서 수정 → delta 재감사 PASS. 되돌림 RED 15건 전 건 관측 뒤 복원(diff 0 — AC-015는 측정형으로 제외). AC-013 분포 재현은 acceptance 기대치와 정확히 일치
+- **알려진 한계**: 라이브 화면 확인은 병합 뒤 리더가 dev 서버 재시작 후 한다(이 카드는 서버를 띄우지 않았다). 40주 로더의 NULL 기울기 0.0 접힘은 이 SPEC에서 건드리지 않았다(별도 카드 — 결정 D5). 전환 감지(`stage2_delta`)의 기준일 비교는 28일 anchor를 현재 분류기로 재계산하므로 저장된 옛 규칙 값과 섞이지 않는다
+
 ## [1.1.0] - 2026-03-08
 
 ### Added

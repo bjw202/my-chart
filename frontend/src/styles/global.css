@@ -2372,6 +2372,9 @@ html, body, #root {
 .bump-loading { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 300px; color: var(--text-muted); font-size: 13px; }
 .bump-error { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 300px; color: var(--error); font-size: 13px; }
 
+/* t51 — 단위 전환 중(응답 단위 ≠ 현재 단위) 이전 단위 표 대신 보이는 로딩 자리 표시자 */
+.sector-table-unit-loading { display: flex; align-items: center; justify-content: center; min-height: 200px; color: var(--text-muted); font-size: 13px; }
+
 /* ── AI Report Modal ──────────────────────────────────────────────────────── */
 
 .ai-report-backdrop {

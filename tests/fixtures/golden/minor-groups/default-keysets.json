@@ -185,6 +185,7 @@
       "tv_share_in_group",
       "ud_tv_ratio",
       "volume_ratio",
+      "volume_ratio_missing_reason",
       "weak_base",
       "weekly30",
       "weight_in_sector"
@@ -219,6 +220,7 @@
       "tv_share_in_group",
       "ud_tv_ratio",
       "volume_ratio",
+      "volume_ratio_missing_reason",
       "weak_base",
       "weekly30",
       "weight_in_sector"

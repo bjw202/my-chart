@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from typing import Literal
 
 from my_chart.analysis import price_badges as pb
 from my_chart.analysis.aggregate_types import WEIGHT_CAP
@@ -429,6 +430,9 @@ def get_stage_overview(
             # SPEC-NEW-LISTING-GAP-001 REQ-NLG-007 — 후보는 RS 임계(RS>=70)를 넘어야
             # 하므로 같은 규칙으로 판정하면 항상 None 이다(AC-NLG-001 단언 대상).
             rs_missing_reason=None,
+            # t52 — 후보는 거래량 급증 조건(volume_ratio ≥ 1.5)을 통과한 종목이므로
+            # volume_ratio 결측이 없다. 사유는 항상 None 이다.
+            volume_ratio_missing_reason=None,
         )
         for c in candidates_raw
     ]
@@ -456,8 +460,30 @@ def get_stage_overview(
         chg_1m_raw = stock.get("CHG_1M")
         chg_1m_val = float(chg_1m_raw) if chg_1m_raw is not None else None
         vol = float(stock.get("Volume", 0.0) or 0.0)
-        vol_sma = float(stock.get("VolumeSMA10", 0.0) or 0.0)
-        vol_ratio = vol / max(vol_sma, 1.0)
+        # t52 — 평균 거래량(10주선)이 없는 종목(NULL·0 이하)은 배수를 내보내지
+        # 않는다. 분모 1.0 안전 분모 때문에 거래량 그 자체가 배수로 나오던 결함
+        # (동원파츠·래블업 12-02)이고 sector_advanced AC-SAG-028 과 같은 규칙이다.
+        # t59 — 거래정지(평균 0 이하 + 거래량 ≤ 0, NULL 포함)는 병합 전 표시인
+        # 0.0·사유 없음으로 돌아간다. 재개 직후(거래량 > 0)는 t52 규칙대로 결측
+        # 사유를 유지한다. 0.0 은 진입 후보 조건(≥1.5)을 자연히 미충족한다.
+        raw_vol_sma = stock.get("VolumeSMA10")
+        if raw_vol_sma is None:
+            # 평균 자체가 없는 신규 상장은 거래량과 무관하게 결측 사유다
+            # (2026-12-04 결정 — 리더 검토 46fa565 정정: NULL 은 항상 null 이다).
+            vol_ratio: float | None = None
+            vol_ratio_reason: Literal["insufficient_history"] | None = "insufficient_history"
+        elif float(raw_vol_sma) <= 0:
+            # 거래정지(평균 0 이하 + 거래량 ≤ 0, NULL 포함)는 병합 전 표시인
+            # 0.0·사유 없음으로 돌아간다. 재개 직후(거래량 > 0)는 결측 사유를
+            # 유지한다. 0.0 은 진입 후보 조건(≥1.5)을 자연히 미충족한다.
+            halted = vol <= 0
+            vol_ratio: float | None = 0.0 if halted else None
+            vol_ratio_reason: Literal["insufficient_history"] | None = (
+                None if halted else "insufficient_history"
+            )
+        else:
+            vol_ratio = vol / float(raw_vol_sma)
+            vol_ratio_reason = None
         ext = extended.get(sname, {})
 
         all_stocks_list.append(StageStock(
@@ -473,7 +499,7 @@ def get_stage_overview(
             chg_1m=round(chg_1m_val * 100, 2) if chg_1m_val is not None else None,
             chg_1w=_pct(ext.get("chg_1w")),
             chg_3m=_pct(ext.get("chg_3m")),
-            volume_ratio=round(vol_ratio, 2),
+            volume_ratio=round(vol_ratio, 2) if vol_ratio is not None else None,
             close=round(close, 2),
             sma50=round(sma50_val, 2) if sma50_val is not None else None,
             sma200=round(sma200_val, 2) if sma200_val is not None else None,
@@ -491,6 +517,8 @@ def get_stage_overview(
             # SPEC-NEW-LISTING-STAGE-001 REQ-NLS-003 — Stage 미분류 사유(주봉 이력
             # 부족). 분류된 종목은 None 이다.
             stage_missing_reason=None if stage_val is not None else "insufficient_history",
+            # t52 — volume_ratio 결측 사유(평균 거래량 10주선 미산출). 값이 있으면 None.
+            volume_ratio_missing_reason=vol_ratio_reason,
         ))
 
     response = StageOverviewResponse(

@@ -28,6 +28,13 @@ _STAGE3_SLOPE_MAX = 0.02          # SMA200 slope 둔화 기준 (±2%)
 _STAGE1_SLOPE_FLAT = 0.005        # abs(SMA200_slope) < 0.5%
 _STAGE1_PROXIMITY = 0.05          # Close within SMA200 ±5%
 
+# @MX:NOTE: [AUTO] SPEC-STAGE-EARLY-SLOPE-001 — 기본 분기 기울기 문턱. 종가가 장기선
+#   위여도 16주 기울기가 이 값보다 가파르게 내려가면(하락 추세 속 반등) Stage 2 Early
+#   대신 Stage 4 Rebound 로 내보낸다. 단위는 비율(-0.10 = -10%). 근거: 과거 성과에서
+#   -10%~-5% 구간은 정식 Stage 2 와 성과가 같고 -10% 미만부터 뚜렷이 갈린다(research §3).
+#   경계(= -0.10)는 Early 다. 30주·40주 공통(결정 D1~D4).
+_EARLY_REBOUND_SLOPE = -0.10
+
 
 @dataclass
 class StageResult:
@@ -41,7 +48,9 @@ class StageResult:
     sma200_slope: float = 0.0
     rs_12m: float = 0.0
     chg_1m: float = 0.0
-    volume_ratio: float = 0.0
+    # t52 — 평균 거래량(10주선)이 없는 종목(NULL·0 이하)은 None 이다. 거짓 배수
+    # (거래량 그 자체)를 내보내지 않는다(sector_advanced AC-SAG-028 규칙과 같은 규칙).
+    volume_ratio: float | None = None
     close: float = 0.0
 
 
@@ -62,7 +71,8 @@ def classify_stage(stock_row: dict[str, Any]) -> StageResult:
        - Stage 2 Weak: RS_12M_Rating <= 60
     3. Stage 3 (Top): Close near SMA200 (±3%) AND SMA200 flattening AND SMA50 declining
     4. Stage 1 (Base): abs(SMA200_slope) < 0.5% AND Close within SMA200 ±5%
-    5. Default: Close > SMA200 → Stage 2 Early; else → Stage 4 Late
+    5. Default: Close > SMA200 → Stage 2 Early (단, 16주 기울기가 -10%보다 가파르게
+       내려가면 하락 추세 속 반등으로 Stage 4 Rebound); else → Stage 4 Late
 
     Args:
         stock_row: Dict with keys: Name, Close, SMA10, SMA40, SMA40_slope,
@@ -79,9 +89,24 @@ def classify_stage(stock_row: dict[str, Any]) -> StageResult:
     rs_12m = float(stock_row.get("RS_12M_Rating", 0.0) or 0.0)
     chg_1m = float(stock_row.get("CHG_1M", 0.0) or 0.0)
     volume = float(stock_row.get("Volume", 0.0) or 0.0)
-    volume_sma10 = float(stock_row.get("VolumeSMA10", 0.0) or 0.0)
-
-    volume_ratio = volume / max(volume_sma10, 1.0)
+    # t52 — 평균 거래량이 없는 종목(NULL·0 이하)은 배수를 내보내지 않는다. 분모를
+    # 1.0 으로 접으면 배수가 거래량 그 자체가 되었다(동원파츠·래블업 12-02 실측).
+    # t59 — 다만 평균이 0 이하인 종목은 신규 상장(평균 NULL)과 거래정지(평균 0,
+    # 최근 거래량 0)가 섞여 있었다. 거래정지는 병합 전 표시인 0.0 으로 돌아가고,
+    # 재개 직후(거래량 > 0)는 결측(None)을 유지한다. 0.0 은 진입 후보 조건
+    # (≥1.5)을 자연히 미충족한다.
+    raw_volume_sma10 = stock_row.get("VolumeSMA10")
+    if raw_volume_sma10 is None:
+        # 평균 자체가 없는 신규 상장은 거래량과 무관하게 결측이다(2026-12-04
+        # 결정 — 리더 검토 46fa565 정정: NULL 은 항상 null 이다).
+        volume_ratio: float | None = None
+    elif float(raw_volume_sma10) <= 0:
+        # 거래정지(평균 0 이하 + 거래량 ≤ 0)는 병합 전 표시인 0.0 으로 돌아가고,
+        # 재개 직후(거래량 > 0)는 결측을 유지한다. 0.0 은 진입 후보 조건
+        # (≥1.5)을 자연히 미충족한다.
+        volume_ratio: float | None = 0.0 if volume <= 0 else None
+    else:
+        volume_ratio = volume / float(raw_volume_sma10)
 
     # --- Priority 1: Stage 4 (Decline) ---
     # Close < SMA50_proxy AND Close < SMA200_proxy AND SMA200_slope < -1%
@@ -146,7 +171,13 @@ def classify_stage(stock_row: dict[str, Any]) -> StageResult:
 
     # --- Priority 5: Default ---
     if sma200_proxy > 0 and close > sma200_proxy:
-        stage, detail = 2, "Stage 2 Early"
+        # SPEC-STAGE-EARLY-SLOPE-001 — 선 위 종목이라도 16주 기울기가 -10%보다 가파르게
+        # 내려가면 하락 추세 속 반등이다(레인보우로보틱스 12-03: 30주선 -21.2%인데
+        # Stage 2 Early). 경계(= -0.10)는 Early 다(결정 D3).
+        if sma40_slope < _EARLY_REBOUND_SLOPE:
+            stage, detail = 4, "Stage 4 Rebound"
+        else:
+            stage, detail = 2, "Stage 2 Early"
     else:
         stage, detail = 4, "Stage 4 Late"
 
@@ -338,8 +369,20 @@ def _screen_from_stocks(stocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         rs = float(stock.get("RS_12M_Rating", 0.0) or 0.0)
         chg_1m = float(stock.get("CHG_1M", 0.0) or 0.0)
         volume = float(stock.get("Volume", 0.0) or 0.0)
-        volume_sma10 = float(stock.get("VolumeSMA10", 0.0) or 0.0)
-        volume_ratio = volume / max(volume_sma10, 1.0)
+        # t52 — 평균 거래량이 없는 종목(NULL·0 이하)은 volume_ratio 가 결측이다.
+        # t59 — 거래정지(평균 0 이하 + 거래량 ≤ 0)는 0.0 으로 돌아가고, 재개 직후
+        # (거래량 > 0)는 결측을 유지한다. 0.0 은 진입 조건(≥1.5)을 미충족한다.
+        raw_volume_sma10 = stock.get("VolumeSMA10")
+        if raw_volume_sma10 is None:
+            # 평균 자체가 없는 신규 상장은 거래량과 무관하게 결측이다(2026-12-04
+            # 결정 — 리더 검토 46fa565 정정).
+            volume_ratio: float | None = None
+        elif float(raw_volume_sma10) <= 0:
+            # 거래정지(평균 0 이하 + 거래량 ≤ 0)는 0.0 으로 돌아가고, 재개 직후
+            # (거래량 > 0)는 결측을 유지한다. 0.0 은 진입 조건(≥1.5)을 미충족한다.
+            volume_ratio: float | None = 0.0 if volume <= 0 else None
+        else:
+            volume_ratio = volume / float(raw_volume_sma10)
 
         # Condition 2: Close > SMA50_proxy
         if sma50_proxy > 0 and close <= sma50_proxy:
@@ -349,8 +392,9 @@ def _screen_from_stocks(stocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if sma200_proxy > 0 and sma50_proxy <= sma200_proxy:
             continue
 
-        # Condition 4: Volume surge
-        if volume_ratio < _STAGE2_ENTRY_VOLUME_RATIO:
+        # Condition 4: Volume surge — 결측(None)은 미충족이다. 분모 1.0 안전 분모로
+        # 신규 상장주의 거래량이 그대로 배수가 되어 조건을 거꾸로 통과하던 결함(t52).
+        if volume_ratio is None or volume_ratio < _STAGE2_ENTRY_VOLUME_RATIO:
             continue
 
         # Condition 5: RS >= 70
