@@ -128,7 +128,7 @@ AC-SSG-015 RED: 항목 추가 전 `grep -c "t57\|SPEC-SECTOR-SMALL-GROUPS-001" C
 
 ## §E.4 Sync-phase Audit-Ready Signal
 
-- sync_commit_sha: pending-backfill-t57
+- sync_commit_sha: 531333b
 - sync_complete_at: 2026-12-04
 - 산출물: CHANGELOG.md(신규 블록 — 기존 줄 보존, 삭제 열 0), README-AI.md(excluded[] minor 확장 문단 추가, 삭제 열 0), progress.md 본 갱신, spec.md frontmatter 상태 전환(draft→in-progress는 run 첫 커밋 437e5da에, implemented→completed는 sync 커밋에)
 - CHANGELOG 중복 검사: `grep -c "SPEC-SECTOR-SMALL-GROUPS-001" CHANGELOG.md` = 1 (블록 1개)
