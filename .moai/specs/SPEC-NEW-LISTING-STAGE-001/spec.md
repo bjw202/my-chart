@@ -2,7 +2,7 @@
 id: SPEC-NEW-LISTING-STAGE-001
 title: "신규 상장주 포함 — 40주선이 없는 종목을 종목 응답에 넣고 Stage만 미분류(null)로 둔다"
 version: "0.1.1"
-status: in-progress
+status: completed
 created: 2026-12-03
 updated: 2026-12-03
 author: jw

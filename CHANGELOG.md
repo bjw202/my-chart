@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (신규 상장주 포함 — 40주선이 없는 종목을 종목 응답에 넣고 Stage만 미분류로 둔다 — SPEC-NEW-LISTING-STAGE-001, 카드 t49, 2026-12-03)
+
+- **계약 변경: `/api/stage/overview`의 `all_stocks`가 신규 상장 종목(40주선 없음)을 포함한다** — 지금까지 분류 불가 종목은 응답에서 통째로 빠져 거래대금·낙폭·과열 같은 다른 값이 계산되는데도 보이지 않았다(운영 DB 기준 22종목). 이제 `all_stocks[].stage`·`stage_detail`·`sma50`·`sma200`·`chg_1m`은 null을 허용하고, 해당 종목은 `stage: null`·`stage_detail: null`·`stage_missing_reason: "insufficient_history"`로 내려간다. `sma50`/`sma200`/`chg_1m`은 값이 없으면 0이 아니라 null이다(거짓 0 제거 — 분류된 종목의 값은 불변). null-stage 종목 수와 `distribution.unclassified_count`가 일치하고 `distribution`·`by_sector`·`stage2_pct`는 바뀌지 않는다. `rs_12m`은 0.0 유지다. 정수 Stage를 가정한 코드는 null 처리가 필요하다(REQ-NLS-001~007)
+- **종목 표가 미분류를 보여 준다** — Stage 칸은 `—` 배지 + "주봉 이력이 부족해 Stage를 분류할 수 없습니다" 툴팁("Snull" 없음), Stage·1M% 열 정렬에서 null 행은 오름·내림 어느 쪽에서도 맨 뒤, 정수 Stage 필터(1~4)에서 제외·"미분류" 분포 막대에서만 보인다. ChartGrid 등 다른 소비처는 `?? null` 경로로 null을 받는다(REQ-NLS-008~013)
+- **검증**: 기준선(병합 후 main ae70232·t48 포함 — 백엔드 4 failed·52 errors / 프런트 1,125 passed·수집 실패 1건 / tsc 두 설정 0건) 대비 백엔드 실패 집합은 기존 유지 + 레지스트리 flakiness 2건(단독 재실행 비재현), 프런트 1,132 passed(+신규 7), tsc 두 설정 0건. 동결 픽스처 BASE/AFTER 대조에서 분류된 297종목의 필드 차이 0·`stage2_candidates`는 `stage_missing_reason` 키 추가(전부 null) 외 동일·`distribution`·`by_sector` 바이트 동일·신규 24행 전부 null. 라이브 읽기 전용 실측(2026-12-02 주차): 응답 종목 수 2,515 → 2,537(+22), null-stage 집합이 독립 SQL 집합과 양방향 일치, 22종목 전원 RS 사유·close>0·배지·거래대금 지표 확보. 되돌림 RED 6건(백엔드 제외 분기·sma200, 프런트 Snull·TypeError·정렬 2·미분류 필터) 관측 뒤 복원
+- **알려진 한계**: 라이브 화면 확인은 병합 뒤 리더가 dev 서버 재시작 후 한다(이 카드는 서버를 띄우지 않았다). t48 골든 키 집합 시험은 `stage_missing_reason` 토큰 추가만으로 갱신(acceptance §C 예외 행). `/api/market` 500ms 경계 시험은 병렬 실행 부하에서 0.544s 관측 — 단독 실행 통과, 병합 뒤 CI 재확인 권장
+
 ### Added (섹터 단위 전환 — 대분류 29개와 중분류 161개를 화면에서 골라 그룹 순위·대장·쏠림을 보고, 종목 표도 같은 단위를 따른다 — SPEC-SECTOR-MINOR-GROUPS-001, 카드 t48, 2026-12-03)
 
 - **섹터 순위·종목 표·상세·스크리너가 그룹 단위를 고를 수 있다** — `/api/sectors/ranking`·`/api/stage/overview`·`/api/sectors/{name}/detail`에 `group_by=major|minor` 쿼리(기본 major)가 생기고, `minor`는 산업명(중) 161개를 그룹 키로 쓴다. 수익률·초과수익률·순위·순위 변화·구성원 수·RS 1개월 중앙값·방향·거래대금 대장·쏠림이 모두 요청한 단위로 계산되고, 벤치마크는 전체 유니버스 합이라 단위와 무관하다(REQ-SMG-001~005). `minor` 응답에는 `group_by` echo와 항목별 `parent_major`(소속 대분류)가 붙고, 응답 모델에 필드를 새로 선언하지 않아 **기본(major) 응답의 키·값은 이 SPEC 이전과 바이트 동일**하다(변경 전 코드로 캡처한 키 집합 골든 + 기존 STRIP_KEYS 단언 시험 4종이 기계적으로 보증 — REQ-SMG-004·010). 성능은 요청당 한 단위만 계산해 라이브 실측 minor/major 중앙값 비율 1.014배(상한 1.3배)다(REQ-SMG-009)

@@ -113,6 +113,8 @@
 | `frontend/src/components/StockExplorer/__tests__/StockTable.test.tsx`, `StockTable.m4.test.tsx` | 픽스처가 `Stage2Candidate`를 만들므로 타입 완화로 컴파일은 그대로다. `stage_detail` null 행 단언이 필요하면 추가만(기존 줄 불변) — M0에서 `grep` 후 확정 |
 | `frontend/src/types/__tests__/stage.test.ts`, `frontend/src/api/__tests__/stage.test.ts` | 계약 단언에 `stage: null` 케이스 추가만 |
 | `frontend/src/components/ChartGrid/__tests__/ChartGrid.integration.test.tsx` | `all_stocks`에 `stage: null` 1행 추가 케이스(AC-NLS-010) |
+| `tests/fixtures/golden/minor-groups/default-keysets.json`, `backend/tests/test_group_by_api.py::test_ac_smg_008_default_stage_overview_keys_equal_golden` | run M4에서 실제 깨짐이 관측됨 — `stage2_candidates_item_keys`·`all_stocks_item_keys` 목록에 `stage_missing_reason` 토큰 추가(정렬 위치 유지), note에 갱신 문구. counts·다른 키 목록은 불변. root_keys·distribution_keys·by_sector_item_keys는 깨지지 않았다(관측) |
+| `backend/tests/test_sector_explore_api.py::test_ac_sex_011_drawdown_only_new_key_and_rounding` | run M4에서 실제 깨짐이 관측됨 — `:146` 단언의 제외 집합에 `stage_missing_reason` 토큰 추가(t42 `weak_base` 추가 선례와 같은 방식 — 키 하나만 더한다, BASE_KEYS·나머지 단언 불변) |
 | `CHANGELOG.md` | sync가 쓴다 |
 
 동결 픽스처(24행 분류 불가)를 쓰고 `all_stocks`를 읽는 시험은 **영향 대상**이다: `test_price_badges_api.py`, `test_weak_base_api.py`, `test_value_leaders_api.py`, `tests/test_response_contract.py`, `tests/test_period_returns.py`, `tests/test_rsr_m4_rs1m_responses.py`, `tests/test_sag_m6_router_wiring.py`, `tests/test_sectors_bubble_market_contract.py`, `tests/test_m6_gap_closure.py`. M0에서 변경 전 통과를 확인하고 M1 직후 RED 파일을 목록화해 이 표에 줄 단위로 올린다(분류된 종목 부분집합으로 좁히기). 입력 DB에 분류 불가 행이 없어 불변인 시험: `test_sector_explore_api.py`, `test_data_freshness_api.py`(M0에서 재확인).
