@@ -232,6 +232,8 @@ def test_weak_base_fields_and_meta_ac008(tmp_path, monkeypatch) -> None:
         "rs_3m_change_min": 5.0,
         "sector_dir_flat_band": 1.0,
         "leader_floor": 50.0,
+        # t45 — 베이스 후보 대금 하한 추가(키만 더한다; 기존 키는 그대로).
+        "base_tv_floor": 10.0,
     }
 
     stocks = payload["all_stocks"]

@@ -19,6 +19,7 @@ import pytest
 from my_chart.analysis import trading_value_metrics as tvm
 from my_chart.analysis import weak_base
 from my_chart.analysis.weak_base import (
+    BASE_TV_FLOOR,
     BOX_WIDTH_MAX_PCT,
     DRAWDOWN_MAX_PCT,
     RS12M_STRONG_MIN,
@@ -216,6 +217,8 @@ def test_ac_wbl_003_no_leader_floor_literal_in_source() -> None:
         "rs_3m_change_min": RS3M_CHANGE_MIN,
         "sector_dir_flat_band": SECTOR_DIR_FLAT_BAND,
         "leader_floor": tvm.TvThresholds().leader_floor,
+        # t45 — 베이스 후보 대금 하한 추가(키만 더한다; 기존 키는 그대로).
+        "base_tv_floor": BASE_TV_FLOOR,
     }
 
 
@@ -281,31 +284,58 @@ def test_ac_wbl_004_box_from_collected_inputs(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 def test_ac_wbl_005_base_candidate_boundaries() -> None:
-    # 모든 조건 충족(경계 포함) → true
-    value, reason = judge_base_candidate(-20.0, "flat", 30.0, 5.0)
+    # 모든 조건 충족(경계 포함) → true. 대금은 하한 위 값(20억)을 쓴다(t45 5번째 인자).
+    value, reason = judge_base_candidate(-20.0, "flat", 30.0, 5.0, 20.0)
     assert value is True and reason is None
     # 하나라도 미달이면 false
-    assert judge_base_candidate(-19.9, "flat", 30.0, 5.0)[0] is False
-    assert judge_base_candidate(-20.0, "rising", 30.0, 5.0)[0] is False
-    assert judge_base_candidate(-20.0, "flat", 30.1, 5.0)[0] is False
-    assert judge_base_candidate(-20.0, "flat", 30.0, 4.9)[0] is False
+    assert judge_base_candidate(-19.9, "flat", 30.0, 5.0, 20.0)[0] is False
+    assert judge_base_candidate(-20.0, "rising", 30.0, 5.0, 20.0)[0] is False
+    assert judge_base_candidate(-20.0, "flat", 30.1, 5.0, 20.0)[0] is False
+    assert judge_base_candidate(-20.0, "flat", 30.0, 4.9, 20.0)[0] is False
     # 결측 전파 — 우선순위 순서대로 이유 코드
-    assert judge_base_candidate(None, "flat", 30.0, 5.0) == (
+    assert judge_base_candidate(None, "flat", 30.0, 5.0, 20.0) == (
         None, weak_base.REASON_MISSING_DRAWDOWN)
-    assert judge_base_candidate(-20.0, None, 30.0, 5.0) == (
+    assert judge_base_candidate(-20.0, None, 30.0, 5.0, 20.0) == (
         None, weak_base.REASON_MISSING_SLOPE)
-    assert judge_base_candidate(-20.0, "flat", None, 5.0) == (
+    assert judge_base_candidate(-20.0, "flat", None, 5.0, 20.0) == (
         None, weak_base.REASON_MISSING_BOX)
-    assert judge_base_candidate(-20.0, "flat", 30.0, None) == (
+    assert judge_base_candidate(-20.0, "flat", 30.0, None, 20.0) == (
         None, weak_base.REASON_MISSING_RS3M)
+
+
+def test_t45_base_tv_floor_boundary_and_missing() -> None:
+    """t45 — 베이스 후보 5일 평균 거래대금 하한(10억, 경계 포함)·결측 3상태.
+
+    `>=` 경계 포함은 무너진 옛 주도주의 leader_floor 관례와 같다. 대금 결측은
+    무너진 옛 주도주와 같은 REASON_MISSING_AVG_TV 로 null+사유를 돌려준다.
+    """
+    assert BASE_TV_FLOOR == 10.0
+    # 9.9억 → 미달 False, 10억 → 경계 포함 True
+    assert judge_base_candidate(-20.0, "flat", 30.0, 5.0, 9.9)[0] is False
+    value, reason = judge_base_candidate(-20.0, "flat", 30.0, 5.0, 10.0)
+    assert value is True and reason is None
+    # 대금 결측 → (None, missing_avg_tv)
+    assert judge_base_candidate(-20.0, "flat", 30.0, 5.0, None) == (
+        None, weak_base.REASON_MISSING_AVG_TV)
+    # 결측 우선순위 — 대금이 결측이어도 앞 조건 결측이 먼저다
+    assert judge_base_candidate(None, "flat", 30.0, 5.0, None) == (
+        None, weak_base.REASON_MISSING_DRAWDOWN)
+    assert judge_base_candidate(-20.0, "flat", 30.0, None, None) == (
+        None, weak_base.REASON_MISSING_RS3M)
+
+
+def test_t45_base_tv_floor_reversal_guard() -> None:
+    """t45 대조 단언 — 대금 조건을 빼면 9.9억 케이스가 true 로 바뀐다(RED 근거)."""
+    assert judge_base_candidate(-20.0, "flat", 30.0, 5.0, 9.9)[0] is False
+    # 조건이 없어지면 같은 입력이 true — 이 시험은 되돌림 RED 관측의 대조군이다.
 
 
 def test_ac_wbl_005_reversal_guard_slope_check_removed() -> None:
     """대조 단언 — slope 검사를 제거하면 rising 케이스가 true 로 바뀐다(RED 근거)."""
-    value, _ = judge_base_candidate(-20.0, "rising", 30.0, 5.0)
+    value, _ = judge_base_candidate(-20.0, "rising", 30.0, 5.0, 20.0)
     assert value is False
     # slope_state 가 None(결측)인데 제거하면 다른 조건만으로 판정되어 RED 가 된다.
-    v_none, reason_none = judge_base_candidate(-20.0, None, 30.0, 5.0)
+    v_none, reason_none = judge_base_candidate(-20.0, None, 30.0, 5.0, 20.0)
     assert v_none is None and reason_none == weak_base.REASON_MISSING_SLOPE
 
 

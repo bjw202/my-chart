@@ -18,7 +18,11 @@ function chipTitle(thresholds: Record<string, number>, listId: WeakBaseListId): 
   if (listId === 'collapsed') {
     return `13주 전 RS ≥ ${strong} → 지금 RS < ${weak}, 5일 평균 거래대금 ≥ ${thresholds.leader_floor}억`
   }
-  return `52주 고점 대비 ${dd}% 이하, 30주선 평평, 13주 박스 폭 ≤ ${box}%, RS3M 변화 ≥ +${rs3m}`
+  // t45 — 베이스 후보에도 5일 평균 거래대금 하한(base_tv_floor)이 판정 조건이다.
+  // 이전 응답에는 이 키가 없으므로, 없으면 대금 조건을 붙이지 않는다.
+  const tv = thresholds.base_tv_floor
+  const tvPart = tv != null ? `, 5일 평균 거래대금 ≥ ${tv}억` : ''
+  return `52주 고점 대비 ${dd}% 이하, 30주선 평평, 13주 박스 폭 ≤ ${box}%, RS3M 변화 ≥ +${rs3m}${tvPart}`
 }
 
 export function WeakBaseListBar({

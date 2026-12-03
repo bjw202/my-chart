@@ -78,6 +78,7 @@ const THRESHOLDS = {
   rs_3m_change_min: 5,
   sector_dir_flat_band: 1,
   leader_floor: 50,
+  base_tv_floor: 10,  // t45 — 베이스 후보 5일 평균 거래대금 하한
 }
 
 function makeData(overrides: Partial<StageOverviewResponse> = {}): StageOverviewResponse {
@@ -284,6 +285,31 @@ describe('StockExplorer — 약세·베이스 목록 칩 배선 (부모 렌더)'
     await user.click(screen.getByTestId('weak-base-chip-base'))
     const th = screen.getByTestId('stock-table').querySelector('[data-col-key="wb_drawdown"]')
     expect(th?.getAttribute('title')).toContain('-25')
+  })
+
+  // t45 — 베이스 칩 설명도 대금 하한을 메타(base_tv_floor)에서만 안다.
+  it('베이스 칩 설명은 메타의 base_tv_floor로 대금 하한을 보인다(t45)', async () => {
+    vi.mocked(fetchStageOverview).mockResolvedValue(makeData({
+      weak_base_thresholds: { ...THRESHOLDS, base_tv_floor: 12 },
+    }))
+    render(<AnalysisParamsProvider><DataLoadProvider><StockExplorer /></DataLoadProvider></AnalysisParamsProvider>)
+    await waitFor(() => expect(screen.getByText('무너진종목')).toBeInTheDocument())
+    const title = screen.getByTestId('weak-base-chip-base').getAttribute('title') ?? ''
+    expect(title).toContain('5일 평균 거래대금 ≥ 12억')
+  })
+
+  // t45 — 이전 응답(키 없음)에서는 대금 조건을 붙이지 않는다(undefined 노출 금지).
+  it('base_tv_floor가 없는 메타면 베이스 칩 설명에 대금 조건을 붙이지 않는다(t45)', async () => {
+    const rest: Record<string, number> = { ...THRESHOLDS }
+    delete rest.base_tv_floor
+    vi.mocked(fetchStageOverview).mockResolvedValue(makeData({
+      weak_base_thresholds: rest,
+    }))
+    render(<AnalysisParamsProvider><DataLoadProvider><StockExplorer /></DataLoadProvider></AnalysisParamsProvider>)
+    await waitFor(() => expect(screen.getByText('무너진종목')).toBeInTheDocument())
+    const title = screen.getByTestId('weak-base-chip-base').getAttribute('title') ?? ''
+    expect(title).not.toContain('거래대금')
+    expect(title).not.toContain('undefined')
   })
 
   // 예외 행 7(acceptance §2.3) — 메타가 없는 응답에서 칩 바가 안전하게 숨는다.

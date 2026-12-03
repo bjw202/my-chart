@@ -574,7 +574,8 @@ def _apply_weak_base_fields(response, weekly_db_path: str) -> None:
             avg_tv = stock.avg_tv_5d.value
             slope = stock.weekly30.slope_state.value if stock.weekly30 is not None else None
             coll_v, coll_r = judge_collapsed_leader(rs13, rs_now, avg_tv, floor)
-            base_v, base_r = judge_base_candidate(dd, slope, box, rs3m)
+            # t45 — 베이스 판정에도 같은 출처의 5일 평균 대금을 넘긴다(무너진 판정과 같은 값).
+            base_v, base_r = judge_base_candidate(dd, slope, box, rs3m, avg_tv)
             stock.weak_base = WeakBaseModel(
                 rs_12m_13w_ago=WeakValueModel(
                     value=rs13, reason=None if rs13 is not None else REASON_MISSING_RS_13W),

@@ -8,11 +8,13 @@
   ``TvThresholds.leader_floor`` 를 읽는다(새 상수 없음 — REQ-WBL-003).
 * 베이스 후보(base_candidate): 낙폭(D4 −20% 이하) + 30주선 평평(S2
   ``slope_state == "flat"`` 재사용) + 13주 박스 폭(D2 30% 이내) + RS 3개월
-  등급 13주 전 대비 +5포인트 이상(D5).
+  등급 13주 전 대비 +5포인트 이상(D5) + 5일 평균 거래대금 하한
+  (``BASE_TV_FLOOR`` — 무너진 옛 주도주의 ``leader_floor`` 와 별도 상수, t45).
 
 설계 규율:
 
-* REQ-WBL-008 — 임계값은 이 모듈의 상수 한 곳에만 있다(여섯 개). 거래대금 하한은
+* REQ-WBL-008 — 임계값은 이 모듈의 상수 한 곳에만 있다(여섯 개 + t45 의
+  ``BASE_TV_FLOOR``). 무너진 옛 주도주의 거래대금 하한은
   ``trading_value_metrics.TvThresholds.leader_floor`` 를 읽고, 메타에는 그 값을
   그대로 복사해 싣는다(상수 두 곳 발산 방지).
 * REQ-WBL-002 — "13주 전"은 달력 91일이 아니라 정규 주간 격자(``compute_weekly_grid``)
@@ -33,7 +35,8 @@ from my_chart.analysis.weekly_grid import compute_weekly_grid
 from my_chart.analysis.trading_value_metrics import TvThresholds
 
 # ---------------------------------------------------------------------------
-# REQ-WBL-008 — 임계값 상수 (이 한 곳에만 있다; 거래대금 하한은 leader_floor 재사용)
+# REQ-WBL-008 — 임계값 상수 (이 한 곳에만 있다; 무너진 옛 주도주의 거래대금 하한은
+# leader_floor 재사용, 베이스 후보의 대금 하한은 BASE_TV_FLOOR 별도 상수 — t45)
 # ---------------------------------------------------------------------------
 
 RS12M_STRONG_MIN = 85.0      # 무너진: 13주 전 RS_12M_Rating >= 85 (경계 포함)
@@ -41,6 +44,7 @@ RS12M_WEAK_MAX = 60.0        # 무너진: 기준일 RS_12M_Rating < 60 (미포�
 DRAWDOWN_MAX_PCT = -20.0     # 베이스: 52주 고점 대비 낙폭 <= -20 (경계 포함)
 BOX_WIDTH_MAX_PCT = 30.0     # 베이스: 13주 박스 폭 <= 30 (경계 포함)
 RS3M_CHANGE_MIN = 5.0        # 베이스: RS_3M_Rating 13주 전 대비 +5 이상 (경계 포함)
+BASE_TV_FLOOR = 10.0         # 베이스: 5일 평균 거래대금 >= 10억 (경계 포함; t45 — leader_floor 와 별도 상수)
 SECTOR_DIR_FLAT_BAND = 1.0   # 섹터 방향: 중앙값 차의 절댓값 <= 1.0 이면 flat (경계 포함)
 
 GRID_STEPS_BACK = 13         # "13주 전" = 정규 격자 13칸 전 (REQ-WBL-002)
@@ -72,6 +76,8 @@ def weak_base_thresholds() -> dict:
         "drawdown_max_pct": DRAWDOWN_MAX_PCT,
         "box_width_max_pct": BOX_WIDTH_MAX_PCT,
         "rs_3m_change_min": RS3M_CHANGE_MIN,
+        # t45 — 베이스 후보 대금 하한(leader_floor 와 별도 상수)
+        "base_tv_floor": BASE_TV_FLOOR,
         "sector_dir_flat_band": SECTOR_DIR_FLAT_BAND,
         # TvThresholds.leader_floor 의 복사본(상수 두 곳 발산 방지 — 응답 메타는 그대로 싣는다)
         "leader_floor": leader_floor_threshold(),
@@ -156,11 +162,15 @@ def judge_base_candidate(
     slope_state_val: Optional[str],
     box_width_pct: Optional[float],
     rs3m_change: Optional[float],
+    avg_tv_5d: Optional[float],
 ) -> Judgment:
-    """베이스 후보 — 낙폭 ≤ −20 AND ``flat`` AND 박스 ≤ 30 AND RS3M 변화 ≥ +5.
+    """베이스 후보 — 낙폭 ≤ −20 AND ``flat`` AND 박스 ≤ 30 AND RS3M 변화 ≥ +5
+    AND 5일 평균 거래대금 ≥ ``BASE_TV_FLOOR`` (t45; 무너진 옛 주도주의
+    ``leader_floor`` 와 별도 하한).
 
     입력 하나라도 결측이면 ``(None, 이유)`` (REQ-WBL-007). 모든 비교는
-    이상/이하로 경계값을 포함한다. 결측 우선순위: 낙폭 → 기울기 → 박스 → RS3M 변화.
+    이상/이하로 경계값을 포함한다. 결측 우선순위: 낙폭 → 기울기 → 박스 →
+    RS3M 변화 → 5일대금(무너진 옛 주도주와 같은 ``REASON_MISSING_AVG_TV``).
     """
     if drawdown_pct is None:
         return None, REASON_MISSING_DRAWDOWN
@@ -170,11 +180,14 @@ def judge_base_candidate(
         return None, REASON_MISSING_BOX
     if rs3m_change is None:
         return None, REASON_MISSING_RS3M
+    if avg_tv_5d is None:
+        return None, REASON_MISSING_AVG_TV
     ok = (
         float(drawdown_pct) <= DRAWDOWN_MAX_PCT
         and slope_state_val == "flat"
         and float(box_width_pct) <= BOX_WIDTH_MAX_PCT
         and float(rs3m_change) >= RS3M_CHANGE_MIN
+        and float(avg_tv_5d) >= BASE_TV_FLOOR
     )
     return ok, None
 
