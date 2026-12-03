@@ -2,7 +2,7 @@
 id: SPEC-STAGE-EARLY-SLOPE-001
 title: "Stage 2 Early는 장기선이 가파르게 내려가면 Stage 2에서 뺀다 — 기본 분기 기울기 문턱"
 version: "0.2.0"
-status: in-progress
+status: completed
 created: 2026-12-03
 updated: 2026-12-04
 author: jw
