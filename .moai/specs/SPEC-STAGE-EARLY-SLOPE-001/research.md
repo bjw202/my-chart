@@ -79,6 +79,18 @@ Stage 2 총수 변화: 30주 571 → 307(가) / 228(나), 40주 393 → 316(가)
 
 주의: 계산에서 "Early 유지 + 경고"는 stage·detail이 현재와 같다(경고는 표시 계층 문제). 새 세부명은 계산에서 `Stage 4 Rebound`(가칭)다.
 
+### §4.1 합계 근거 재측정 (2026-12-04, 읽기 전용)
+
+스크립트 `evidence/row_counts_12-03.py`(운영 DB `mode=ro`, 기준일 2026-12-03) 출력 원문:
+
+```
+date 2026-12-03
+30주 loaded=2537 SMA10/SMA40 None=11 slope None(SMA 있음)=14 분류대상=2512
+40주 loaded=2537 SMA10/SMA40 None=22 slope None(SMA 있음)=0 분류대상=2515
+```
+
+`dist_overlay_12-03.py`를 같은 날 다시 실행해 §4의 분포 숫자(30주 S2 307·S4 2140, 40주 S2 316·S4 2117 등)가 그대로 재현됨을 확인했다. `classify_all`(`stage_classifier.py` 263-281행)은 로드된 모든 행을 `classify_stage`에 넣으므로 합계가 2537이다. 섹터 집계(`sector_metrics._build_member`)는 SMA10·SMA40이 있는 행만 분류하므로 30주 2526·40주 2515이며, 30주 기울기 None 14행은 `classify_stage`가 0.0으로 접어 분류한다.
+
 ## §5 부수 발견 — 기울기 0(결측 의심)
 
 리더 가설: 40주 로더 `float(r[4] or 0.0)`(줄 229)이 NULL 기울기를 0.0으로 접어 "평평함(Stage 1)"으로 판정한다. 운영 DB 12-03 측정(`evidence/null_slope_12-03.py`):

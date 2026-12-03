@@ -1,6 +1,6 @@
 # SPEC-STAGE-EARLY-SLOPE-001 실행 계획
 
-> 요구사항 원문은 `spec.md` §3, 검증은 `acceptance.md`, 조사 근거는 `research.md`. plan 단계 산출물이며 코드를 바꾸지 않았다. **결정 D1~D6은 사용자 확정 전이다(`spec.md` §5). 아래는 권장안 전제다.** run은 같은 웨이브의 t51·t52가 main에 병합된 뒤 시작한다. 모든 파일·줄 사실은 병합 main 기준으로 M0에서 다시 확인한다(§G).
+> 요구사항 원문은 `spec.md` §3, 검증은 `acceptance.md`, 조사 근거는 `research.md`. plan 단계 산출물이며 코드를 바꾸지 않았다. **결정 D1~D6은 2026-12-04 확정되었다(`spec.md` §5).** run은 같은 웨이브의 t51·t52가 main에 병합된 뒤 시작한다. 모든 파일·줄 사실은 병합 main 기준으로 M0에서 다시 확인한다(§G).
 
 ## §A 맥락
 
@@ -19,7 +19,7 @@
 |---|---|
 | 우선순위 1~4 조건·상수 (`stage_classifier.py` 23-29행, 86-145행) | REQ-ESL-004 |
 | `classify_stage`·`classify_stage_or_none` 시그니처 | 호출처 다수(research §6) |
-| `_load_stocks_for_classification`의 40주 NULL 접힘 (229행) | D5 — 별도 카드 |
+| `_load_stocks_for_classification`의 40주 NULL 접힘 (229행) | 결정 D5 — 별도 카드 |
 | `my_chart/analysis/stage_ma.py` | 30주 기울기 계산 불변 |
 | `price_badges.py`, `stage_service.py`, `sector_*`, `screen_service.py` | 분류기를 따라 자동 변화. 코드 수정 없음(REQ-ESL-009) |
 | `frontend/src/**` (소스) | REQ-ESL-011. 시험만 추가 |
@@ -55,7 +55,6 @@ t51(Sector Analysis 대분류 표 노출)은 이 SPEC의 파일과 겹치지 않
 - `git log --oneline -8`로 t51·t52 병합을 확인하고 병합 main에서 `stage_classifier.py` 기본 분기 줄·상수 블록을 다시 읽는다. research §1의 줄 번호를 갱신한다.
 - 기준선 측정: `.venv/bin/python -m pytest tests backend/tests -q -p no:cacheprovider` 실패 집합이 `/Users/byunjungwon/Dev/my-project-01/my_chart/.moai/state/verify/9fda51a9-w6/t50-fail-set.txt`(실패 4·오류 52)와 같은지, vitest 1154 통과, tsc app·test 오류 수를 측정해 `progress.md`에 기록(AC-014 기준선).
 - 영향 시험 확정: acceptance §3의 후보 파일을 하나씩 돌려 "새 분기를 넣었을 때 깨질" 단언을 실제로 찾는다(분기를 넣은 뒤가 아니라 넣기 전에 fixture의 `close>SMA40 & slope<-0.10` 해당 여부를 grep).
-- D1~D6 확정 결과를 spec §5에 반영한다(manager-spec 재위임).
 
 ### M1 — RED: 단위 시험 (`tests/test_stage_classifier.py`)
 
@@ -73,7 +72,7 @@ t51(Sector Analysis 대분류 표 노출)은 이 SPEC의 파일과 겹치지 않
 
 ### M4 — 운영 DB 분포 재현 (읽기 전용)
 
-- AC-ESL-013(run-time 증거 항목): `evidence/dist_overlay_12-03.py`와 같은 루프(규칙 덧씌우기 제거, 변경된 `classify_stage` 사용)를 다시 실행해 30주 S2 307·S4 2140, 40주 S2 316·S4 2117과 같은지 비교한다(권장안 기준). 12-03 DB를 `mode=ro`로만 연다. 값이 다르면 원인을 적는다.
+- AC-ESL-013(run-time 증거 항목): `evidence/dist_overlay_12-03.py`와 같은 루프(규칙 덧씌우기 제거, 변경된 `classify_stage` 사용)를 다시 실행해 30주 S2 307·S4 2140, 40주 S2 316·S4 2117과 같은지 비교한다. 12-03 DB를 `mode=ro`로만 연다. 값이 다르면 원인을 적는다.
 
 ### M5 — 정리·검증
 
@@ -106,4 +105,4 @@ run 첫 마일스톤(M0)에서 t51·t52가 main에 병합된 뒤의 파일·줄�
 > 장기선(30주 또는 40주)이 16주 전보다 10% 넘게 내려간 종목은, 종가가 장기선 위에 있어도 더 이상 `Stage 2 Early`가 아니다. `stage=4`, `stage_detail="Stage 4 Rebound"`로 내려간다(하락 추세 안의 반등). 기울기가 -10%보다 완만한 종목은 지금과 같다(`Stage 2 Early` 유지).
 > 영향: ① Stage 2 개수가 줄고 Stage 4가 는다(12-03 운영 DB 기준 30주 Stage 2 571→307, 40주 393→316). ② 섹터 Stage 2 %가 같은 규칙으로 줄어든다. ③ Stage 2 진입 후보에서 해당 종목이 빠진다. ④ 응답 키 집합은 그대로이고 `stage_detail`에 새 문자열이 나타난다. ⑤ 기울기 자체는 기존 `stage_basis.sma40_slope_pct`(%)로 읽는다.
 > 이전 판정을 유지하고 싶은 소비자는 `stage==4`이면서 `stage_detail=="Stage 4 Rebound"`인 행을 이전의 Stage 2 Early로 되돌려 읽으면 된다.
-> (확정 값은 D1~D6 사용자 결정 후 갱신)
+> (D1~D6 확정 내용 반영 완료: 2026-12-04)

@@ -1,6 +1,6 @@
 # SPEC-STAGE-EARLY-SLOPE-001 인수 기준 (acceptance)
 
-> 요구사항은 `spec.md` §3, 계획은 `plan.md`. D1~D6이 사용자 확정 전이라 AC는 **작업자 권장안**(D1 (가) Early 유지, D2 `Stage 4 Rebound`, D3 -10%, D4 동시, D5 제외, D6 노출 안 함)을 전제로 쓰였다. 줄 번호·파일 사실은 병합 main 기준으로 M0에서 다시 확인한다(plan §G). 모든 AC는 "되돌림" 한 줄을 갖는다: run은 그 한 줄을 실제로 되돌려 시험이 **RED가 되는 것을 관측**한 뒤 복구하고 GREEN을 확인해 `progress.md` §E.2에 출력 원문을 남긴다(교훈 #9).
+> 요구사항은 `spec.md` §3, 계획은 `plan.md`. 결정 D1~D6은 2026-12-04 확정되었다(Early 유지 -10~-5%, `Stage 4 Rebound`, 문턱 -10%, 30주·40주 동시, 기울기 0 제외, 응답 노출 없음). 줄 번호·파일 사실은 병합 main 기준으로 M0에서 다시 확인한다(plan §G). 모든 AC는 "되돌림" 한 줄을 갖는다: run은 그 한 줄을 실제로 되돌려 시험이 **RED가 되는 것을 관측**한 뒤 복구하고 GREEN을 확인해 `progress.md` §E.2에 출력 원문을 남긴다(교훈 #9).
 >
 > 분류기 입력 키는 `SMA40_slope`다(30주도 같은 키에 16칸 기울기가 들어 있다). 합성 행의 기울기는 비율(-0.21 = -21%).
 
@@ -18,9 +18,9 @@
 - Then `-0.10`과 `-0.0999`는 `(2, "Stage 2 Early")`, `-0.1001`은 `(4, "Stage 4 Rebound")`.
 - 되돌림: 비교 `<`를 `<=`로 바꾼다 → `-0.10` 행이 RED.
 
-**AC-ESL-003 — -10%~-5% 구간은 Early 유지 (D1 (가))** (REQ-ESL-003)
+**AC-ESL-003 — -10%~-5% 구간은 Early 유지 (결정 D1)** (REQ-ESL-003)
 - Given 같은 입력, `sma40_slope=-0.07`.
-- Then `(2, "Stage 2 Early")`. (D1이 (나)로 확정되면 이 AC를 `(1, "Stage 1")`로 바꾸고 두 번째 문턱 상수 시험을 AC-003 안에 병합한다 — AC 수가 Tier M 상한 16이므로 추가하지 않고 병합한다. manager-spec 재위임.)
+- Then `(2, "Stage 2 Early")`.
 - 되돌림: 문턱 상수를 `-0.05`로 바꾼다 → RED.
 
 **AC-ESL-004 — 종가가 장기선 아래이면 기울기와 무관하게 기존 결과** (REQ-ESL-005)
@@ -61,6 +61,7 @@
 **AC-ESL-010 — 섹터 Stage 2 %가 Rebound를 뺀다** (REQ-ESL-009)
 - Given 같은 섹터에 종목 4개(정식 Stage 2 1, Early 완만 1, Rebound 1, Stage 4 1), `get_sector_detail`(소분류 `stage2_pct`)과 `sector_metrics` 집계.
 - Then `stage2_pct`=50.0(4개 중 2개). Rebound를 포함하면 75.0이다.
+- 집계 경로: `_aggregate_members`(`sector_metrics.py` 370행)에 `_Member.stage2`(`_build_member`, 340-342행: SMA10·SMA40이 모두 있으면 `classify_stage(...).stage == 2`, 하나라도 None이면 `None`)를 넣는다. 구성: 같은 섹터 멤버 5개 — 정식 Stage 2 1, Early 완만(slope -0.07) 1, Rebound(slope -0.21) 1, Stage 4 1, SMA40 None 1. Then `stage2_pct == 50.0`(단위 %, 0~100; 분모는 `stage2`가 None이 아닌 4개, 분자는 정식 Stage 2와 Early 완만 2개 — 정의는 `sector_metrics.py` 476행 `sum(True)/len(valid)*100`). 변경 전에는 Rebound도 Early라 3/4 = 75.0이다. SMA40 None 멤버가 분모에서 빠지는지(5로 나누면 40.0)도 같은 시험에서 단언한다.
 - 되돌림: 분류기 복원 → 75.0이라 RED.
 - 새 prop·새 응답 필드가 없으므로 부모 컨테이너 렌더 시험은 해당 없음(REQ-ESL-013).
 
@@ -73,15 +74,15 @@
 
 ### 불변·운영 DB
 
-**AC-ESL-012 — 기울기 0·NULL 접힘 불변 (D5)** (REQ-ESL-012)
+**AC-ESL-012 — 기울기 0·NULL 접힘 불변 (결정 D5)** (REQ-ESL-012)
 - Given 합성 40주 DB에서 `SMA40_Trend_4M` NULL인 종목(SMA10·SMA40 존재). 관측 지점은 `classify_all`이 아니라 로더 행과 `classify_stage_or_none`이다(`classify_stage` 안에서도 None이 0.0으로 접히므로 `classify_all` 결과는 로더 변경에 반응하지 않는다).
 - Then `_load_stocks_for_classification`이 돌려준 행의 `SMA40_slope == 0.0`(40주 접힘). 같은 종목을 30주 로더로 읽으면 `SMA40_slope is None`이고 `classify_stage_or_none`이 `(None, None)`. (`tests/test_stage_ma.py` 338-350행의 비대칭 시험과 겹치는 characterization이며 이 SPEC의 변경이 이 비대칭을 건드리지 않음을 새 파일에서 한 번 더 못 박는다.)
 - 되돌림: 40주 로더 `float(r[4] or 0.0)`(229행)를 `r[4]`로 바꾼다 → 행의 `SMA40_slope`가 `None`이 되어 `== 0.0` 단언이 RED.
 
 **AC-ESL-013 — 12-03 운영 DB 분포 재현 (run-time 증거 항목, repo 시험 아님)** (REQ-ESL-001, 006)
 - 이 AC는 repo의 pytest 파일이 아니라 `progress.md` §E.2에 출력 원문을 남기는 측정이다. `tests/conftest.py`가 DB 경로를 존재하지 않는 임시 경로로 돌리고 워크트리에는 `Output/stock_data_weekly.db`가 없어서, 운영 DB를 읽는 시험은 hermetic 시험 규칙과 충돌한다.
-- Given 기본 체크아웃의 운영 `stock_data_weekly.db`(`mode=ro`), 기준일 2026-12-03. 계산은 `evidence/dist_overlay_12-03.py`와 같은 루프(SMA40·기울기 None 행은 건너뛰고 `classify_stage`를 호출, 규칙 덧씌우기 부분만 제거해 변경된 `classify_stage`를 그대로 사용)로 한다. `classify_all`을 쓰면 SMA NULL 행까지 분류되어 30주 합계가 2512가 아니라 2526 근처가 되므로 쓰지 않는다.
-- Then 30주: S1 42·S2 307·S3 23·S4 2140(Early 208), 40주: S1 42·S2 316·S3 40·S4 2117(Early 202). 합계는 변경 전 분류 종목 수와 같다(30주 2512, 40주 2515). 숫자는 research §4 출력과 같다(D1~D3가 권장안일 때).
+- Given 기본 체크아웃의 운영 `stock_data_weekly.db`(`mode=ro`), 기준일 2026-12-03. 계산은 `evidence/dist_overlay_12-03.py`와 같은 루프(SMA10 또는 SMA40이 None인 행, 그리고 30주에서 SMA가 있으나 `SMA40_slope`가 None인 행은 건너뛰고 `classify_stage`를 호출, 규칙 덧씌우기 부분만 제거해 변경된 `classify_stage`를 그대로 사용)로 한다. `classify_all`은 로드된 모든 행(12-03 기준 30주·40주 모두 2537행)을 분류하므로 합계가 2512·2515와 다르다 — 쓰지 않는다. 2512·2515의 근거: 2026-12-03 로드 2537행 중 30주는 SMA10/SMA40 None 11 + 기울기 None(SMA 있음) 14를 빼 2512, 40주는 SMA None 22를 빼 2515(`evidence/row_counts_12-03.py` 출력, research §4.1).
+- Then 30주: S1 42·S2 307·S3 23·S4 2140(Early 208), 40주: S1 42·S2 316·S3 40·S4 2117(Early 202). 합계는 변경 전 분류 종목 수와 같다(30주 2512, 40주 2515). 숫자는 research §4 출력과 같다.
 - 되돌림: 문턱을 `-0.05`로 바꾼다 → 숫자가 달라져 불일치(측정형이라 RED 대신 "숫자 불일치"를 관측해 §E.2에 적는다).
 
 ### 품질 게이트
@@ -124,8 +125,8 @@
 | `tests/test_sector_metrics.py`, `tests/test_sector_aggregation.py`, `tests/test_aggregation_fixture.py`, `tests/test_sag_m6_router_wiring.py` | 중간 | `stage2_pct`·`stage2` 비율 단언 |
 | `tests/test_golden_baseline.py` | 중간 | 분포 숫자를 고정한 `stage-overview.json` 골든이 있다면 `stage2`·`stage4` 수 |
 | `backend/tests/test_stage_service.py`, `backend/tests/test_stage_30w_api.py` | 중간 | `distribution`·`all_stocks[].stage_detail` 단언 |
-| `backend/tests/test_sector_detail_service.py`, `backend/tests/test_sector_explore_api.py`, `backend/tests/test_group_by_api.py`, `backend/tests/test_weak_base_api.py` | 낮음~중간 | 소분류 `stage2_pct`·`stage_detail` 단언. **응답 키 집합 단언은 키가 늘지 않으므로 영향 없음** (D6 권장안 기준) |
-| `backend/tests/test_price_badges_api.py` (`PBG_STRIP_KEYS`) | 없음 | 새 키 없음(D6). D6이 "노출"로 바뀌면 키 집합 단언이 바뀐다 |
+| `backend/tests/test_sector_detail_service.py`, `backend/tests/test_sector_explore_api.py`, `backend/tests/test_group_by_api.py`, `backend/tests/test_weak_base_api.py` | 낮음~중간 | 소분류 `stage2_pct`·`stage_detail` 단언. **응답 키 집합 단언은 키가 늘지 않으므로 영향 없음** (결정 D6) |
+| `backend/tests/test_price_badges_api.py` (`PBG_STRIP_KEYS`) | 없음 | 새 키 없음(결정 D6) |
 | `tests/test_market_api.py`, `tests/test_sector_transitions_rank_alignment.py` | 중간 | 둘 다 위 grep에 걸린다. 후자는 전환 감지(`stage2_delta`)·순위 정렬 단언이라 plan R2와 직결 — 새 규칙으로 기준일마다 재계산되는지 M0에서 확인 |
 | `tests/fixtures/golden/minor-groups/*`, `tests/fixtures/golden/pre-sector-ux/*` | 중간 | 골든 JSON 안의 `stage`·`stage2_pct` 값. 파일명은 M0에서 확정 |
 | `frontend/src/**/__tests__/*` (research §6의 목록) | 낮음 | 응답을 목킹한 시험이라 분류기 변경에 영향 없음 |
