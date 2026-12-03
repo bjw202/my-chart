@@ -7,6 +7,12 @@ volume_ratio 를 숫자로 내보내지 않는다. sector_advanced 의 AC-SAG-02
 * volume_ratio = None + volume_ratio_missing_reason = "insufficient_history"
 * 진입 후보(volume 급증 조건)는 volume_ratio 가 None 이면 미충족으로 본다
 
+t59 정정(2026-12-04 결정) — t52 가 거래정지 종목까지 덮어썼다. 12-03 null 83개 중
+VolumeSMA10 NULL(진짜 신규 상장)은 6개뿐이고 77개는 VolumeSMA10=0(거래정지)이다.
+* VolumeSMA10 NULL → None + "insufficient_history"(t52 규칙 유지)
+* VolumeSMA10 ≤ 0 이고 Volume ≤ 0(또는 NULL, 거래정지) → 0.0 + 사유 없음(병합 전 표시)
+* VolumeSMA10 ≤ 0 이고 Volume > 0(재개 직후) → None + "insufficient_history" 유지
+
 고치기 전 관측(2026-12-03, .moai/state/verify/t52/repro_before.out):
 신규상장 volume_ratio=1,657,078.0 · 신규상장2=2,423,265.0 — 거래량 그 자체가
 배수로 나왔고 둘 다 진입 후보에 들어갔다.
@@ -81,7 +87,16 @@ def _make_db(extra_vol_sma10_zero: bool = False) -> str:
         _row("신규상장2", 30.0, 2_423_265.0, None, 29.0, 27.0),
     ]
     if extra_vol_sma10_zero:
+        # 재개 직후 모사: 평균이 0인데 당일 거래량 > 0 → 결측 사유 유지(t59)
         rows.append(_row("평균제로", 70.0, 900_000.0, 0.0, 68.0, 66.0))
+        # 거래정지 모사: 평균도 0, 당일 거래량도 0 → 0.0 으로 돌아간다(t59)
+        rows.append(_row("거래정지", 70.0, 0.0, 0.0, 68.0, 66.0))
+        # 거래량 NULL 도 0 으로 접혀 거래정지 취급이다(t59 결정 "또는 NULL").
+        # 평균은 0 이므로 NULL 이 아니다 — 이름을 정정했다(리더 검토 46fa565).
+        rows.append(_row("거래정지거래량NULL", 70.0, None, 0.0, 68.0, 66.0))
+        # 평균 자체가 없는 신규 상장에 당일 거래량 0 — 평균 NULL 은 거래량과
+        # 무관하게 결측 사유를 유지한다(리더 검토 정정, 2026-12-04 결정).
+        rows.append(_row("신규상장거래0", 40.0, 0.0, None, 38.0, 36.0))
     conn.executemany(
         "INSERT INTO stock_prices VALUES (" + ",".join("?" * 33) + ")", rows)
     for name in {r[0] for r in rows}:
@@ -112,13 +127,34 @@ def test_volratio_null_all_stocks_null_with_reason() -> None:
     assert by_name["정상"].volume_ratio_missing_reason is None
 
 
-def test_volratio_zero_denominator_also_null() -> None:
-    """VolumeSMA10 이 0(0 이하 포함)이어도 None + 사유다."""
+def test_volratio_zero_denominator_volume_stays_null_resume() -> None:
+    """VolumeSMA10 이 0 이하인데 거래량 > 0(재개 직후)이면 None + 사유를 유지한다(t59)."""
     resp = get_stage_overview(_make_db(extra_vol_sma10_zero=True))
     by_name = {s.name: s for s in resp.all_stocks}
 
     assert by_name["평균제로"].volume_ratio is None
     assert by_name["평균제로"].volume_ratio_missing_reason == "insufficient_history"
+
+
+def test_volratio_zero_denominator_halted_returns_zero() -> None:
+    """VolumeSMA10 이 0 이하이고 거래량도 0 이하(거래정지)면 0.0 + 사유 없음(t59)."""
+    resp = get_stage_overview(_make_db(extra_vol_sma10_zero=True))
+    by_name = {s.name: s for s in resp.all_stocks}
+
+    assert by_name["거래정지"].volume_ratio == 0.0
+    assert by_name["거래정지"].volume_ratio_missing_reason is None
+    # 거래량 NULL 은 0 으로 접혀 거래정지 취급이다(평균은 0 — NULL 아님).
+    assert by_name["거래정지거래량NULL"].volume_ratio == 0.0
+    assert by_name["거래정지거래량NULL"].volume_ratio_missing_reason is None
+
+
+def test_volratio_null_sma10_volume_zero_stays_null() -> None:
+    """VolumeSMA10 NULL 이면 거래량 0 이어도 null + 사유다(리더 검토 정정 t59)."""
+    resp = get_stage_overview(_make_db(extra_vol_sma10_zero=True))
+    by_name = {s.name: s for s in resp.all_stocks}
+
+    assert by_name["신규상장거래0"].volume_ratio is None
+    assert by_name["신규상장거래0"].volume_ratio_missing_reason == "insufficient_history"
 
 
 def test_volratio_null_excluded_from_entry_candidates() -> None:
@@ -156,10 +192,24 @@ def test_classify_stage_volume_ratio_none_on_missing_sma10() -> None:
 
 
 def test_classify_stage_volume_ratio_none_on_zero_sma10() -> None:
-    """classify_stage: VolumeSMA10 0(0 이하)도 None 이다(sector_advanced AC-SAG-028 규칙)."""
+    """classify_stage: VolumeSMA10 0 이하 + 거래량 > 0(재개 직후)는 None 을 유지한다(t59)."""
     row = {
         "Name": "평균제로", "Close": 70.0, "SMA10": 68.0, "SMA40": 66.0,
         "SMA40_slope": 0.01, "RS_12M_Rating": 85.0, "CHG_1M": 0.05,
         "Volume": 900_000.0, "VolumeSMA10": 0.0,
     }
     assert classify_stage(row).volume_ratio is None
+
+
+def test_classify_stage_volume_ratio_zero_on_halted() -> None:
+    """classify_stage: VolumeSMA10 0 이하 + 거래량 0 이하(거래정지)는 0.0 이다(t59)."""
+    halted = {
+        "Name": "거래정지", "Close": 70.0, "SMA10": 68.0, "SMA40": 66.0,
+        "SMA40_slope": 0.01, "RS_12M_Rating": 85.0, "CHG_1M": 0.05,
+        "Volume": 0.0, "VolumeSMA10": 0.0,
+    }
+    assert classify_stage(dict(halted)).volume_ratio == 0.0
+    # 거래량 NULL 도 0 으로 접혀 거래정지 취급이다(t59 결정 "또는 NULL")
+    assert classify_stage(dict(halted, Volume=None)).volume_ratio == 0.0
+    # 평균 자체가 없는 신규 상장은 거래량 0 이어도 결측이다(리더 검토 정정)
+    assert classify_stage(dict(halted, VolumeSMA10=None)).volume_ratio is None

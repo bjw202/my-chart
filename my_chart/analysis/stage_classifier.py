@@ -91,9 +91,20 @@ def classify_stage(stock_row: dict[str, Any]) -> StageResult:
     volume = float(stock_row.get("Volume", 0.0) or 0.0)
     # t52 — 평균 거래량이 없는 종목(NULL·0 이하)은 배수를 내보내지 않는다. 분모를
     # 1.0 으로 접으면 배수가 거래량 그 자체가 되었다(동원파츠·래블업 12-02 실측).
+    # t59 — 다만 평균이 0 이하인 종목은 신규 상장(평균 NULL)과 거래정지(평균 0,
+    # 최근 거래량 0)가 섞여 있었다. 거래정지는 병합 전 표시인 0.0 으로 돌아가고,
+    # 재개 직후(거래량 > 0)는 결측(None)을 유지한다. 0.0 은 진입 후보 조건
+    # (≥1.5)을 자연히 미충족한다.
     raw_volume_sma10 = stock_row.get("VolumeSMA10")
-    if raw_volume_sma10 is None or float(raw_volume_sma10) <= 0:
+    if raw_volume_sma10 is None:
+        # 평균 자체가 없는 신규 상장은 거래량과 무관하게 결측이다(2026-12-04
+        # 결정 — 리더 검토 46fa565 정정: NULL 은 항상 null 이다).
         volume_ratio: float | None = None
+    elif float(raw_volume_sma10) <= 0:
+        # 거래정지(평균 0 이하 + 거래량 ≤ 0)는 병합 전 표시인 0.0 으로 돌아가고,
+        # 재개 직후(거래량 > 0)는 결측을 유지한다. 0.0 은 진입 후보 조건
+        # (≥1.5)을 자연히 미충족한다.
+        volume_ratio: float | None = 0.0 if volume <= 0 else None
     else:
         volume_ratio = volume / float(raw_volume_sma10)
 
@@ -359,9 +370,17 @@ def _screen_from_stocks(stocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         chg_1m = float(stock.get("CHG_1M", 0.0) or 0.0)
         volume = float(stock.get("Volume", 0.0) or 0.0)
         # t52 — 평균 거래량이 없는 종목(NULL·0 이하)은 volume_ratio 가 결측이다.
+        # t59 — 거래정지(평균 0 이하 + 거래량 ≤ 0)는 0.0 으로 돌아가고, 재개 직후
+        # (거래량 > 0)는 결측을 유지한다. 0.0 은 진입 조건(≥1.5)을 미충족한다.
         raw_volume_sma10 = stock.get("VolumeSMA10")
-        if raw_volume_sma10 is None or float(raw_volume_sma10) <= 0:
+        if raw_volume_sma10 is None:
+            # 평균 자체가 없는 신규 상장은 거래량과 무관하게 결측이다(2026-12-04
+            # 결정 — 리더 검토 46fa565 정정).
             volume_ratio: float | None = None
+        elif float(raw_volume_sma10) <= 0:
+            # 거래정지(평균 0 이하 + 거래량 ≤ 0)는 0.0 으로 돌아가고, 재개 직후
+            # (거래량 > 0)는 결측을 유지한다. 0.0 은 진입 조건(≥1.5)을 미충족한다.
+            volume_ratio: float | None = 0.0 if volume <= 0 else None
         else:
             volume_ratio = volume / float(raw_volume_sma10)
 
