@@ -17,9 +17,9 @@
 
 | 대상 | 이유 |
 |---|---|
-| 우선순위 1~4 조건·상수 (`stage_classifier.py` 24-30행, 94-153행) | REQ-ESL-004 |
+| 우선순위 1~4 조건·상수 (`stage_classifier.py` 23-29행, 86-145행) | REQ-ESL-004 |
 | `classify_stage`·`classify_stage_or_none` 시그니처 | 호출처 다수(research §6) |
-| `_load_stocks_for_classification`의 40주 NULL 접힘 (241-243행) | D5 — 별도 카드 |
+| `_load_stocks_for_classification`의 40주 NULL 접힘 (229행) | D5 — 별도 카드 |
 | `my_chart/analysis/stage_ma.py` | 30주 기울기 계산 불변 |
 | `price_badges.py`, `stage_service.py`, `sector_*`, `screen_service.py` | 분류기를 따라 자동 변화. 코드 수정 없음(REQ-ESL-009) |
 | `frontend/src/**` (소스) | REQ-ESL-011. 시험만 추가 |
@@ -29,7 +29,7 @@
 
 | 파일 | 변경 | 겹침 |
 |---|---|---|
-| `my_chart/analysis/stage_classifier.py` | 상수 1개 + 기본 분기 안 조건 1개 + 독스트링 우선순위 5 문구 | **t52와 같은 파일** — t52는 `volume_ratio`(84행·342행)를 고친다. 이 SPEC은 상수 블록(20-30행)과 155-158행. hunk는 다르나 병합 순서를 따른다. M0에서 병합 main으로 줄을 다시 읽는다 |
+| `my_chart/analysis/stage_classifier.py` | 상수 1개 + 기본 분기 안 조건 1개 + 독스트링 우선순위 5 문구 | **t52와 같은 파일** — t52는 `volume_ratio`(84행·342행)를 고친다. 이 SPEC은 상수 블록(23-29행)과 147-151행. hunk는 다르나 병합 순서를 따른다. M0에서 병합 main으로 줄을 다시 읽는다 |
 | `tests/test_stage_classifier.py` | 신규 단위 시험 추가(Rebound·경계·불변) | **t52가 같은 파일을 건드릴 수 있음**(volume_ratio 시험) |
 | `tests/test_stage_early_slope.py` (신규) | 분포·후보·30주 경로 시험 | 없음 |
 | `backend/tests/test_stage_service.py` (또는 신규 파일) | 분포·`stage_detail` 문자열 시험 | t52가 stage_service를 건드림 — 같은 파일이면 병합 후 확인 |
@@ -68,16 +68,16 @@ t51(Sector Analysis 대분류 표 노출)은 이 SPEC의 파일과 겹치지 않
 
 ### M3 — 소비처 시험 (코드 변경 없음)
 
-- 후보 제외(AC-006), 분포·`stage_detail`(AC-007), 섹터 Stage 2 %(AC-008), 프런트 배지(AC-010), 기울기 0 불변(AC-011).
+- 후보 제외(AC-007), 분포·`stage_detail`(AC-008), 섹터 Stage 2 %(AC-010), 프런트 배지(AC-011), 기울기 0 불변(AC-012).
 - 되돌림 RED를 하나씩 관측하고 복구한다(progress §E.2).
 
 ### M4 — 운영 DB 분포 재현 (읽기 전용)
 
-- AC-ESL-012: `research.md` §4의 스크립트와 같은 계산을 코드 변경 후 `classify_all`로 다시 실행해 30주 S2 307·S4 2140, 40주 S2 316·S4 2117과 같은지 비교한다(권장안 기준). 12-03 DB를 `mode=ro`로만 연다. 값이 다르면 원인을 적는다.
+- AC-ESL-013(run-time 증거 항목): `evidence/dist_overlay_12-03.py`와 같은 루프(규칙 덧씌우기 제거, 변경된 `classify_stage` 사용)를 다시 실행해 30주 S2 307·S4 2140, 40주 S2 316·S4 2117과 같은지 비교한다(권장안 기준). 12-03 DB를 `mode=ro`로만 연다. 값이 다르면 원인을 적는다.
 
 ### M5 — 정리·검증
 
-- tsc app·test 오류 0, 회귀 기준선 비교(AC-014), 변경 파일이 허용 목록 안인지(AC-015).
+- tsc app·test 오류(AC-014), 회귀 기준선 비교(AC-015), 변경 파일·CHANGELOG(AC-016).
 - 임시 파일 정리, `progress.md` §E.3 audit-ready.
 
 ## §D 시험 전략
@@ -98,7 +98,7 @@ t51(Sector Analysis 대분류 표 노출)은 이 SPEC의 파일과 겹치지 않
 
 ## §G M0 재확인 조항 (병합 main 기준)
 
-run 첫 마일스톤(M0)에서 t51·t52가 main에 병합된 뒤의 파일·줄을 다시 읽는다. 이 문서의 줄 번호(155-158행, 24-30행, 241-243행, 84행·342행)는 4a23a86 기준이며 어긋나면 그 자리에서 갱신하고 `progress.md`에 기록한다. 구체: `grep -n "Stage 2 Early" my_chart/analysis/stage_classifier.py`, `grep -n "volume_ratio" my_chart/analysis/stage_classifier.py`.
+run 첫 마일스톤(M0)에서 t51·t52가 main에 병합된 뒤의 파일·줄을 다시 읽는다. 이 문서의 줄 번호(147-151행, 23-29행, 229행, 84행·342행)는 4a23a86 기준이며 어긋나면 그 자리에서 갱신하고 `progress.md`에 기록한다. 구체: `grep -n "Stage 2 Early" my_chart/analysis/stage_classifier.py`, `grep -n "volume_ratio" my_chart/analysis/stage_classifier.py`.
 
 ## §H aside 회신용 변경 요약 (미리 작성)
 

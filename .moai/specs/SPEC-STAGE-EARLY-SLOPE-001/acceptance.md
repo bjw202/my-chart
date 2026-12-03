@@ -20,7 +20,7 @@
 
 **AC-ESL-003 — -10%~-5% 구간은 Early 유지 (D1 (가))** (REQ-ESL-003)
 - Given 같은 입력, `sma40_slope=-0.07`.
-- Then `(2, "Stage 2 Early")`. (D1이 (나)로 확정되면 이 AC를 `(1, "Stage 1")`로 바꾸고 두 번째 문턱 상수 AC를 추가한다 — manager-spec 재위임.)
+- Then `(2, "Stage 2 Early")`. (D1이 (나)로 확정되면 이 AC를 `(1, "Stage 1")`로 바꾸고 두 번째 문턱 상수 시험을 AC-003 안에 병합한다 — AC 수가 Tier M 상한 16이므로 추가하지 않고 병합한다. manager-spec 재위임.)
 - 되돌림: 문턱 상수를 `-0.05`로 바꾼다 → RED.
 
 **AC-ESL-004 — 종가가 장기선 아래이면 기울기와 무관하게 기존 결과** (REQ-ESL-005)
@@ -31,7 +31,8 @@
 **AC-ESL-005 — 우선순위 1~4 결과 불변** (REQ-ESL-004)
 - Given 우선순위별 대표 입력 6개(Stage 4, Stage 2 Strong, Stage 2 Weak, Stage 3, Stage 1, 기울기 -0.21이 아닌 기본 분기 Early).
 - Then 각 결과가 변경 전 기준 값(시험에 상수로 고정)과 같다.
-- 되돌림: 새 분기를 우선순위 2 판정 앞으로 옮기고 가드를 제거한다 → Stage 4 입력이 바뀌어 RED.
+- 추가 입력: 우선순위 1 해당 행(`close=95`, `sma10=100`, `sma40=100`, `sma40_slope=-0.21`) → `detail`이 `"Stage 4"`(Rebound·Late 아님)로 고정.
+- 되돌림: 새 조건을 우선순위 1 앞으로 옮기고 `close > sma200_proxy` 가드를 제거한다(`if sma40_slope < _EARLY_REBOUND_SLOPE: return Rebound`) → 우선순위 1 행이 `Stage 4 Rebound`가 되어 RED.
 
 **AC-ESL-009 — 분류 불가 판정 불변** (REQ-ESL-010)
 - Given (가) `SMA40` NULL, (나) 30주 `SMA40_slope=None`, (다) `SMA10` NULL.
@@ -43,7 +44,7 @@
 **AC-ESL-006 — 30주·40주가 같은 문턱** (REQ-ESL-006)
 - Given 종목 하나가 40주(저장 `SMA40_Trend_4M=-0.21`)와 30주(격자 16칸 전 대비 -0.21이 되도록 만든 SMA30) 양쪽에서 `close > 장기선`, `Close < SMA10`. 40주 `classify_all(db, d)`, 30주 `classify_all(db, d, ma_weeks=30)`(`tests/test_stage_ma.py`의 합성 DB 방식).
 - Then 양쪽 결과 `Stage 4 Rebound`.
-- 되돌림: `classify_stage`의 새 조건에 `ma_weeks` 같은 분기를 넣어 30주 입력만 제외한다(또는 기존 분기 복원) → 30주 행 RED.
+- 되돌림: 기본 분기의 새 조건을 삭제한다 → 30주·40주 두 행이 모두 `Stage 2 Early`가 되어 RED(두 경로가 같은 `classify_stage`를 지난다는 사실의 증거이므로 한쪽만 RED가 되지 않는다).
 
 **AC-ESL-007 — 진입 후보에서 Rebound 제외** (REQ-ESL-007)
 - Given 합성 종목 2개: 기울기 -0.21인 X와 -0.07인 Y. 둘 다 `Close > SMA10 > SMA40`, `volume_ratio ≥ 1.5`, `RS ≥ 70`, `CHG_1M > 0`. 기울기가 0.5% 이하라 우선순위 2(정식 Stage 2)에 걸리지 않고, |기울기| > 2%라 Stage 3·1에도 걸리지 않아 기본 분기까지 내려온다(변경 전에는 둘 다 Early·후보).
@@ -73,23 +74,24 @@
 ### 불변·운영 DB
 
 **AC-ESL-012 — 기울기 0·NULL 접힘 불변 (D5)** (REQ-ESL-012)
-- Given 합성 40주 DB에서 `SMA40_Trend_4M` NULL인 종목(SMA10·SMA40 존재).
-- Then 40주 `classify_all`이 NULL을 0.0으로 접어 분류한다(characterization — 현재 결과와 같음). 30주는 분류 불가.
-- 되돌림: 40주 로더 `float(r[4] or 0.0)`를 `None` 전달로 바꾼다 → RED.
+- Given 합성 40주 DB에서 `SMA40_Trend_4M` NULL인 종목(SMA10·SMA40 존재). 관측 지점은 `classify_all`이 아니라 로더 행과 `classify_stage_or_none`이다(`classify_stage` 안에서도 None이 0.0으로 접히므로 `classify_all` 결과는 로더 변경에 반응하지 않는다).
+- Then `_load_stocks_for_classification`이 돌려준 행의 `SMA40_slope == 0.0`(40주 접힘). 같은 종목을 30주 로더로 읽으면 `SMA40_slope is None`이고 `classify_stage_or_none`이 `(None, None)`. (`tests/test_stage_ma.py` 338-350행의 비대칭 시험과 겹치는 characterization이며 이 SPEC의 변경이 이 비대칭을 건드리지 않음을 새 파일에서 한 번 더 못 박는다.)
+- 되돌림: 40주 로더 `float(r[4] or 0.0)`(229행)를 `r[4]`로 바꾼다 → 행의 `SMA40_slope`가 `None`이 되어 `== 0.0` 단언이 RED.
 
-**AC-ESL-013 — 12-03 운영 DB 분포 재현 (읽기 전용)** (REQ-ESL-001, 006)
-- Given 운영 `stock_data_weekly.db`(`mode=ro`), 기준일 2026-12-03, 변경 후 `classify_all`.
+**AC-ESL-013 — 12-03 운영 DB 분포 재현 (run-time 증거 항목, repo 시험 아님)** (REQ-ESL-001, 006)
+- 이 AC는 repo의 pytest 파일이 아니라 `progress.md` §E.2에 출력 원문을 남기는 측정이다. `tests/conftest.py`가 DB 경로를 존재하지 않는 임시 경로로 돌리고 워크트리에는 `Output/stock_data_weekly.db`가 없어서, 운영 DB를 읽는 시험은 hermetic 시험 규칙과 충돌한다.
+- Given 기본 체크아웃의 운영 `stock_data_weekly.db`(`mode=ro`), 기준일 2026-12-03. 계산은 `evidence/dist_overlay_12-03.py`와 같은 루프(SMA40·기울기 None 행은 건너뛰고 `classify_stage`를 호출, 규칙 덧씌우기 부분만 제거해 변경된 `classify_stage`를 그대로 사용)로 한다. `classify_all`을 쓰면 SMA NULL 행까지 분류되어 30주 합계가 2512가 아니라 2526 근처가 되므로 쓰지 않는다.
 - Then 30주: S1 42·S2 307·S3 23·S4 2140(Early 208), 40주: S1 42·S2 316·S3 40·S4 2117(Early 202). 합계는 변경 전 분류 종목 수와 같다(30주 2512, 40주 2515). 숫자는 research §4 출력과 같다(D1~D3가 권장안일 때).
-- 되돌림: 문턱을 `-0.05`로 바꾼다 → 숫자가 달라져 RED.
+- 되돌림: 문턱을 `-0.05`로 바꾼다 → 숫자가 달라져 불일치(측정형이라 RED 대신 "숫자 불일치"를 관측해 §E.2에 적는다).
 
 ### 품질 게이트
 
 **AC-ESL-014 — 타입 검사 오류 0건** (프런트 시험 파일 추가분 포함)
-- `cd frontend && ./node_modules/.bin/tsc --noEmit -p tsconfig.app.json` 및 `-p tsconfig.test.json` 오류 0건(기준선 두 설정 모두 0).
+- `cd frontend && ./node_modules/.bin/tsc --noEmit -p tsconfig.app.json` 및 `-p tsconfig.test.json` 오류 0건. 카드 지시의 기준선은 두 설정 모두 0이나 프로젝트 메모(2026-12-03)에는 app 2·test 3으로 기록되어 어긋난다 — M0에서 두 설정을 실제로 돌려 기준선을 `progress.md`에 적고, 이 SPEC의 변경 후 오류 수가 M0 기준선 이하이며 **새 시험 파일이 오류를 하나도 더하지 않을 것**을 요구한다(목표 0건).
 - 되돌림: 새 시험 파일에서 `Stage2Candidate` 필수 필드를 하나 뺀다 → `-p tsconfig.test.json` 오류 → RED.
 
 **AC-ESL-015 — 회귀 기준선** 
-- backend/tests + tests 실패 집합이 `t50-fail-set.txt`(실패 4·오류 52)와 같거나 그 부분집합이다. vitest 1154 통과 이상(`e2e/preset-flow.spec.ts` 수집 실패 1건은 기존). 이 SPEC이 바꾼 시험(§3)을 제외하면 신규 실패 없음.
+- backend/tests + tests 실패 집합이 `/Users/byunjungwon/Dev/my-project-01/my_chart/.moai/state/verify/9fda51a9-w6/t50-fail-set.txt`(실패 4·오류 52, 56줄)와 같거나 그 부분집합이다. vitest 1154 통과 이상(`e2e/preset-flow.spec.ts` 수집 실패 1건은 기존). 이 SPEC이 바꾼 시험(§3)을 제외하면 신규 실패 없음.
 - 되돌림: 해당 없음(측정형 AC) — M0 기준선과 M5 결과를 `progress.md`에 나란히 남긴다.
 
 **AC-ESL-016 — 변경 범위와 문서** (REQ-ESL-014)
@@ -109,7 +111,7 @@
 | `CHANGELOG.md` | sync가 한 항목 추가 (**예외 행**, sync가 쓴다) |
 | §3의 기존 시험 파일 | 예외 행 — 아래 표의 단언만 |
 
-## §3 기존 시험 영향 전수 (예외 행)
+## §3 기존 시험 영향 후보 (grep 기반, 미확정 — M0에서 확정)
 
 조사: `grep -rln "classify_stage|classify_all|screen_stage2_entry|Stage 2 Early|stage_detail|stage2_pct" tests backend/tests frontend/src`(research §6). 새 분기는 `close > 장기선 AND slope < -0.10`인 입력에서만 결과를 바꾼다. 아래는 그 입력을 만들 수 있는 후보다. **M0에서 각 파일의 fixture를 읽어 해당 여부를 확정한다.**
 
@@ -124,6 +126,8 @@
 | `backend/tests/test_stage_service.py`, `backend/tests/test_stage_30w_api.py` | 중간 | `distribution`·`all_stocks[].stage_detail` 단언 |
 | `backend/tests/test_sector_detail_service.py`, `backend/tests/test_sector_explore_api.py`, `backend/tests/test_group_by_api.py`, `backend/tests/test_weak_base_api.py` | 낮음~중간 | 소분류 `stage2_pct`·`stage_detail` 단언. **응답 키 집합 단언은 키가 늘지 않으므로 영향 없음** (D6 권장안 기준) |
 | `backend/tests/test_price_badges_api.py` (`PBG_STRIP_KEYS`) | 없음 | 새 키 없음(D6). D6이 "노출"로 바뀌면 키 집합 단언이 바뀐다 |
+| `tests/test_market_api.py`, `tests/test_sector_transitions_rank_alignment.py` | 중간 | 둘 다 위 grep에 걸린다. 후자는 전환 감지(`stage2_delta`)·순위 정렬 단언이라 plan R2와 직결 — 새 규칙으로 기준일마다 재계산되는지 M0에서 확인 |
+| `tests/fixtures/golden/minor-groups/*`, `tests/fixtures/golden/pre-sector-ux/*` | 중간 | 골든 JSON 안의 `stage`·`stage2_pct` 값. 파일명은 M0에서 확정 |
 | `frontend/src/**/__tests__/*` (research §6의 목록) | 낮음 | 응답을 목킹한 시험이라 분류기 변경에 영향 없음 |
 
 예외 행은 M0 실측 후 확정된 파일·단언만 남긴다(과다 면책 방지).
@@ -145,3 +149,4 @@
 | 011 | 011 |
 | 012 | 012 |
 | 014 | 016 |
+| (REQ 없음, 품질 게이트) | 014, 015 |
