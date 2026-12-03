@@ -122,4 +122,4 @@ run_complete_at: 2026-12-03
 ## §E.4 Sync-phase Audit-Ready Signal
 
 sync 단계(2026-12-03). CHANGELOG에 계약 변경 공지(spec §6 문안) 추가, SPEC-ID 1회 확인(`grep -c SPEC-NEW-LISTING-STAGE-001 CHANGELOG.md` == 1). PR 없음 — 카드 브랜치 WT-new-listing-stage에 커밋까지만 한다(push·main 병합은 리더 몫).
-sync_commit_sha: pending-backfill-t49
+sync_commit_sha: 8a670fc
