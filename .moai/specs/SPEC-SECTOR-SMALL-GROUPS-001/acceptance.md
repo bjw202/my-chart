@@ -15,7 +15,7 @@
 - **AC-SSG-009 (REQ-008)**: 1종목 항목에 `excluded-tv-single`(텍스트 "단일")이 있고, 대장이 사유(`below_liquidity_floor`)인 항목의 `excluded-tv-leader`에 사유 문구('1위 종목이 유동성 하한 미달', 기존 사유 맵 `SectorRankingTable.tsx:98` 재사용)가 보이며, `hoverOnlyElements`(title 전용 정보)가 없다(M7.perf-mobile 방식). 되돌림 RED: `tv_single_member` 분기 삭제 → 실패.
 - **AC-SSG-010 (REQ-008, REQ-009)**: tv 키가 없는 `excluded` 항목은 칩 영역이 렌더되지 않고, 기존 `excluded-sector-meta` 텍스트(`— {reason} (n={count})`)가 그대로이며 기존 `SectorRankingTable.m4.test.tsx`·`M7.regression-gate.test.tsx`가 수정 없이 통과한다. 되돌림 RED: 칩 렌더에서 키 존재 가드 제거 → undefined 표시로 실패.
 - **AC-SSG-011 (REQ-009)**: 메타 텍스트 보존. 되돌림 RED: 메타 템플릿에서 `(n={count})`를 지우면 기존 m4 시험이 실패한다(AC-SSG-010의 기존 시험 통과가 곧 이 AC의 증거).
-- **AC-SSG-012 (REQ-010)**: 부모 컨테이너 렌더 시험: `SectorAnalysis`를 minor ranking 응답(tv 키 포함 `excluded[]`)으로 렌더하면 표 제외 블록에 칩(`excluded-tv-multiple`)이 나타난다. 되돌림 RED: `SectorAnalysis.tsx:359` 부근의 `excluded` prop 전달을 `[]`로 바꾸면 실패(소스 수정 없는 권장안에서는 이 시험이 배선 회귀 감시자다).
+- **AC-SSG-012 (REQ-010)**: 부모 컨테이너 렌더 시험: `SectorAnalysis`를 minor ranking 응답(tv 키 포함 `excluded[]`)으로 렌더하면 표 제외 블록에 칩(`excluded-tv-multiple`)이 나타난다. 되돌림 RED: `SectorAnalysis.tsx:359` 부근의 `excluded` prop 전달을 `[]`로 바꾸면 실패(소스 수정 없는 확정안에서는 이 시험이 배선 회귀 감시자다).
 - **AC-SSG-013 (게이트)**: ① (비교 기준은 M0에서 기록한 병합 후 main 끝) `frontend/`에서 `./node_modules/.bin/tsc --noEmit -p tsconfig.app.json`, `-p tsconfig.test.json` 오류 0건(M0에서 node_modules 준비 후 기준선 0 재측정). ② 백엔드 `backend/tests`+`tests` 실패 집합이 `baseline-fail-set-4a23a86.txt`(실패 4/오류 52, M0에서 병합 후 main으로 재기록한 집합이 있으면 그것)와 같거나 작다(정렬한 node-id 집합 비교, 합집합이 기준선의 부분집합). ③ vitest 통과 수 ≥ 1154 + 신규, 기존 수집 실패 1건(`e2e/preset-flow.spec.ts`)만 남는다. 되돌림 RED 없음(게이트형).
 - **AC-SSG-014 (REQ-001, 실데이터 읽기 전용)**: 운영 DB 사본(쓰기 없음)으로 minor 응답을 호출해 12개 작은 그룹 모두에 tv 키가 있다(필수). 같은 기준일이면 생명보험 배수 1.45(소수 둘째 자리)·대장 삼성생명·액션 참(research §3)도 일치(조건부). 되돌림 RED: 라우터 주입 삭제 → 12/12 키 존재 단언 실패.
 - **AC-SSG-015 (REQ-011)**: `grep -c "t57\|SPEC-SECTOR-SMALL-GROUPS-001" CHANGELOG.md`가 1 이상(현재 0)이고 README-AI.md `excluded[]` 설명에 minor 확장 문장이 있다. 되돌림 RED: CHANGELOG 항목을 빼면 grep 횟수가 0.
@@ -46,5 +46,5 @@
 1. AC-SSG-001~016 전부 PASS(명령과 출력 원문을 progress.md §E.2에 기록).
 2. 되돌림 RED가 있는 AC는 되돌림 → 실패 출력 → 복원 → 통과를 한 번씩 관측했다.
 3. 게이트(AC-013) 통과, 허용 목록 밖 변경 없음, 운영 DB·테마 캐시 쓰기 없음, 개발 서버 기동 없음.
-4. 사용자 결정 D1~D4 확정 기록이 spec.md에 반영됨.
+4. 확정 결정 D1~D4와 aside 회신용 계약 요약이 spec.md §5에 있다(2026-12-04 반영 완료).
 5. 진행 기록(`progress.md §E.2`)과 결정 반영(`spec.md`)은 run 단계의 문서 갱신이며 AC-016 허용 목록(`.moai/specs/SPEC-SECTOR-SMALL-GROUPS-001/**`)에 포함된다.

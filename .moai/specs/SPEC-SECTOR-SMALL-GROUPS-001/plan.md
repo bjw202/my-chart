@@ -8,7 +8,7 @@
 ### A.2 Tier
 Tier M (영향 파일 약 8~10개, LOC 300~1000 미만 예상). 산출물 3개(spec/plan/acceptance) + research.md·progress.md. REQ 12, AC 16 (상한 16 이내).
 
-### A.3 접근 (권장안 기준, 결정 D1~D4 승인 가정)
+### A.3 접근 (확정 결정 D1~D4, 2026-12-04)
 1. `_apply_tv_fields`(`sector_ranking_service.py:62-91`)가 **이미 계산한 같은 스냅숏**의 `group_metrics`에서 `excluded[]`(사유 `insufficient_members`) 이름에 해당하는 항목을 모아, 응답 모델의 직렬화되지 않는 보조 필드(pydantic `exclude=True`)로 붙인다. 서비스 반환 타입은 바꾸지 않는다(직접 호출 시험 다수 — §C-2 목록). 스냅숏을 두 번째로 계산하지 않는다(`compute_tv_snapshot` 호출 횟수 1 유지, AC-SMG-011).
 2. 라우터는 `group_by == "minor"`일 때만 `payload["excluded"]` 각 항목에 그 값을 합친다(`parent_major` 주입 선례, `routers/sectors.py:76-84`). 기본 응답 경로는 건드리지 않는다.
 3. 프런트: `ExcludedSector` 타입에 선택 필드 추가, `SectorRankingTable` 제외 블록에 칩 렌더. 기존 텍스트 노드는 유지.
@@ -37,7 +37,7 @@ R1 소표본 오독 / R2 기본 키 집합 / R3 TV_STRIP_KEYS / R4 t51·t52 병�
 | 3 | `backend/schemas/envelope.py` | 직렬화 제외 보조 필드를 `ExcludedSectorModel` 쪽이 아니라 `EnvelopeMixin`(envelope.py)에 둔다(`SectorRankingResponse`는 `schemas/sector.py:71`이라 허용 밖) | 없음 | **확인 필요**: t52가 `schemas/stage`를 만지지만 envelope은 별개 파일. M0에서 diff 확인 |
 | 4 | `frontend/src/types/market.ts` | `ExcludedSector` 선택 필드 | 없음 | **확인 필요**: t52 "types"가 이 파일을 가리키면 같은 파일 편집 — M0에서 병합본 확인 |
 | 5 | `frontend/src/components/SectorAnalysis/SectorRankingTable.tsx` | 제외 블록 칩 | 없음(t51은 SectorAnalysis/MarketContext) | 없음 |
-| 6 | `frontend/src/components/SectorAnalysis/SectorAnalysis.tsx` | **권장안에서는 수정 없음**(excluded 배열을 그대로 통과). 시험만 추가 | **겹침 가능**(t51 로딩 게이트가 같은 파일) — 소스 수정이 없으므로 충돌 낮음 | 없음 |
+| 6 | `frontend/src/components/SectorAnalysis/SectorAnalysis.tsx` | **확정안에서는 수정 없음**(excluded 배열을 그대로 통과). 시험만 추가 | **겹침 가능**(t51 로딩 게이트가 같은 파일) — 소스 수정이 없으므로 충돌 낮음 | 없음 |
 | 7 | `README-AI.md` | `excluded[]` 설명 갱신 | 없음 | 없음 |
 | 8 | `CHANGELOG.md` | 항목 추가 | 없음 | 없음(다른 카드와 같은 파일 줄 충돌 가능, 병합 시 해소) |
 | 9 | 새 시험: `backend/tests/test_sector_small_groups_api.py`, `frontend/.../SectorRankingTable.smallgroups.test.tsx`, `.../SectorAnalysis.smallgroups.test.tsx` | 신규 | 없음 | 없음 |
@@ -61,8 +61,6 @@ M별 3개 이상 파일 수정 구간(M2, M3)은 파일 단위로 나눠 보고�
 ### G.1 M0 재확인 조항
 위 M0. 재확인 결과 구조 차이로 방식이 바뀌면(예: 보조 필드 방식) plan 본문 갱신 후 진행한다.
 
-### G.3 사용자 결정 대기 항목 (worker_done 질문으로 전달)
-- D1 위치: (가) data[] null / **(나) excluded[] 키 추가(권장)** / (다) 별도 배열. 전제: aside가 키 추가에 안 깨짐.
-- D2 지표·최소 표본: **8개 전부·1종목 포함(권장)** / 3개만 / 등가중 포함 · 최소 2·3종목. 전제: 소비자가 count·single_member를 함께 읽음.
-- D3 표본 표시: **count 재사용(권장)** / 새 키.
-- D4 화면: **제외 블록 칩(권장)** / 표 행 편입.
+### G.3 확정된 사용자 결정 (2026-12-04)
+- D1 `excluded[]` 항목에 선택 키 추가(minor 응답에만 주입). D2 거래대금 8개 필드 전부·최소 표본 제한 없음. D3 표본 크기는 `count` 재사용. D4 제외 블록 안 칩.
+- 선택하지 않은 갈래는 범위 밖이며 요구사항·AC에 없다. 남은 미결정 항목 없음. run은 t56이 main에 병합된 뒤 리더가 별도로 지시한다(이 plan에서 run으로 넘어가지 않는다). M0는 그때의 main(t51·t52 포함)을 기준으로 다시 읽는다.

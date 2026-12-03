@@ -176,12 +176,12 @@ grep -rn "excluded" frontend/src ... (파일 목록: 아래)
 | `.../SectorAnalysis.keepmounted.test.tsx`, `SectorRankingRs1m.test.tsx`, `BumpChart.m4.test.tsx`, `common/__tests__/asof-screens.test.tsx` | — | `excluded: []` 또는 `excluded-sectors` 부재 단언 | 불변 |
 | `types/market.ts:162-167`(`ExcludedSector`) | — | 시험의 `ExcludedSector[]` 타입 | 선택 필드만 더하면 tsc 영향 없음(tsconfig.test.json이 모의 타입을 검사하므로 AC에 tsc 0건) |
 
-결론: 권장안(§D1-나, 추가형)에서는 **기존 시험 수정이 필요 없을 것으로 예상**하지만, 계약을 지키는 감시 단언(키 집합 골든·AG-5 불변식)을 새 AC로 건다. 예외로 수정이 필요해질 가능성이 있는 한 곳은 `test_value_leaders_api.py`의 `TV_STRIP_KEYS`(M0 확인) 하나뿐이라 acceptance §2.3 예외 행에 처음부터 올린다.
+결론: 권장안(spec §5 D1(나, 확정), 추가형)에서는 **기존 시험 수정이 필요 없을 것으로 예상**하지만, 계약을 지키는 감시 단언(키 집합 골든·AG-5 불변식)을 새 AC로 건다. 예외로 수정이 필요해질 가능성이 있는 한 곳은 `test_value_leaders_api.py`의 `TV_STRIP_KEYS`(M0 확인) 하나뿐이라 acceptance §2.3 예외 행에 처음부터 올린다.
 
 ## §9 확인하지 못한 것
 
 1. aside 파서가 `data[]`·`excluded[]`를 정확히 어떻게 읽는지 — aside 코드는 저장소 밖이다. 위 §6.1은 보고서 문구와 README-AI 안내문에서 추정한 것이다.
 2. 화면: 작은 그룹 12개를 제외 목록 안에 칩으로 보여 줬을 때의 실제 렌더 폭·가독성(개발 서버를 띄우지 않았다). run에서 시험 렌더로만 확인하고, 화면 확인은 병합 후 리더 몫이다.
 3. `compute_tv_snapshot`의 응답 시간 증가 — 새 계산이 없고 같은 스냅숏의 `group_metrics`를 더 읽을 뿐이라 증가가 없다고 **코드 읽기로 판단**했다. 측정하지 않았다.
-4. 상한 분모: `count`(= 필터 후 구성원 수)와 동반 상승·배수의 실제 분모(r5 유효·정지 아님, avg5·avg60 둘 다 있는 종목)는 다를 수 있다. 표본 수 표시를 `count` 재사용으로 하면 이 차이가 가려진다(D3 선택지).
+4. 상한 분모: `count`(= 필터 후 구성원 수)와 동반 상승·배수의 실제 분모(r5 유효·정지 아님, avg5·avg60 둘 다 있는 종목)는 다를 수 있다. 표본 수 표시를 `count` 재사용으로 하면 이 차이가 가려진다(D3, 확정: spec §5).
 5. t51이 `SectorAnalysis.tsx`에 넣는 로딩 게이트의 정확한 모양 — 병합 전이라 읽지 못했다. 이 SPEC은 권장안에서 `SectorAnalysis.tsx`를 수정하지 않는다.

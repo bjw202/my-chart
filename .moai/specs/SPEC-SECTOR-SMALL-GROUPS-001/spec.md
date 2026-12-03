@@ -1,10 +1,10 @@
 ---
 id: SPEC-SECTOR-SMALL-GROUPS-001
 title: "구성 종목 5개 미만 중분류에 거래대금 그룹 지표를 내려보낸다"
-version: "0.1.0"
+version: "0.2.0"
 status: draft
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 author: jw
 priority: P2
 phase: "v-next target (card t57)"
@@ -21,6 +21,7 @@ tier: M
 | 버전 | 날짜 | 내용 |
 |---|---|---|
 | 0.1.0 | 2026-12-03 | 최초 작성(plan 단계, 카드 t57). 증거는 `research.md`. 코드는 바꾸지 않았다. |
+| 0.2.0 | 2026-12-04 | 사용자 결정 D1~D4 확정(작업자 권장안 전부) 반영. §5를 확정 결정과 aside 회신용 계약 요약으로 교체. |
 
 ## 1. 배경과 목표
 
@@ -44,7 +45,8 @@ tier: M
 
 - 작은 그룹의 순위, 시총가중 수익률, 초과수익률, composite 점수(AG-4/AG-5 유지).
 - `MIN_SECTOR_MEMBERS` 값 변경, `compute_sector_aggregates`·`_rank_sectors` 로직 변경.
-- 작은 그룹의 등가중 지표(`rs_avg`, `stage2_pct`, `nh_pct`) — 표본 1~4종목에서 0/25/33/50/100% 계단 값이라 뜻이 약하고 카드 범위 밖이다(결정 D2 선택지로만 올림).
+- `data[]` 편입, 별도 배열, 새 표본 키 `tv_sample_n`, 표 행 편입, 최소 표본 제한 — 확정 결정(§5)에서 채택하지 않은 갈래.
+- 작은 그룹의 등가중 지표(`rs_avg`, `stage2_pct`, `nh_pct`) — 표본 1~4종목에서 0/25/33/50/100% 계단 값이라 뜻이 약하고 카드 범위 밖이다(확정 결정 D2).
 - 새 거래대금 지표 신설, 임계값(`TvThresholds`) 변경.
 - 대분류 응답, `/api/stage/*` 응답, Bump/RRG/bubble 경로.
 - aside 코드 수정(저장소 밖). aside가 새 키를 읽는 일은 소비자 몫이다.
@@ -62,7 +64,7 @@ tier: M
 - **REQ-SSG-002 (상시)**: 기본(`group_by` 미지정 또는 `major`) 응답의 `excluded[]` 항목 키 집합은 `{sector, reason, count}` 그대로다. 골든 `default-keysets.json`과 일치한다.
 - **REQ-SSG-003 (상시)**: `group_by=minor`의 `data[]`·`sectors[]` 항목 키와 값, 그리고 AG-5 불변식(`data[]` 항목 `member_count >= 5`)은 바뀌지 않는다.
 - **REQ-SSG-004 (금지)**: minor `excluded[]` 항목의 키 집합은 `{sector, reason, count}`와 REQ-SSG-001의 tv 키 8개로 한정된다. 순위, 수익률, 초과수익률, composite, 시총가중, 등가중 지표(`rs_avg`, `stage2_pct`, `nh_pct`) 키를 싣지 않는다.
-- **REQ-SSG-005 (상시)**: 시스템은 표본 크기를 기존 `count`로 전달하고 새 표본 크기 키를 만들지 않는다(결정 D3 권장안 가정). 소표본 판별은 `count`와 `tv_single_member`를 쓴다.
+- **REQ-SSG-005 (상시)**: 시스템은 표본 크기를 기존 `count`로 전달하고 새 표본 크기 키를 만들지 않는다(확정 결정 D3). 소표본 판별은 `count`와 `tv_single_member`를 쓴다.
 - **REQ-SSG-006 (조건)**: 스냅숏에 그룹이 없거나(예: `no_members`), 일봉 DB 경로가 없거나, 계산이 예외를 내면, 시스템은 거래대금 키를 싣지 않고 기존 `excluded[]` 필드와 `data[]`/`sectors[]`를 그대로 둔다. 응답은 200이다.
 - **REQ-SSG-007 (조건)**: 시스템은, 대장 칸 값이 사유(`below_liquidity_floor` 등)인 그룹을 사유 상태로 전달한다. 빈 값으로 바꾸지 않는다. (research §3: 12개 중 4개가 해당)
 - **REQ-SSG-008 (이벤트)**: 프런트 제외 목록 블록은 거래대금 키가 있는 항목에 칩 영역(`data-testid="excluded-sector-tv-chips"`)을 그린다. 칩: 배수(`excluded-tv-multiple`, "1.45배" 형식), 대장(`excluded-tv-leader`, 이름 또는 사유 문구), 동반 상승(`excluded-tv-breadth`, "동반 100%"), 그룹 액션(`excluded-tv-action`, 참일 때만 "액션"), 소표본(`excluded-tv-sample`, "n={count}"), 단일 종목(`excluded-tv-single`, 텍스트 "단일", `tv_single_member`가 참일 때만). 정보는 title 속성에만 두지 않는다(hover 전용 요소 금지, M7.perf-mobile 시험 준수). 키가 없는 항목은 지금과 똑같이 그린다.
@@ -82,35 +84,20 @@ tier: M
 | 소비자(aside) | 새 키를 읽는 것은 선택. 안 읽어도 깨지지 않는다(추가형). |
 | 성능 | 새 계산 없음(코드 읽기 판단, 미측정 — research §9-3). |
 
-## 5. 미결정 사항 (사용자 결정 대기, worker_done에 질문으로 올림)
+## 5. 확정된 결정 (사용자 결정 2026-12-04, 리더 전달)
 
-각 결정은 선택지, 권장안, 권장이 성립하는 전제를 갖는다.
+네 결정 모두 작업자 권장안으로 확정됐다. 선택하지 않은 갈래(`data[]` 편입, 별도 배열, 새 표본 키 `tv_sample_n`, 표 행 편입, 등가중 지표 포함, 최소 표본 제한)는 이 SPEC의 범위 밖이며 요구사항·AC에 없다.
 
-### D1. 작은 그룹을 응답 어디에 싣는가
+| 결정 | 확정 내용 |
+|---|---|
+| D1 위치 | `excluded[]` 항목에 선택 키를 더한다. `group_by=minor` 응답에만 주입한다. 기본(대분류) 응답과 `data[]`·`sectors[]`는 그대로다. |
+| D2 지표·최소 표본 | 거래대금 8개 필드 전부. 최소 표본 제한 없음(1종목 그룹 포함, `tv_single_member` 그대로). |
+| D3 표본 크기 | 기존 `count` 재사용. 새 키 없음. |
+| D4 화면 | 기존 제외 블록 안에 칩 추가. 표 행·정렬·`sectors[]` 스키마는 불변. |
 
-| 선택지 | 내용 | 기본 응답 영향 | 기존 소비자 영향 |
-|---|---|---|---|
-| (가) `data[]`에 값 null + 사유로 넣기 | 표/aside가 한 목록에서 다 읽음 | `data[]` 의미("순위 대상") 파괴, `member_count>=5` 불변식 시험 깨짐 | 큼 |
-| **(나) `excluded[]` 항목에 선택 키 추가 (권장)** | 이미 "작은 그룹이 있는 곳"이다. minor일 때만 키를 얹는다 | 없음(minor 전용 주입) | 없음(키 추가) |
-| (다) 별도 배열(`small_groups[]`) | 의미가 가장 깔끔 | 없음 | 소비자가 새 배열을 따로 읽어야 함, 사유 이중 표현 |
+### 5.1 aside 회신용 계약 변경 요약
 
-권장 (나). 전제: aside가 `excluded[]`를 "순위에서 빠진 그룹" 목록으로 읽고(README-AI.md:272 안내), 키가 늘어도 깨지지 않는다. 이 전제는 aside 코드를 못 읽어 확인하지 못했다(research §9-1). 어긋나면 (다)로 바꾼다.
-
-### D2. 어떤 지표를, 최소 표본 몇 종목부터
-
-- 지표 범위: **(권장) 거래대금 8개 필드 전부**(카드 지정: 배수·대장·동반 상승 + 동반 계열 1위 비중·쏠림·액션·비중 변화는 같은 스냅숏이라 추가 비용 없음) / 카드 지정 3개(배수·대장·동반 상승+액션)만 / 등가중 지표(`rs_avg`, `stage2_pct`)까지.
-- 최소 표본: **(권장) 제한 없음(1종목 포함)**. 1종목 그룹은 대장이 자기 자신이므로 `tv_single_member=true`가 이미 붙는다(research §7). / 2종목 이상만 / 3종목 이상만.
-- 권장 전제: 소비자가 `count`와 `tv_single_member`를 함께 읽는다. 소표본에서 동반 상승은 0/50/100 계단이고 프랜차이즈(2종목)의 `group_action=true`는 한 종목이 뒤집은 값이다. 이 해석 주의는 표지(칩의 n 표기)로 전달한다.
-
-### D3. 표본 크기를 어떻게 알리는가
-
-**(권장) 기존 `count` 재사용**(새 키 없음, 기본 응답 불변) / 새 키 `tv_sample_n`(스냅숏 분모 종목 수 — `count`와 다를 수 있다, research §9-4) 추가.
-권장 전제: 소표본 판정에 필요한 것은 대략의 크기이고 분모 차이(정지·결측 종목)는 무시해도 된다. 분모 정확성이 필요하면 후자.
-
-### D4. 화면 처리
-
-**(권장) 기존 제외 블록 안에 칩 추가**(표 행·정렬·`sectors[]` 스키마 불변) / 표 행으로 넣고 "표본 부족" 표지(`SectorRankItem` 스키마 변경 + 정렬·순위 마커·`partialFallbackCount` 영향).
-권장 전제: 작은 그룹은 "읽을거리"이지 순위 경쟁 대상이 아니다. 표 행 편입은 별도 SPEC 규모다.
+`GET /api/sectors/ranking?group_by=minor` 응답에서 `excluded[]` 항목 중 사유가 `insufficient_members`(구성 5종목 미만, AG-5)인 항목에 다음 선택 키 8개가 추가된다: `tv_multiple_5d_60d`(5일 평균 거래대금 ÷ 60일 평균, 배), `tv_leader_name`(거래대금 1위 종목명, 1위 5일 평균이 50억 미만이면 이름 대신 사유 `below_liquidity_floor`), `tv_top1_share`(1위 종목 비중 %), `tv_concentrated`(1위 비중 80% 이상이면서 단일 종목이 아닐 때 참), `tv_single_member`(5일 평균 거래대금이 있는 종목이 1개면 참, `count`와 다를 수 있음), `tv_breadth_5d`(동반 상승: 5일 수익률 +5% 이상 종목 비율 %), `group_action`(동반 상승 50% 이상이고 배수 1.3 이상이면 참), `tv_share_change_1w`(시장 내 거래대금 비중의 1주 변화, %p). 값의 의미와 이름은 `data[]` 항목과 같다. 숫자·문자열 필드는 `{value, reason}` 객체이며 값이 없으면 `value=null`과 사유(`zero_denominator`, `insufficient_history`, `no_valid_members` 등)가 오고, 불리언 3개(`tv_concentrated`, `tv_single_member`, `group_action`)는 null일 수 있다. 사유가 `excess_return_missing`·`no_members`인 항목과 기본(대분류) 응답의 `excluded[]`에는 키가 추가되지 않으며, 기존 키 `sector`·`reason`·`count`는 그대로다. 표본 크기는 `count`로 읽는다. 작은 표본 해석 주의: 구성 2종목 그룹의 동반 상승은 0/50/100 세 값뿐이고 3~4종목도 계단 값이라 한 종목이 판정을 뒤집는다(예: 2종목 프랜차이즈의 `group_action=true`는 한 종목이 +5%를 넘어서 생긴 값). 1종목 그룹은 대장이 자기 자신이므로 `tv_single_member=true`일 때 대장·비중·쏠림은 정보가 없다. 따라서 이 값들은 순위 근거가 아니라 참고 신호로 읽고, 반드시 `count`와 함께 본다. 순위·수익률·초과수익률·composite·시총가중·등가중 지표는 여전히 제공하지 않는다.
 
 ## 6. 위험
 
