@@ -463,10 +463,16 @@ def get_stage_overview(
         # t52 — 평균 거래량(10주선)이 없는 종목(NULL·0 이하)은 배수를 내보내지
         # 않는다. 분모 1.0 안전 분모 때문에 거래량 그 자체가 배수로 나오던 결함
         # (동원파츠·래블업 12-02)이고 sector_advanced AC-SAG-028 과 같은 규칙이다.
+        # t59 — 거래정지(평균 0 이하 + 거래량 ≤ 0, NULL 포함)는 병합 전 표시인
+        # 0.0·사유 없음으로 돌아간다. 재개 직후(거래량 > 0)는 t52 규칙대로 결측
+        # 사유를 유지한다. 0.0 은 진입 후보 조건(≥1.5)을 자연히 미충족한다.
         raw_vol_sma = stock.get("VolumeSMA10")
         if raw_vol_sma is None or float(raw_vol_sma) <= 0:
-            vol_ratio: float | None = None
-            vol_ratio_reason: Literal["insufficient_history"] | None = "insufficient_history"
+            halted = vol <= 0
+            vol_ratio: float | None = 0.0 if halted else None
+            vol_ratio_reason: Literal["insufficient_history"] | None = (
+                None if halted else "insufficient_history"
+            )
         else:
             vol_ratio = vol / float(raw_vol_sma)
             vol_ratio_reason = None
