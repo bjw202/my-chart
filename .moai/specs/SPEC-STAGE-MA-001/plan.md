@@ -1,6 +1,6 @@
 # SPEC-STAGE-MA-001 실행 계획
 
-> 요구사항 원문은 `spec.md` §3, 검증은 `acceptance.md`, 조사 근거는 `research.md`. plan 단계 산출물이며 코드를 바꾸지 않았다. **결정 D1~D7은 사용자 확정 전이다(`spec.md` §5, [NEEDS CLARIFICATION]).** run은 같은 웨이브의 t48 → t49 병합 뒤에 한다(선행 의존은 카드 수준이라 frontmatter `depends_on`에 못 적는다 — 카드에 SPEC id가 없음). 모든 파일·줄 사실은 병합 main 기준으로 M0에서 다시 확인한다(§G.1).
+> 요구사항 원문은 `spec.md` §3, 검증은 `acceptance.md`, 조사 근거는 `research.md`. plan 단계 산출물이며 코드를 바꾸지 않았다. **결정 D1~D7은 사용자 확정 2026-12-03(권장안)이다(`spec.md` §5).** run은 같은 웨이브의 t48 → t49 병합 뒤에 한다(선행 의존은 카드 수준이라 frontmatter `depends_on`에 못 적는다 — 카드에 SPEC id가 없음). 모든 파일·줄 사실은 병합 main 기준으로 M0에서 다시 확인한다(§G.1).
 
 ## §A 맥락
 
@@ -51,7 +51,7 @@
 | 5 | `backend/schemas/stage.py` | | 응답 루트 `stage_ma: int = 40`, `StageBasisModel.ma_weeks` | ★t49 (`:129-130` stage 선택화), ★t48 (그룹 필드) |
 | 6 | `my_chart/analysis/price_badges.py` | | `_stage_basis`·`compute_price_badges`에 `ma_weeks: int = 40` 선택 인자를 더한다(기본 40이면 현재와 같은 출력). 그 밖의 함수는 수정 없음, `fetch_sma30_by_name`은 읽기 재사용 | — |
 | 7 | `frontend/src/types/stage.ts` | | `StageOverviewResponse.stage_ma`, `StageBasis.ma_weeks?: 30 \| 40`(부재 시 40으로 취급) | ★t49 (`:31` stage null) |
-| 8 | `frontend/src/api/stage.ts` | | `fetchStageOverview(stageMa?: 30\|40)` | — |
+| 8 | `frontend/src/api/stage.ts` | | `fetchStageOverview(groupBy?: string\|null, stageMa?: 30\|40)` — M0 재확인: t48(66e293c 이후)이 첫 인자 `groupBy`를 이미 받았다. REQ-S30-012의 "기존 호출·시험 보존"(`fetchStageOverview('minor')` 형태, `api/__tests__/groupBy.test.ts:50-54`)에 따라 stageMa는 **두 번째** 인자로 추가한다(30일 때만 `stage_ma` 쿼리). | ★t48 (groupBy 인자) |
 | 9 | `frontend/src/contexts/AnalysisParamsContext.tsx` | | `stageMa`·`setStageMa`·localStorage 저장·복원 | — |
 | 10 | `frontend/src/components/StockExplorer/StockExplorer.tsx` | | `useAnalysisParams().stageMa` → 쿼리 키·`fetchStageOverview(stageMa)`, 토글을 분포 막대에 전달 | ★t48 (그룹 필터), ★t49 (null 처리) |
 | 11 | `frontend/src/components/StockExplorer/StageDistributionBar.tsx` | | 헤더에 40주/30주 토글(선택 prop, 없으면 숨김) | — |

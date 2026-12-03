@@ -1,8 +1,8 @@
 ---
 id: SPEC-STAGE-MA-001
 title: "Stage 30주선 기준 선택지 — 분류기 이동평균 기간 매개변수화, API 선택값, 화면 토글"
-version: "0.1.0"
-status: draft
+version: "0.2.0"
+status: in-progress
 created: 2026-12-03
 updated: 2026-12-03
 author: jw
@@ -21,10 +21,11 @@ tier: M
 | 버전 | 날짜 | 변경 |
 |---|---|---|
 | 0.1.0 | 2026-12-03 | plan 초안. id를 이전 이름(30W 세그먼트 포함)에서 SPEC-STAGE-MA-001로 변경(숫자로 시작하는 도메인 세그먼트가 id 형식에 맞지 않음), plan-auditor 1차 감사(FAIL 0.69)·2차 감사(FAIL 0.88, AC-014 되돌림) 지적 반영 |
+| 0.2.0 | 2026-12-03 | run M0 — D1~D7을 사용자 확정 2026-12-03(권장안)으로 갱신, `[NEEDS CLARIFICATION]` 표시 해제. status를 in-progress로 |
 
 > 카드 t50 (웨이브 6, aside 리뷰 F07). 출처: `.moai/reports/aside-review-2026-12-03-plan.md` §6. 조사 근거는 `research.md`. 이 SPEC은 plan 단계 산출물이며 코드를 바꾸지 않았다.
 >
-> **상태**: 결정 D1~D7은 아직 사용자 확정 전이다(`[NEEDS CLARIFICATION]`, §5). 아래 요구사항은 각 결정의 **작업자 권장안**을 전제로 쓰였고, 권장안이 뒤집히면 해당 REQ를 개정한다. run 순서는 t48 → t49 → t50이다.
+> **상태**: 결정 D1~D7은 사용자 확정 2026-12-03(권장안)이다. run 순서는 t48 → t49 → t50이다.
 
 ## 1. 배경과 목표
 
@@ -92,9 +93,9 @@ REQ 15개 (Tier M 상한 16 이내).
 
 수정 예정 파일 표와 다른 카드와의 겹침은 `plan.md` §C. 시험 영향은 `acceptance.md` §2.3.
 
-## 5. 사용자 결정 후보 (`[NEEDS CLARIFICATION]`)
+## 5. 사용자 결정 (사용자 확정 2026-12-03 — 권장안)
 
-권장안은 작업자 권장이며 근거는 `research.md`·`plan.md` §G. **결정 전에는 run에 들어가지 않는다.**
+아래 표의 **작업자 권장안**이 사용자 확정값이다(2026-12-03). 근거는 `research.md`·`plan.md` §G.
 
 | ID | 질문 | 선택지 | 작업자 권장안 | 권장이 성립하는 전제 |
 |---|---|---|---|---|
