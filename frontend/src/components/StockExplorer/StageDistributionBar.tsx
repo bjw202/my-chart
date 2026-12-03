@@ -7,6 +7,10 @@ interface StageDistributionBarProps {
   onStageClick: (stage: string | null) => void
   // AC-SUX-029 (REQ-SUX-027): 헤더에 섹터명·종목수 표시(선택 섹터 모집단 일치 안내).
   headerLabel?: string
+  // SPEC-STAGE-MA-001 (REQ-S30-014, D4=A) — 40주/30주 토글. 선택 prop 이고 없으면
+  // 토글·상태 라벨은 렌더하지 않는다(이 SPEC 이전 모양 불변).
+  stageMa?: 30 | 40
+  onStageMaChange?: (ma: 30 | 40) => void
 }
 
 interface StageSegmentDef {
@@ -41,6 +45,8 @@ export function StageDistributionBar({
   activeStage,
   onStageClick,
   headerLabel,
+  stageMa,
+  onStageMaChange,
 }: StageDistributionBarProps): ReactElement {
   const { total } = distribution
 
@@ -63,6 +69,31 @@ export function StageDistributionBar({
       {headerLabel && (
         <div className="stage-distribution-header" data-testid="stage-distribution-header">
           {headerLabel}
+        </div>
+      )}
+      {/* SPEC-STAGE-MA-001 (REQ-S30-014·015, D4=A) — 40주/30주 토글과 상태 라벨.
+          전역 하나의 stageMa 를 받아 표시하고, 바꾸면 컨테이너가 다시 조회한다. */}
+      {stageMa != null && onStageMaChange && (
+        <div className="stage-ma-toggle-row" role="group" aria-label="Stage 분류 기준 기간">
+          <button
+            type="button"
+            data-testid="stage-ma-toggle-40"
+            className={stageMa === 40 ? 'active' : undefined}
+            onClick={() => onStageMaChange(40)}
+          >
+            40주
+          </button>
+          <button
+            type="button"
+            data-testid="stage-ma-toggle-30"
+            className={stageMa === 30 ? 'active' : undefined}
+            onClick={() => onStageMaChange(30)}
+          >
+            30주
+          </button>
+          <span data-testid="stage-ma-basis-label" className="stage-ma-basis-label">
+            {stageMa === 30 ? 'Stage 기준 30주선' : 'Stage 기준 40주선'}
+          </span>
         </div>
       )}
       <div className="stage-distribution-bar" role="group" aria-label="Stage distribution">

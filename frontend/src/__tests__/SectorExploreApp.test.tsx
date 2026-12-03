@@ -1028,17 +1028,21 @@ describe('AC-SEX-013 기본 동작 보존', () => {
   it('(a) 새 prop 없이 ChartGrid 직접 렌더 — 띠·점프는 나오고 지표는 "—", 섹터만 보기 컨트롤은 없다', async () => {
     render(
       <TabProvider>
-        <DataLoadProvider>
-          <NavigationProvider>
-            <WatchlistProvider>
-              <ChartGrid
-                filterResults={FIXTURE.map(stockItem)}
-                injectedStock={null}
-                onSelectStock={vi.fn()}
-              />
-            </WatchlistProvider>
-          </NavigationProvider>
-        </DataLoadProvider>
+        {/* SPEC-STAGE-MA-001 (acceptance §2.3 예외 행) — ChartGrid 가 전역 stageMa 를
+            직접 읽게 되어 이 시험에도 Provider 래퍼가 필요하다. */}
+        <AnalysisParamsProvider>
+          <DataLoadProvider>
+            <NavigationProvider>
+              <WatchlistProvider>
+                <ChartGrid
+                  filterResults={FIXTURE.map(stockItem)}
+                  injectedStock={null}
+                  onSelectStock={vi.fn()}
+                />
+              </WatchlistProvider>
+            </NavigationProvider>
+          </DataLoadProvider>
+        </AnalysisParamsProvider>
       </TabProvider>,
     )
     await waitFor(() => expect(screen.getByTestId('sector-strip')).toBeTruthy())

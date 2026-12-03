@@ -5,6 +5,12 @@ import { render, screen } from '@testing-library/react'
 import type { StockItem } from '../../../types/stock'
 
 // ── ChartCell 의 무거운 의존성 모킹(ChartCellRsBadge.test.tsx 와 같은 방식) ──
+// SPEC-STAGE-MA-001 (acceptance §2.3 예외 행) — 컴포넌트가 전역 stageMa 를 직접 읽게
+// 되어 Provider 밖 렌더는 useAnalysisParams 모의로 대체한다(기본 40주).
+vi.mock('../../../contexts/AnalysisParamsContext', () => ({
+  useAnalysisParams: vi.fn(() => ({ stageMa: 40, setStageMa: vi.fn() })),
+}))
+
 vi.mock('lightweight-charts', () => ({
   createChart: vi.fn(() => ({
     addCandlestickSeries: vi.fn(() => ({ setData: vi.fn(), applyOptions: vi.fn() })),

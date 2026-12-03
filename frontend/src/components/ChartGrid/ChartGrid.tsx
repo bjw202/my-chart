@@ -34,6 +34,9 @@ import { SectorComparePanel } from './SectorComparePanel'
 import type { SectorCompareRow } from './SectorComparePanel'
 import { deriveSectorSegments, deriveSectorJumpOptions, jumpPageOf, sectorKeyOf } from './sectorSegments'
 import type { GroupLevel } from '../../contexts/AnalysisParamsContext'
+// SPEC-STAGE-MA-001 (REQ-S30-014, AC-S30-013) — ChartGrid도 전역 stageMa 를 직접 읽는다
+// (Provider 안에서 렌더되면 첫 stage 조회부터 같은 기준이다).
+import { useAnalysisParams } from '../../contexts/AnalysisParamsContext'
 import type { SectorRankingResponse } from '../../types/market'
 import './cellHighlight.css'
 
@@ -128,6 +131,10 @@ function ChartGridInner({
   // highlight 관련 ref
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // SPEC-STAGE-MA-001 (REQ-S30-014) — 전역 Stage 분류 기준(40주/30주). 같은 stage
+  // 조회 지점이 이 값으로 조회하고 값이 바뀌면 다시 조회한다(AC-S30-013).
+  const { stageMa } = useAnalysisParams()
+
   // @MX:ANCHOR: [AUTO] NavIntent focusStock consumer guard — ST-7 / TR-2 (REQ-SUX-012)
   // @MX:REASON: MarketOverview treemap click → chart-grid focusStock. 3-condition guard (target/activeTab/id).
   //   O-U6 결정: 그리드에 이미 있으면 scroll+highlight(중복 추가 금지), 없으면(데이터 한정) 추가 생략.
@@ -144,7 +151,8 @@ function ChartGridInner({
     // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-011, AC-SMG-025) — 단위 전환 시 같은
     // 조회 지점이 group_by 를 바꿔 다시 받아온다. major/미지정은 두 번째 인자 없이
     // 호출한다(기존 URL 불변 — AC-SMG-014).
-    fetchStageOverview(groupBy === 'minor' ? groupBy : undefined)
+    // SPEC-STAGE-MA-001 (REQ-S30-014) — stageMa 가 30 일 때만 stage_ma 쿼리를 싣는다.
+    fetchStageOverview(groupBy === 'minor' ? groupBy : undefined, stageMa)
       .then((data) => {
         // SPEC-NEW-LISTING-STAGE-001 (REQ-NLS-013) — stage 가 null(신규 상장주)인
         // 행도 받는다. Map 값은 null 허용이고 읽는 곳은 `?? null` 경로로 통과한다.
@@ -180,7 +188,7 @@ function ChartGridInner({
       .catch(() => {
         // Stage data is optional; chart grid works without it
       })
-  }, [dataVersion, groupBy])
+  }, [dataVersion, groupBy, stageMa])
 
   // filterResults에 stage 데이터 enrich
   const enrichedFilterResults = useMemo<StockItem[]>(

@@ -38,14 +38,16 @@ export function StockExplorer(): ReactElement {
   // SM-5/SM-6: selectedSector·sectorScopeFollow 는 전역 SelectionContext 소유 (02 §3.3).
   const { selectedSector, sectorScopeFollow, setSectorScopeFollow } = useSelection()
   // AC-SUX-018: 시장은 헤더 단일 인스턴스(AnalysisParamsContext) 소유. 종목 표 모집단에 실제로 적용된다.
-  const { market, setMarket, groupBy } = useAnalysisParams()
+  const { market, setMarket, groupBy, stageMa, setStageMa } = useAnalysisParams()
   const publishVisibleCount = usePublishVisibleCount()
   // AC-SUX-033/034/035/036: 공용 조회 계층(TTL + 2/4/8초 백오프 + stale-but-showing).
   // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-013, AC-SMG-025) — 질의 키에 groupBy 를 넣어
   // 단위 전환 시 재조회·캐시 분리(같은 이름의 대분류/중분류가 캐시를 공유하지 않게).
+  // SPEC-STAGE-MA-001 (REQ-S30-014, AC-S30-012) — 질의 키·호출 인자에 stageMa 를 넣어
+  // 40주/30주 전환 시 재조회한다(세 화면이 같은 전역 값을 쓴다).
   const query = useQuery<StageOverviewResponse>(
-    buildQueryKey('stage-overview', { groupBy }),
-    useCallback(() => fetchStageOverview(groupBy), [groupBy]),
+    buildQueryKey('stage-overview', { groupBy, stageMa }),
+    useCallback(() => fetchStageOverview(groupBy, stageMa), [groupBy, stageMa]),
     // §1.2 보존 8: 백오프 간격은 이 모듈의 RETRY_DELAYS_MS(2/4/8초)를 그대로 쓴다.
     { enabled: activeTab === 'stock-explorer', panel: '종목 탐색', meta: stageMeta, retryDelays: RETRY_DELAYS_MS },
   )
@@ -286,6 +288,8 @@ export function StockExplorer(): ReactElement {
 
 
       {/* Stage distribution bar — AC-SUX-029: sectorScopeFollow 시 선택 섹터 분포(by_sector) 사용 */}
+      {/* SPEC-STAGE-MA-001 (REQ-S30-014) — 토글(40주/30주)을 헤더에 배선한다. 컨테이너가
+          전역 stageMa·setStageMa 를 실제로 넘긴다(부모 배선 규칙 — AC-S30-012). */}
       <StageDistributionBar
         distribution={sectorDistribution ?? data.distribution}
         activeStage={activeStageKey}
@@ -295,6 +299,8 @@ export function StockExplorer(): ReactElement {
             ? `${sectorFilter} · ${sectorDistribution.total}종목`
             : undefined
         }
+        stageMa={stageMa}
+        onStageMaChange={setStageMa}
       />
 
       {/* AC-SUX-054 (ER-3): 결과 0건이면 원인(활성 필터 3개)과 해제 액션을 함께 보여준다 */}

@@ -4,6 +4,12 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // Mock child components to isolate container logic
+// SPEC-STAGE-MA-001 (acceptance §2.3 예외 행) — 컴포넌트가 전역 stageMa 를 직접 읽게
+// 되어 Provider 밖 렌더는 useAnalysisParams 모의로 대체한다(기본 40주).
+vi.mock('../../../contexts/AnalysisParamsContext', () => ({
+  useAnalysisParams: vi.fn(() => ({ stageMa: 40, setStageMa: vi.fn() })),
+}))
+
 vi.mock('../MarketPhaseCard', () => ({
   MarketPhaseCard: (props: Record<string, unknown>) => (
     <div data-testid="market-phase-card" data-phase={props.phase as string}>MarketPhaseCard</div>

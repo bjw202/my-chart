@@ -4,6 +4,8 @@ import { useMarket } from '../../contexts/MarketContext'
 import { useDataVersion } from '../../contexts/DataLoadContext'
 import { useNavIntent } from '../../contexts/TabContext'
 import { useSelection } from '../../contexts/SelectionContext'
+// SPEC-STAGE-MA-001 (REQ-S30-014, AC-S30-013) — MarketOverview도 전역 stageMa 를 읽는다.
+import { useAnalysisParams } from '../../contexts/AnalysisParamsContext'
 import { fetchStageOverview } from '../../api/stage'
 import { MarketPhaseCard } from './MarketPhaseCard'
 import { BreadthChart } from './BreadthChart'
@@ -30,12 +32,15 @@ export function MarketOverview(): ReactElement {
   // REQ-DFR-003 — 데이터 갱신 신호(dataVersion)에 이 탑재 시 1회 조회를 다시 맺는다.
   // 첫 값 0은 마운트 조회와 겹치고, 신호 때 정확히 1회 더 조회한다(AC-DFR-003).
   const dataVersion = useDataVersion()
+  // SPEC-STAGE-MA-001 (REQ-S30-014) — 시장 요약의 Stage 2 숫자도 전역 기준을 따른다.
+  const { stageMa } = useAnalysisParams()
 
   useEffect(() => {
-    fetchStageOverview()
+    // stageMa 가 30 일 때만 stage_ma 쿼리를 싣는다(REQ-S30-012).
+    fetchStageOverview(undefined, stageMa)
       .then((data) => setStage2Count(data.distribution.stage2))
       .catch(() => { /* non-critical: leave as null */ })
-  }, [dataVersion])
+  }, [dataVersion, stageMa])
 
   if (loading) {
     return <div className="market-overview-loading">Loading market data...</div>

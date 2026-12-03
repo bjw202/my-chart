@@ -95,9 +95,12 @@ export function stageCellTitle(
   const lines: string[] = []
   const b = stock.stage_basis
   if (b) {
+    // SPEC-STAGE-MA-001 (REQ-S30-009·015, D6) — 근거 문구의 장기선 라벨은 응답의
+    // ma_weeks 를 따른다(30주 응답은 "30주선"). 부재(구 백엔드 undefined)는 40주선.
+    const basisLabel = b.ma_weeks === 30 ? '30주선' : '40주선'
     lines.push(
       `판정 근거 — 종가 ${fmtPrice(b.close)} · 10주선 ${fmtPrice(b.sma10)}`
-      + ` (${fmtNum(b.dist_from_sma10_pct)}) · 40주선 ${fmtPrice(b.sma40)}`
+      + ` (${fmtNum(b.dist_from_sma10_pct)}) · ${basisLabel} ${fmtPrice(b.sma40)}`
       + ` (${fmtNum(b.dist_from_sma40_pct)}) · 기울기 ${fmtNum(b.sma40_slope_pct)}`,
     )
   }
