@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Stage 분류 기준을 40주선과 30주선 중에서 고를 수 있다 — SPEC-STAGE-MA-001, 카드 t50, 2026-12-03)
+
+- **`/api/stage/overview`에 `stage_ma=30|40` 선택 쿼리가 생긴다** — 기본은 40주선이고 기본 응답은 이 SPEC 이전과 같다(응답 루트 `stage_ma` echo 1키만 새로 생긴다 — t48 골든 키 집합 갱신은 이 키 1행). `30`을 주면 30주선(SMA30)으로 모든 종목을 분류해 `distribution`·`by_sector`·`all_stocks`·`stage2_candidates`를 한 응답 한 기준으로 돌려주고, `30`·`40` 외 값은 422로 거절한다. `group_by=minor`와 함께 줄 수 있고 두 echo는 독립으로 공존한다(REQ-S30-001~008)
+- **30주 기울기는 주봉 DB 열을 추가하지 않고 계산한다** — 정규 주간 격자의 위치 기준 16칸 전 SMA30으로 `SMA30[T]/SMA30[T−16]−1`을 응답 단계에서 구한다(저장 `SMA40_Trend_4M`을 재현하는 규칙, 일수 112일이 아니다). 질의는 기준일·16칸 전 날짜 단위 일괄 2회로 종목 수와 무관하다(REQ-S30-004·010)
+- **분류 규칙·임계값은 40주와 같다(사용자 확정 D5)** — `classify_stage` 시그니처 불변, 골든크로스 후보 조건만 30주에서 `SMA10 > SMA30`으로 바뀐다. 운영 DB 실측(읽기 전용, 기준일 2026-12-02): Stage 2가 341→491개(+150 — 사용자가 알고 승인한 증가), 바뀐 종목 228, 후보 10→16(REQ-S30-005·008)
+- **30주에서는 기울기 NULL을 분류 불가로 둔다(D7)** — 16칸 전 격자·행·SMA30 결측은 0으로 접지 않고 t49와 같은 형식(`stage: null` + `stage_missing_reason: "insufficient_history"`)으로 내려간다. 40주에서는 분류되던 3종목이 30주에서 분류 불가가 되는 것을 수용한다. 경로별 세분화는 엔진 사유 코드(missing_sma30·no_reference_bar 등 5종)로만 남는다(REQ-S30-006)
+- **근거 수치가 선택한 기준을 따른다(D6)** — `StageStock.sma200`과 `stage_basis.sma40`·`sma40_slope_pct`가 선택한 이동평균의 값을 담고 `stage_basis.ma_weeks`(30|40)가 실제 기간을 알린다. 종목 표 Stage 칸 툴팁의 "40주선" 문구도 `ma_weeks`를 따른다(REQ-S30-009·015)
+- **화면에 전역 토글 하나가 생긴다(D4)** — 종목 탐색기 Stage 분포 막대 헤더의 "40주/30주" 토글로 `stageMa`를 바꾸면 종목 탐색기·차트 그리드·시장 요약이 같은 기준으로 다시 조회한다(전역 하나, 브라우저 localStorage 저장·복원, 오염값은 40으로 접는다). 30주 모드에서는 "Stage 기준 30주선" 라벨이 보인다. 섹터 순위·버블·트리맵·섹터 상세는 40주 고정이다(D2 — 후속 SPEC에서 정리)(REQ-S30-012~014)
+- **검증**: 기준선(병합 main 2064bf3 — 백엔드 실패 4·52 errors / 프런트 1,132 passed·수집 실패 1건 / tsc 두 설정 0건) 대비 새 실패 0 — 최종 pytest 실패 집합은 기준선 + 레지스트리 flakiness 2건(단독 재실행 25 passed ×2회 비재현)만, 프런트 1,154 passed(+신규 22), tsc 두 설정 0건. AC 되돌림 RED 17건 전 건 관측 뒤 복원(diff 0) — 라우터 기본 30 되돌림 시 기존 계약 시험 28건이 깨지는 것도 관측(AC-S30-016). 30주 분포 실측과 t48 골든 갱신 내역은 progress §E.2·§E.3
+- **알려진 한계**: 라이브 화면 확인은 병합 뒤 리더가 dev 서버 재시작 후 한다(이 카드는 서버를 띄우지 않았다). 30주 기울기 NULL을 0.0으로 접는 40주 로더의 기존 비대칭(24종목)은 30주가 이어받지 않는다(의도). aside 원전의 "30주선 기준"이 같은 임계값·16주 기울기 해석인지는 사용자가 권장안으로 확정했다(D5)
+
 ### Added (신규 상장주 포함 — 40주선이 없는 종목을 종목 응답에 넣고 Stage만 미분류로 둔다 — SPEC-NEW-LISTING-STAGE-001, 카드 t49, 2026-12-03)
 
 - **계약 변경: `/api/stage/overview`의 `all_stocks`가 신규 상장 종목(40주선 없음)을 포함한다** — 지금까지 분류 불가 종목은 응답에서 통째로 빠져 거래대금·낙폭·과열 같은 다른 값이 계산되는데도 보이지 않았다(운영 DB 기준 22종목). 이제 `all_stocks[].stage`·`stage_detail`·`sma50`·`sma200`·`chg_1m`은 null을 허용하고, 해당 종목은 `stage: null`·`stage_detail: null`·`stage_missing_reason: "insufficient_history"`로 내려간다. `sma50`/`sma200`/`chg_1m`은 값이 없으면 0이 아니라 null이다(거짓 0 제거 — 분류된 종목의 값은 불변). null-stage 종목 수와 `distribution.unclassified_count`가 일치하고 `distribution`·`by_sector`·`stage2_pct`는 바뀌지 않는다. `rs_12m`은 0.0 유지다. 정수 Stage를 가정한 코드는 null 처리가 필요하다(REQ-NLS-001~007)

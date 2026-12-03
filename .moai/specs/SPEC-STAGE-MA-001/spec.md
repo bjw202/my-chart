@@ -1,8 +1,8 @@
 ---
 id: SPEC-STAGE-MA-001
 title: "Stage 30주선 기준 선택지 — 분류기 이동평균 기간 매개변수화, API 선택값, 화면 토글"
-version: "0.2.0"
-status: in-progress
+version: "1.0.0"
+status: completed
 created: 2026-12-03
 updated: 2026-12-03
 author: jw
@@ -22,6 +22,7 @@ tier: M
 |---|---|---|
 | 0.1.0 | 2026-12-03 | plan 초안. id를 이전 이름(30W 세그먼트 포함)에서 SPEC-STAGE-MA-001로 변경(숫자로 시작하는 도메인 세그먼트가 id 형식에 맞지 않음), plan-auditor 1차 감사(FAIL 0.69)·2차 감사(FAIL 0.88, AC-014 되돌림) 지적 반영 |
 | 0.2.0 | 2026-12-03 | run M0 — D1~D7을 사용자 확정 2026-12-03(권장안)으로 갱신, `[NEEDS CLARIFICATION]` 표시 해제. status를 in-progress로 |
+| 1.0.0 | 2026-12-03 | run 5마일스톤 완료 + sync — AC 16/16 PASS, 되돌림 RED 17건 관측·복원, 30주 분포 실측(S2 341→491). status를 completed로 |
 
 > 카드 t50 (웨이브 6, aside 리뷰 F07). 출처: `.moai/reports/aside-review-2026-12-03-plan.md` §6. 조사 근거는 `research.md`. 이 SPEC은 plan 단계 산출물이며 코드를 바꾸지 않았다.
 >

@@ -126,6 +126,7 @@
       "pbg_thresholds",
       "return_window_days",
       "stage2_candidates",
+      "stage_ma",
       "trading_value_window_days",
       "tv_thresholds",
       "tv_windows",
