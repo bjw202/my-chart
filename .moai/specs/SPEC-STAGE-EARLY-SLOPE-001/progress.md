@@ -160,7 +160,7 @@
 - sync_status: audit-ready
 - sync_complete_at: 2026-12-04
 - sync 범위: CHANGELOG.md [Unreleased] 블록 끝 1항목 추가(공유 파일 규칙 — 기존 줄 변경 없음), spec.md 상태 전이 in-progress→completed(이 sync 커밋이 수행)
-- sync_commit_sha: pending-backfill-t56
+- sync_commit_sha: a897949 (docs(SPEC-STAGE-EARLY-SLOPE-001): sync-phase 산출물 — 3-phase close; 후속 커밋 fa4ef29 — 신규 시험의 미사용 vi import 제거)
 - 감사: delta 재감사 PASS(2026-12-04), 4-dimension sync-auditor는 리더가 독립 실행 예정
 
 ## §F Phase 4 Mode Selection
