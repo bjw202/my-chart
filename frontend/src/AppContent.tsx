@@ -89,7 +89,11 @@ export function AppContent(): ReactElement {
   const onSectorFilter = useCallback((sector: string | null) => {
     const current = filtersRef.current
     if (sector != null) {
-      prevSectorsRef.current = current.sectors ?? []
+      // 이미 그 섹터만 보는 중이면 직전 조건을 덮어쓰지 않는다 — 덮으면 전체 보기가
+      // 같은 섹터를 복원해 무반응이 된다(2026-12-03 화면 확인에서 재현).
+      const now = current.sectors ?? []
+      if (now.length === 1 && now[0] === sector) return
+      prevSectorsRef.current = now
       void applyFilters({ ...current, sectors: [sector] })
     } else {
       void applyFilters({ ...current, sectors: prevSectorsRef.current })

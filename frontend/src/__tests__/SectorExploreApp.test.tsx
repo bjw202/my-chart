@@ -751,6 +751,27 @@ describe('AC-SEX-007/008 섹터만 보기', () => {
     expect(arg.sectors).toEqual(['반도체'])
   })
 
+  it('AC-SEX-008(d) — 이미 그 섹터만 보는 중에 이 섹터만 보기를 또 눌러도 전체 보기가 풀린다', async () => {
+    // 화면 확인(2026-12-03)에서 재현: 두 번 누르면 직전 조건이 ["반도체"]로 덮여 전체 보기가 무반응이었다.
+    const capture: Record<string, unknown> = {}
+    await renderApp(capture)
+    const setGridSize = capture.setGridSize as (n: 4 | 9) => void
+    act(() => { setGridSize(4) })
+    act(() => { nextButton().click() })
+    act(() => { within(chipOf('반도체')).getByText('이 섹터만 보기').closest('button')?.click() })
+    await waitFor(() => expect(screen.getByTestId('sector-active-state').textContent).toContain('반도체만 보는 중'))
+    // 같은 섹터에서 한 번 더.
+    act(() => { within(chipOf('반도체')).getByText('이 섹터만 보기').closest('button')?.click() })
+    await waitFor(() => expect(screen.getByTestId('sector-active-state').textContent).toContain('반도체만 보는 중'))
+
+    const before = mockScreenStocks.mock.calls.length
+    act(() => { screen.getByText('전체 보기').closest('button')?.click() })
+    await waitFor(() => expect(mockScreenStocks.mock.calls.length).toBeGreaterThan(before))
+    const arg = mockScreenStocks.mock.calls[mockScreenStocks.mock.calls.length - 1][0] as Record<string, unknown>
+    expect(arg.sectors).toEqual([])
+    await waitFor(() => expect(screen.queryByTestId('sector-active-state')).toBeNull())
+  })
+
   it('AC-SEX-008(c) — FilterBar 재적용은 섹터만 보기를 푼다(알려진 동작 B7의 관측)', async () => {
     const capture: Record<string, unknown> = {}
     await renderApp(capture)
