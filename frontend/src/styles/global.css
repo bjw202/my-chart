@@ -3099,3 +3099,22 @@ html, body, #root {
    선택자는 .chart-cell-rs-summary 접두만 쓴다. */
 .chart-cell-rs-summary-change { font-size: 15px; font-weight: 600; color: #7be635; white-space: nowrap; margin-left: 4px; }
 .chart-cell-rs-summary-newhigh { font-size: 13px; font-weight: 700; color: #7be635; white-space: nowrap; margin-left: 4px; }
+/* ── aside 리뷰 카드 t43 (F20·F21) ─────────────────────────── */
+/* F20 — 점프(드롭다운)로 고른 섹터 칩 강조. 띠 칩 묶음에 추가만 한다.
+   배경·테두리는 sector-explore-active(파란 계열)와 같은 색 채널을 쓴다. */
+.sector-explore-chip--focus {
+  border-color: var(--accent);
+  background: rgba(59, 130, 246, 0.14);
+}
+/* F21 — 셀 머리글 두 줄화: 위 줄(종목명·섹터) + 아래 줄(배지). 기존 .chart-cell-info
+   규칙(:844)은 한 줄 flex라 배지·버튼이 줄지 않아 종목명·섹터만 잘렸다. 공유 파일
+   추가 전용 규칙에 따라 여기 덧붙여 덮어쓴다(같은 파일의 뒤 규칙이 이긴다).
+   종목명은 줄지 않고(flex-shrink:0), 섹터는 남은 폭을 쓰며 읽힌다. */
+.chart-cell-info { flex-direction: column; align-items: stretch; gap: 2px; }
+.chart-cell-title { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.chart-cell-title .chart-cell-name { flex-shrink: 0; }
+.chart-cell-title .chart-cell-group { flex: 1 1 auto; min-width: 0; max-width: none; }
+.chart-cell-badges { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; }
+/* I18 — 비교 표 머리글 클릭 정렬. 클릭 대상임을 알리고 정렬 글자(▲/▼)가 따라 붙는다. */
+.sector-explore-compare-sort-th { cursor: pointer; user-select: none; }
+.sector-explore-compare-sort-th:hover { color: var(--accent); }

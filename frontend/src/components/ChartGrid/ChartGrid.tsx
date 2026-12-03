@@ -109,7 +109,10 @@ function ChartGridInner({
   const [pbgThresholds, setPbgThresholds] = useState<Record<string, number> | null>(null)
   // SPEC-SECTOR-EXPLORE-001 — 비교 모드(기본 꺼짐, REQ-SEX-009)와 비교 표 값 map.
   const [compareOn, setCompareOn] = useState(false)
-  const [compareMap, setCompareMap] = useState<Map<string, Omit<SectorCompareRow, 'name'>>>(new Map())
+  const [compareMap, setCompareMap] = useState<Map<string, Omit<SectorCompareRow, 'name' | 'code'>>>(new Map())
+  // aside 리뷰 F20(t43) — 점프(드롭다운)로 고른 섹터 기억. null = 기억 없음.
+  const [jumpedSector, setJumpedSector] = useState<string | null>(null)
+  const jumpedSectorPageRef = useRef<number | null>(null)
 
   // highlight 관련 ref
   const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -131,18 +134,23 @@ function ChartGridInner({
       .then((data) => {
         const map = new Map<string, number>()
         const badges = new Map<string, NonNullable<StockItem['price_badge']>>()
-        // SPEC-SECTOR-EXPLORE-001 — 같은 응답에서 비교 표 map(이름 → 여섯 값)을
-        // 함께 만든다(REQ-SEX-014: 새 요청 없음). 구 백엔드면 dd_52w_pct가 없다(undefined).
-        const compare = new Map<string, Omit<SectorCompareRow, 'name'>>()
+        // SPEC-SECTOR-EXPLORE-001 — 같은 응답에서 비교 표 map을 함께 만든다
+        // (REQ-SEX-014: 새 요청 없음). 구 백엔드면 dd_52w_pct·거래대금·과열 키가
+        // 없다(undefined → null). aside 리뷰 I18(t43): 묶음 키를 종목명에서 code로
+        // 바꿔 동명 종목이 뒤섞이지 않게 하고, 새 열 3값({value, reason} 그대로)을 더한다.
+        const compare = new Map<string, Omit<SectorCompareRow, 'name' | 'code'>>()
         for (const stock of data.all_stocks) {
           map.set(stock.code, stock.stage)
-          compare.set(stock.name, {
+          compare.set(stock.code, {
             stage: stock.stage ?? null,
             chg1w: stock.chg_1w ?? null,
             chg3m: stock.chg_3m ?? null,
             rs1m: stock.rs_1m ?? null,
             rs12m: stock.rs_12m ?? null,
             dd52w: stock.dd_52w_pct ?? null,
+            avgTv5d: stock.avg_tv_5d ?? null,
+            tvShareInGroup: stock.tv_share_in_group ?? null,
+            fromSma50Pct: stock.overheat?.from_sma50_pct ?? null,
           })
           if (stock.overheat != null || stock.weekly30 != null) {
             badges.set(stock.code, chartBadgeFromStock(stock))
@@ -213,22 +221,48 @@ function ChartGridInner({
       }
       onPageBySector.set(seg.sector, (onPageBySector.get(seg.sector) ?? 0) + (hi - lo + 1))
     }
+    // F20 — 점프로 고른 섹터 칩이 이 쪽에 있으면 맨 앞으로 옮긴다(나머지는 첫 출현 순서 유지).
+    if (jumpedSector != null) {
+      const at = order.indexOf(jumpedSector)
+      if (at > 0) {
+        order.splice(at, 1)
+        order.unshift(jumpedSector)
+      }
+    }
     const totalBySector = new Map(jumpOptions.map((o) => [o.sector, o.total]))
     return order.map((sector) => ({
       sector,
       onPage: onPageBySector.get(sector) ?? 0,
       total: totalBySector.get(sector) ?? 0,
     }))
-  }, [segments, jumpOptions, currentPage, gridSize, offset])
+  }, [segments, jumpOptions, currentPage, gridSize, offset, jumpedSector])
 
   const handleSectorJump = useCallback(
     (sector: string) => {
       const option = jumpOptions.find((o) => o.sector === sector)
       if (!option) return
-      goToPage(jumpPageOf(option.firstIndex, offset, gridSize))
+      // aside 리뷰 F20(t43) — 드롭다운으로 고른 섹터를 기억한다. 띠는 이 칩을 맨 앞에
+      // 두고 강조하며, 비교 보기 대상도 이 섹터가 된다. 페이지 계산(jumpPageOf)은 그대로다.
+      const targetPage = Math.max(
+        0,
+        Math.min(jumpPageOf(option.firstIndex, offset, gridSize), totalPages - 1),
+      )
+      setJumpedSector(sector)
+      jumpedSectorPageRef.current = targetPage
+      goToPage(targetPage)
     },
-    [jumpOptions, offset, gridSize, goToPage],
+    [jumpOptions, offset, gridSize, totalPages, goToPage],
   )
+
+  // F20 기억 지우기 — 점프 착지 쪽이 아닌 다른 방법(이전/다음 페이지, 필터 리셋,
+  // 검색 주입 이동 등)으로 쪽이 바뀌면(현재 쪽 ≠ 착지 쪽) 기억을 지운다.
+  useEffect(() => {
+    if (jumpedSector == null) return
+    if (jumpedSectorPageRef.current !== currentPage) {
+      setJumpedSector(null)
+      jumpedSectorPageRef.current = null
+    }
+  }, [currentPage, jumpedSector])
 
   // 섹터만 보기 적용·복원 뒤 첫 쪽(REQ-SEX-007·008, plan §B11 — 0은 항상 유효).
   const lastSectorFilterRef = useRef(activeSectorFilter)
@@ -238,8 +272,13 @@ function ChartGridInner({
     goToPage(0)
   }, [activeSectorFilter, goToPage])
 
-  // 비교 대상 섹터 — 현재 쪽 첫 (주입 아님) 종목의 대분류(REQ-SEX-009).
+  // 비교 대상 섹터 — F20(t43): 점프로 고른 섹터가 이 쪽에 있으면 그 섹터를 따른다.
+  // 기억이 없거나(다른 방법으로 쪽을 넘김) 칩이 이 쪽에 없으면 기존대로 첫 (주입 아님)
+  // 종목의 대분류(REQ-SEX-009).
   const compareSector = useMemo(() => {
+    if (jumpedSector != null && pageChips.some((c) => c.sector === jumpedSector)) {
+      return jumpedSector
+    }
     const start = currentPage * gridSize
     const end = start + gridSize - 1
     for (const seg of segments) {
@@ -248,15 +287,16 @@ function ChartGridInner({
       if (hi >= lo) return seg.sector
     }
     return null
-  }, [segments, currentPage, gridSize, offset])
+  }, [jumpedSector, pageChips, segments, currentPage, gridSize, offset])
 
   const compareRows = useMemo<SectorCompareRow[]>(() => {
     if (!compareOn || compareSector == null) return []
     return enrichedFilterResults
       .filter((stock) => sectorKeyOf(stock) === compareSector)
       .map((stock) => {
-        const v = compareMap.get(stock.name)
+        const v = compareMap.get(stock.code)
         return {
+          code: stock.code,
           name: stock.name,
           stage: v?.stage ?? null,
           chg1w: v?.chg1w ?? null,
@@ -264,6 +304,9 @@ function ChartGridInner({
           rs1m: v?.rs1m ?? null,
           rs12m: v?.rs12m ?? null,
           dd52w: v?.dd52w ?? null,
+          avgTv5d: v?.avgTv5d ?? null,
+          tvShareInGroup: v?.tvShareInGroup ?? null,
+          fromSma50Pct: v?.fromSma50Pct ?? null,
         }
       })
   }, [compareOn, compareSector, enrichedFilterResults, compareMap])
@@ -491,6 +534,7 @@ function ChartGridInner({
         basis={sectorMetricBasis}
         onSectorFilter={onSectorFilter}
         activeSectorFilter={activeSectorFilter}
+        focusSector={jumpedSector}
       />
 
       {/* REQ-SEX-009(확정 Q3=A) — 토글이 켜졌을 때만 띠와 셀 사이에 비교 표.
