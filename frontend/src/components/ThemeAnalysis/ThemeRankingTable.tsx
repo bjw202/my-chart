@@ -13,10 +13,11 @@ interface ThemeRankingTableProps {
   selectedThemeId: number | null
 }
 
-const COLUMNS: { label: string; field: string; align: 'left' | 'right' }[] = [
+const COLUMNS: { label: string; field: string; align: 'left' | 'right'; title?: string }[] = [
   { label: '테마명', field: 'theme_name', align: 'left' },
   { label: '등락률', field: 'change_pct', align: 'right' },
-  { label: '3일등락률', field: 'change_pct_3d', align: 'right' },
+  // 서버가 소속 종목 3거래일 수익률 중앙값으로 계산해 내려온다 (t46)
+  { label: '3일등락률', field: 'change_pct_3d', align: 'right', title: '소속 종목 3거래일 수익률 중앙값' },
   { label: '모멘텀점수', field: 'momentum_score', align: 'right' },
   { label: '상승비율', field: 'breadth_ratio', align: 'right' },
   { label: '대표종목', field: 'top_stocks_preview', align: 'left' },
@@ -47,6 +48,7 @@ export function ThemeRankingTable({
               key={col.field}
               style={{ textAlign: col.align }}
               onClick={() => onSort(col.field)}
+              title={col.title}
             >
               {col.label}
               {sortField === col.field && (
