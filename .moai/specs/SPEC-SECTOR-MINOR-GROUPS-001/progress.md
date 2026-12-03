@@ -239,7 +239,7 @@ AC 이행: 25개 전체 시험 작성·통과, 되돌림 RED 22종 관측(서버
 ## §E.4 Sync-phase Audit-Ready Signal
 
 status: completed (in-progress → implemented → completed 전환이 이 단일 sync 커밋에 실린다 — 3-phase close)
-sync_commit_sha: pending-backfill-t48-sync (커밋 직후 다음 커밋에서 실제 SHA로 백필 — 커밋은 자기 SHA를 알 수 없다)
+sync_commit_sha: 2ed3b97 (sync 커밋 — 백필)
 sync 범위: spec.md 상태 전환(frontmatter만), progress.md §E.4, CHANGELOG 항목(M3 커밋 4139018에 선반영), MX 태그(코드에 NOTE/REASON 주석 반영 — sectorKeyOf·get_group_parent_map·router minor 분기). docs/sector-ux/01-data-contract.md §8.5·O-9는 plan §C.1에 따라 갱신하지 않고 둔다(후속 sync 결정). push·PR 없음(공통 규칙 4 — 리더가 병합).
 sync 검증: M3 최종 검증 절의 전체 pytest(기준선 동일)·vitest 1125 passed·tsc 0/0이 이 커밋의 트리 기준 증거다.
 
