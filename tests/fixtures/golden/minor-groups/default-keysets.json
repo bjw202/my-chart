@@ -2,7 +2,7 @@
   "captured_at": "2026-12-03",
   "commit": "aab77a91e5d90e6f255db02a7782b5c5861b6c48",
   "fixture": "tests/fixtures/frozen/aggregation-2026-08-11",
-  "note": "변경 전(수정 코드 없는) 기본 응답의 원 JSON 키 집합 — AC-SMG-008·024 기준",
+  "note": "변경 전(수정 코드 없는) 기본 응답의 원 JSON 키 집합 — AC-SMG-008·024 기준 / SPEC-NEW-LISTING-STAGE-001(t49)이 stage2_candidates·all_stocks 아이템 키에 stage_missing_reason을 추가(REQ-NLS-003 — 계약 변경 공지). counts는 캡처 시점 값 그대로다.",
   "sectors_ranking": {
     "root_keys": [
       "as_of_date",
@@ -178,6 +178,7 @@
       "stage",
       "stage_basis",
       "stage_detail",
+      "stage_missing_reason",
       "trading_value",
       "tv_rank_in_group",
       "tv_share_in_group",
@@ -211,6 +212,7 @@
       "stage",
       "stage_basis",
       "stage_detail",
+      "stage_missing_reason",
       "trading_value",
       "tv_rank_in_group",
       "tv_share_in_group",
