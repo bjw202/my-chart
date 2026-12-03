@@ -80,10 +80,66 @@ class CycleResult:
     confidence: int = 0                    # 0-100
 
 
+def load_market_names(daily_db_path: str | None, market: str) -> frozenset[str]:
+    """일봉 DB ``stock_meta``(읽기 전용)에서 시장 소속 종목명 집합을 읽는다.
+
+    주봉 DB에는 시장 열이 없어 시장 구분의 단일 원천은 일봉 ``stock_meta.market``
+    이다(t53 — KOSPI Breadth 가 전 종목을 세던 결함의 표적).
+
+    실패(경로 부재·테이블 부재 등) 시 전 종목 폴백으로 조용히 되돌아가지 않고
+    빈 집합과 경고 로그로 접는다 — 호출자는 빈 BreadthResult(0종목 기준)를 얻는다.
+
+    Args:
+        daily_db_path: 일봉 SQLite DB 경로. ``None`` 이면 빈 집합.
+        market: "KOSPI" 또는 "KOSDAQ" (``stock_meta.market`` 값과 대소문자 일치).
+
+    Returns:
+        시장 소속 종목명의 ``frozenset``. 읽기 실패·0종목이면 빈 집합.
+    """
+    # @MX:NOTE: [AUTO] 이 집합은 "현재" stock_meta 기준이다. 과거 주 Breadth는 당시
+    #   상장 종목이 아니라 현재 소속 종목의 과거 값이 된다(상장폐지 행은 분모에서
+    #   제외 — t53 실측: 52주 첫 주 29/2,529행·2020년 시점 28/2,007행). 당시 기준
+    #   분모가 필요해지면 주간 DB에 시장 스냅샷을 저장하는 별도 작업이 필요하다.
+    if not daily_db_path:
+        logger.warning(
+            "load_market_names: 일봉 DB 경로가 없어 %s 종목 집합을 빈 집합으로 둔다 — "
+            "Breadth는 0종목 기준이 된다(전 종목 폴백 아님)", market,
+        )
+        return frozenset()
+    try:
+        conn = sqlite3.connect(
+            f"file:{daily_db_path}?mode=ro", uri=True, check_same_thread=False,
+        )
+        try:
+            rows = conn.execute(
+                "SELECT name FROM stock_meta WHERE market = ?", (market,),
+            ).fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        logger.warning(
+            "load_market_names: 일봉 DB stock_meta 읽기 실패 — %s 종목 집합을 빈 집합으로"
+            " 둔다(전 종목 폴백 아님) (db=%s)", market, daily_db_path, exc_info=True,
+        )
+        return frozenset()
+    names = frozenset(str(r[0]) for r in rows if r[0])
+    if not names:
+        logger.warning(
+            "load_market_names: stock_meta 에 %s 소속 종목이 없다 — Breadth는 0종목"
+            " 기준이 된다 (db=%s)", market, daily_db_path,
+        )
+    return names
+
+
 def _query_stocks_at_date(
-    conn: sqlite3.Connection, date: str
+    conn: sqlite3.Connection, date: str,
+    market_names: frozenset[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Load all individual stock rows for a given date, excluding indices."""
+    """Load individual stock rows for a given date, excluding indices.
+
+    ``market_names`` 가 주어지면 그 집합에 속한 종목만 남긴다(t53 시장별 Breadth).
+    ``None`` 은 필터 없음(레거시 계약 — 픽스처 단위 시험용).
+    """
     rows = conn.execute(
         """SELECT Name, Close, SMA10, SMA40, CHG_1W, MAX52, min52, Volume, VolumeSMA10
            FROM stock_prices
@@ -96,6 +152,8 @@ def _query_stocks_at_date(
     for r in rows:
         name = r[0]
         if name in _INDEX_NAMES:
+            continue
+        if market_names is not None and name not in market_names:
             continue
         result.append({
             "Name": name,
@@ -138,7 +196,10 @@ def _safe_ratio(numerator: float, denominator: float, default: float = 0.5) -> f
     return numerator / denominator
 
 
-def compute_breadth(db_path: str, market: str, date: str) -> BreadthResult:
+def compute_breadth(
+    db_path: str, market: str, date: str,
+    market_names: frozenset[str] | None = None,
+) -> BreadthResult:
     """Compute market breadth indicators for a given market and date.
 
     Uses weekly DB:
@@ -150,13 +211,16 @@ def compute_breadth(db_path: str, market: str, date: str) -> BreadthResult:
         db_path: Path to weekly SQLite database file.
         market: "KOSPI" or "KOSDAQ".
         date: Date string in YYYY-MM-DD format.
+        market_names: 집계에 넣을 종목명 집합(일봉 ``stock_meta`` 기원 —
+            :func:`load_market_names`). ``None`` 은 필터 없음(레거시 계약),
+            빈 집합은 0종목 빈 결과(전 종목 폴백 아님 — t53).
 
     Returns:
         BreadthResult with all computed indicators.
     """
     conn = sqlite3.connect(db_path, check_same_thread=False)
     try:
-        stocks = _query_stocks_at_date(conn, date)
+        stocks = _query_stocks_at_date(conn, date, market_names)
     finally:
         conn.close()
 
@@ -459,6 +523,7 @@ def compute_breadth_history(
     db_path: str,
     market: str,
     weeks: int = 12,
+    market_names: frozenset[str] | None = None,
 ) -> list[BreadthResult]:
     """Compute breadth indicators for the last N weeks.
 
@@ -471,6 +536,8 @@ def compute_breadth_history(
         db_path: Path to weekly SQLite database file.
         market: "KOSPI" or "KOSDAQ".
         weeks: Number of weeks to look back (default 12).
+        market_names: 주별 집계에 넣을 종목명 집합(:func:`load_market_names` 결과).
+            ``None`` 은 필터 없음(레거시 계약) — t53 시장별 Breadth.
 
     Returns:
         List of BreadthResult ordered by date ascending (oldest first).
@@ -498,7 +565,7 @@ def compute_breadth_history(
 
     results = []
     for date in dates:
-        breadth = compute_breadth(db_path, market, date)
+        breadth = compute_breadth(db_path, market, date, market_names=market_names)
         breadth.breadth_score = compute_breadth_composite(breadth)
         results.append(breadth)
 

@@ -13,6 +13,7 @@ from my_chart.analysis.market_breadth import (
     compute_breadth_history,
     detect_choppy,
     determine_cycle,
+    load_market_names,
 )
 from my_chart.analysis.period_returns import (
     DEFINITION_ID as W1_DEFINITION_ID,
@@ -20,7 +21,7 @@ from my_chart.analysis.period_returns import (
     compute_index_1w_t5,
 )
 from my_chart.analysis.market_regime import analyze_index, read_index_bars
-from my_chart.analysis.weekly_grid import _get_latest_valid_date
+from my_chart.analysis.weekly_grid import _get_latest_valid_date, compute_weekly_grid
 from backend.schemas.market import (
     BreadthData,
     BreadthHistoryItem,
@@ -44,8 +45,35 @@ def _get_latest_date(db_path: str) -> str | None:
     return _get_latest_valid_date(db_path)
 
 
-def _load_index_data(db_path: str, index_name: str, date: str) -> IndexData:
-    """Load index (KOSPI/KOSDAQ) price and MA data from weekly DB."""
+def _sma10_ref_date(db_path: str, date: str) -> str | None:
+    """정규 주간 격자에서 ``date`` 바의 4바 이전 대표 날짜(t53 sma50_slope 입력).
+
+    이력이 4바 미만이거나 ``date`` 가 격자에 없으면 ``None``(결측) — 0으로
+    채우지 않는다(REQ-DFR-011 결측 계약과 같은 방침).
+    """
+    grid = compute_weekly_grid(db_path)
+    dates = grid.dates
+    if date in dates:
+        i = dates.index(date)
+        return dates[i - 4] if i >= 4 else None
+    prior = [d for d in dates if d < date]
+    return prior[-4] if len(prior) >= 4 else None
+
+
+def _load_index_data(
+    db_path: str, index_name: str, date: str,
+    sma10_ref_date: str | None = None,
+) -> IndexData:
+    """Load index (KOSPI/KOSDAQ) price and MA data from weekly DB.
+
+    기울기 입력(t53):
+    - ``sma200_slope`` — 저장 비율 ``SMA40_Trend_4M`` 을 그대로 쓴다. 종목 Stage가
+      ``stage_classifier`` 에서 쓰는 입력과 같다. (구현은 이 값을 "16주 전 40주선
+      가격"으로 오독해 (sma200−x)/x 를 만들어 비정상적으로 컸다.)
+    - ``sma50_slope`` — 같은 지수의 주봉에서 ``sma10_ref_date``(정규 격자 4바 전)
+      행의 SMA10 과 비교한 비율. 주봉에는 SMA10 추세 저장 열이 없어 행에서
+      직접 계산한다. ref 가 없으면 None(결측).
+    """
     conn = sqlite3.connect(db_path, check_same_thread=False)
     try:
         row = conn.execute(
@@ -54,6 +82,14 @@ def _load_index_data(db_path: str, index_name: str, date: str) -> IndexData:
                WHERE Name = ? AND Date = ?""",
             (index_name, date),
         ).fetchone()
+        sma10_prev: float | None = None
+        if sma10_ref_date is not None:
+            ref_row = conn.execute(
+                """SELECT SMA10 FROM stock_prices
+                   WHERE Name = ? AND Date = ?""",
+                (index_name, sma10_ref_date),
+            ).fetchone()
+            sma10_prev = float(ref_row[0]) if ref_row and ref_row[0] else None
     finally:
         conn.close()
 
@@ -63,19 +99,21 @@ def _load_index_data(db_path: str, index_name: str, date: str) -> IndexData:
     close = float(row[0] or 0.0)
     sma50 = float(row[1] or 0.0)   # SMA10 ≈ 50-day proxy
     sma200 = float(row[2] or 0.0)  # SMA40 ≈ 200-day proxy
-    sma40_prev = float(row[3] or 0.0)
+    trend_4m = float(row[3] or 0.0)  # SMA40_Trend_4M — 이미 비율로 저장된 추세
     chg_1w = float(row[4] or 0.0)
 
-    # Slope: (current - 4w_ago) / 4w_ago
-    sma50_slope = (sma50 - sma40_prev) / sma40_prev if sma40_prev > 0 else 0.0
-    sma200_slope = (sma200 - sma40_prev) / sma40_prev if sma40_prev > 0 else 0.0
+    # D3: sma200_slope = 저장 비율 그대로. sma50_slope = 4바 전 SMA10 대비 비율.
+    sma200_slope = trend_4m
+    sma50_slope: float | None = None
+    if sma10_prev is not None and sma10_prev > 0:
+        sma50_slope = (sma50 - sma10_prev) / sma10_prev
 
     return IndexData(
         close=close,
         chg_1w=chg_1w * 100,  # decimal → %
         sma50=sma50,
         sma200=sma200,
-        sma50_slope=round(sma50_slope, 4),
+        sma50_slope=round(sma50_slope, 4) if sma50_slope is not None else None,
         sma200_slope=round(sma200_slope, 4),
     )
 
@@ -150,7 +188,9 @@ def get_market_overview(
         date = "2024-01-01"
 
     # Load index data
-    kospi_index = _load_index_data(weekly_db_path, "KOSPI", date)
+    # t53: sma50_slope 입력(격자 4바 전 SMA10)은 격자 계산 한 번으로 정한다.
+    sma10_ref = _sma10_ref_date(weekly_db_path, date)
+    kospi_index = _load_index_data(weekly_db_path, "KOSPI", date, sma10_ref_date=sma10_ref)
 
     # REQ-DFR-011 (D1=A) — 지수 등락률(1W)은 일봉 t−5 세션 정의로 싣는다.
     # index_prices 일봉 행이 없으면 결측(None — 화면은 "—"와 이유 툴팁으로 보인다)
@@ -174,9 +214,14 @@ def get_market_overview(
         except sqlite3.Error:
             _w1_window = None
 
-    # Compute breadth for KOSPI
-    kospi_breadth = compute_breadth(weekly_db_path, "KOSPI", date)
+    # Compute breadth for KOSPI (t53: 일봉 stock_meta 기준 시장별 종목만 센다)
+    kospi_names = load_market_names(daily_db_path, "KOSPI")
+    kosdaq_names = load_market_names(daily_db_path, "KOSDAQ")
+    kospi_breadth = compute_breadth(weekly_db_path, "KOSPI", date, market_names=kospi_names)
     kospi_breadth.breadth_score = compute_breadth_composite(kospi_breadth)
+    # D2: KOSDAQ Breadth도 같은 함수로 채운다(화면은 KOSPI만 표시 — 변경 없음).
+    kosdaq_breadth = compute_breadth(weekly_db_path, "KOSDAQ", date, market_names=kosdaq_names)
+    kosdaq_breadth.breadth_score = compute_breadth_composite(kosdaq_breadth)
 
     # Build KOSPI data dict for cycle determination
     kospi_data = {
@@ -190,7 +235,7 @@ def get_market_overview(
     cycle_result = determine_cycle(kospi_breadth, kospi_data)
 
     # Compute breadth history (52 weeks = 1 year)
-    history = compute_breadth_history(weekly_db_path, "KOSPI", weeks=52)
+    history = compute_breadth_history(weekly_db_path, "KOSPI", weeks=52, market_names=kospi_names)
     for h in history:
         h.breadth_score = compute_breadth_composite(h)
 
@@ -238,6 +283,11 @@ def get_market_overview(
         kospi=kospi_index,
         breadth=MarketBreadth(
             kospi=_breadth_to_schema(kospi_breadth),
+            # 종목을 읽지 못했으면(0종목) None(결측) — 기본값 허수를 숨기지 않는다.
+            kosdaq=(
+                _breadth_to_schema(kosdaq_breadth)
+                if kosdaq_breadth.total_stocks > 0 else None
+            ),
         ),
         cycle=CycleData(
             phase=cycle_result.phase,
