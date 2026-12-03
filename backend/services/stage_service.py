@@ -467,7 +467,15 @@ def get_stage_overview(
         # 0.0·사유 없음으로 돌아간다. 재개 직후(거래량 > 0)는 t52 규칙대로 결측
         # 사유를 유지한다. 0.0 은 진입 후보 조건(≥1.5)을 자연히 미충족한다.
         raw_vol_sma = stock.get("VolumeSMA10")
-        if raw_vol_sma is None or float(raw_vol_sma) <= 0:
+        if raw_vol_sma is None:
+            # 평균 자체가 없는 신규 상장은 거래량과 무관하게 결측 사유다
+            # (2026-12-04 결정 — 리더 검토 46fa565 정정: NULL 은 항상 null 이다).
+            vol_ratio: float | None = None
+            vol_ratio_reason: Literal["insufficient_history"] | None = "insufficient_history"
+        elif float(raw_vol_sma) <= 0:
+            # 거래정지(평균 0 이하 + 거래량 ≤ 0, NULL 포함)는 병합 전 표시인
+            # 0.0·사유 없음으로 돌아간다. 재개 직후(거래량 > 0)는 결측 사유를
+            # 유지한다. 0.0 은 진입 후보 조건(≥1.5)을 자연히 미충족한다.
             halted = vol <= 0
             vol_ratio: float | None = 0.0 if halted else None
             vol_ratio_reason: Literal["insufficient_history"] | None = (

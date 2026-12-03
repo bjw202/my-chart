@@ -91,8 +91,12 @@ def _make_db(extra_vol_sma10_zero: bool = False) -> str:
         rows.append(_row("평균제로", 70.0, 900_000.0, 0.0, 68.0, 66.0))
         # 거래정지 모사: 평균도 0, 당일 거래량도 0 → 0.0 으로 돌아간다(t59)
         rows.append(_row("거래정지", 70.0, 0.0, 0.0, 68.0, 66.0))
-        # 거래량 NULL 도 0 으로 접혀 거래정지 취급이다(t59 결정 "또는 NULL")
-        rows.append(_row("거래정지NULL", 70.0, None, 0.0, 68.0, 66.0))
+        # 거래량 NULL 도 0 으로 접혀 거래정지 취급이다(t59 결정 "또는 NULL").
+        # 평균은 0 이므로 NULL 이 아니다 — 이름을 정정했다(리더 검토 46fa565).
+        rows.append(_row("거래정지거래량NULL", 70.0, None, 0.0, 68.0, 66.0))
+        # 평균 자체가 없는 신규 상장에 당일 거래량 0 — 평균 NULL 은 거래량과
+        # 무관하게 결측 사유를 유지한다(리더 검토 정정, 2026-12-04 결정).
+        rows.append(_row("신규상장거래0", 40.0, 0.0, None, 38.0, 36.0))
     conn.executemany(
         "INSERT INTO stock_prices VALUES (" + ",".join("?" * 33) + ")", rows)
     for name in {r[0] for r in rows}:
@@ -139,8 +143,18 @@ def test_volratio_zero_denominator_halted_returns_zero() -> None:
 
     assert by_name["거래정지"].volume_ratio == 0.0
     assert by_name["거래정지"].volume_ratio_missing_reason is None
-    assert by_name["거래정지NULL"].volume_ratio == 0.0
-    assert by_name["거래정지NULL"].volume_ratio_missing_reason is None
+    # 거래량 NULL 은 0 으로 접혀 거래정지 취급이다(평균은 0 — NULL 아님).
+    assert by_name["거래정지거래량NULL"].volume_ratio == 0.0
+    assert by_name["거래정지거래량NULL"].volume_ratio_missing_reason is None
+
+
+def test_volratio_null_sma10_volume_zero_stays_null() -> None:
+    """VolumeSMA10 NULL 이면 거래량 0 이어도 null + 사유다(리더 검토 정정 t59)."""
+    resp = get_stage_overview(_make_db(extra_vol_sma10_zero=True))
+    by_name = {s.name: s for s in resp.all_stocks}
+
+    assert by_name["신규상장거래0"].volume_ratio is None
+    assert by_name["신규상장거래0"].volume_ratio_missing_reason == "insufficient_history"
 
 
 def test_volratio_null_excluded_from_entry_candidates() -> None:
@@ -197,3 +211,5 @@ def test_classify_stage_volume_ratio_zero_on_halted() -> None:
     assert classify_stage(dict(halted)).volume_ratio == 0.0
     # 거래량 NULL 도 0 으로 접혀 거래정지 취급이다(t59 결정 "또는 NULL")
     assert classify_stage(dict(halted, Volume=None)).volume_ratio == 0.0
+    # 평균 자체가 없는 신규 상장은 거래량 0 이어도 결측이다(리더 검토 정정)
+    assert classify_stage(dict(halted, VolumeSMA10=None)).volume_ratio is None

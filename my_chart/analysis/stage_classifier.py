@@ -88,7 +88,14 @@ def classify_stage(stock_row: dict[str, Any]) -> StageResult:
     # 재개 직후(거래량 > 0)는 결측(None)을 유지한다. 0.0 은 진입 후보 조건
     # (≥1.5)을 자연히 미충족한다.
     raw_volume_sma10 = stock_row.get("VolumeSMA10")
-    if raw_volume_sma10 is None or float(raw_volume_sma10) <= 0:
+    if raw_volume_sma10 is None:
+        # 평균 자체가 없는 신규 상장은 거래량과 무관하게 결측이다(2026-12-04
+        # 결정 — 리더 검토 46fa565 정정: NULL 은 항상 null 이다).
+        volume_ratio: float | None = None
+    elif float(raw_volume_sma10) <= 0:
+        # 거래정지(평균 0 이하 + 거래량 ≤ 0)는 병합 전 표시인 0.0 으로 돌아가고,
+        # 재개 직후(거래량 > 0)는 결측을 유지한다. 0.0 은 진입 후보 조건
+        # (≥1.5)을 자연히 미충족한다.
         volume_ratio: float | None = 0.0 if volume <= 0 else None
     else:
         volume_ratio = volume / float(raw_volume_sma10)
@@ -352,7 +359,13 @@ def _screen_from_stocks(stocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         # t59 — 거래정지(평균 0 이하 + 거래량 ≤ 0)는 0.0 으로 돌아가고, 재개 직후
         # (거래량 > 0)는 결측을 유지한다. 0.0 은 진입 조건(≥1.5)을 미충족한다.
         raw_volume_sma10 = stock.get("VolumeSMA10")
-        if raw_volume_sma10 is None or float(raw_volume_sma10) <= 0:
+        if raw_volume_sma10 is None:
+            # 평균 자체가 없는 신규 상장은 거래량과 무관하게 결측이다(2026-12-04
+            # 결정 — 리더 검토 46fa565 정정).
+            volume_ratio: float | None = None
+        elif float(raw_volume_sma10) <= 0:
+            # 거래정지(평균 0 이하 + 거래량 ≤ 0)는 0.0 으로 돌아가고, 재개 직후
+            # (거래량 > 0)는 결측을 유지한다. 0.0 은 진입 조건(≥1.5)을 미충족한다.
             volume_ratio: float | None = 0.0 if volume <= 0 else None
         else:
             volume_ratio = volume / float(raw_volume_sma10)

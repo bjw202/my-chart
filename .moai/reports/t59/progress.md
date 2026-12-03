@@ -73,6 +73,21 @@ FAILED backend/tests/test_stage_volratio_null_t52.py::test_classify_stage_volume
   - 진입 후보: **21개 유지, 명단 동일**(DB·KBI메탈·계룡건설·드림시큐리티·마녀공장·미원화학·빛과전자·삼현·슈피겐코리아·신일제약·아이씨티케이·에이플러스에셋·엑스게이트·윈스테크넷·육일씨엔에쓰·이글루·이엘씨·제이브이엠·탑코미디어·파커스·한국정보인증)
   - volume_ratio 상위 10: 변화 없음(엠젠솔루션 8.25, 세림B&G 7.86, 케이씨티 7.78, 갤럭시아에스엠 7.72, 애니플러스 6.6, 티쓰리 6.47, 슈피겐코리아 6.23, 케이지에이 6.21, 세명전기 5.97, 웹스 5.94) — SQL 원본 조회와 서비스 출력이 10개 모두 일치. t59는 SMA10>0 경로를 건드리지 않으므로 상위 10은 t52 이전과도 동일.
 
+## 리더 검토 정정 (46fa565 → 2차 커밋, 2026-12-04)
+
+리더가 46fa565를 검토해 결정과 다른 곳 1건을 지적했다: 세 경로 모두 `raw is None or raw <= 0` 한 분기에서 거래량 ≤ 0이면 0.0을 내므로, **VolumeSMA10 NULL + Volume ≤ 0(또는 NULL)인 종목도 0.0이 됐다**. 결정은 "VolumeSMA10 NULL → 거래량과 무관하게 null + insufficient_history"이고 0.0은 "VolumeSMA10이 0 이하(NULL 아님)"일 때만이다.
+
+수정: 세 경로(classify_stage·_screen_from_stocks·get_stage_overview)를 네 갈래로 나눴다 — `raw is None` → null(+사유) / `raw ≤ 0 and volume ≤ 0` → 0.0(사유 None) / `raw ≤ 0 and volume > 0` → null(+사유) / 그 밖 → 나눗셈.
+
+시험 정정(카드 지시 2항): 픽스처 '거래정지NULL' 행은 실제로 VolumeSMA10=0·Volume=NULL 행이라(이름이 Volume NULL을 뜻했음) 결정상 0.0이 맞다 — 이름을 '거래정지거래량NULL'로 바꾸고 0.0 단언을 유지해 결정의 "Volume ≤ 0(또는 NULL)" 절을 검증한다. 지시가 의도한 "VolumeSMA10 NULL + Volume 0 → null + 사유"는 새 픽스처 '신규상장거래0'(SMA10=None, Volume=0)과 `test_volratio_null_sma10_volume_zero_stays_null`로 단언한다. classify_stage 시험에도 SMA10=None + Volume=0 → null 단언을 추가했다(총 8시험).
+
+- 고치기 전 RED 관측(증거: .moai/state/verify/t59/repro2_before.out): `test_volratio_null_sma10_volume_zero_stays_null`·`test_classify_stage_volume_ratio_zero_on_halted` 실패 — `volume_ratio=0.0`이 나옴(리더 진단 재현).
+- 고친 뒤: `8 passed`.
+- 되돌림 RED(증거: .moai/state/verify/t59/revert2_red.out): `raw is None` 분기를 0.0 쪽으로 병합 → 고친 시험 2개 실패(`2 failed, 1 passed, 5 deselected`) → 복원, `git diff --stat` 3파일만.
+- 운영 DB 재실측(증거: .moai/state/verify/t59/measure_production2.out·measure_production.json): SQL SMA10 NULL + Volume ≤ 0 조합은 **0건**이라 정정이 라이브 값에 영향 없음 — null 6(명단 동일), 거래정지 77 → 0.0(77/77), 0.0 총 105, 진입 후보 21명단 동일, 상위 10(엠젠솔루션 8.25 등) 동일.
+- 프런트 미변경으로 vitest·tsc 재실행 생략(카드 지시 허용).
+- 정정 후 회귀 재실행(증거: .moai/state/verify/t59/{backend_after2.out,tests_after2.out}): backend/tests `4 failed, 796 passed, 8 skipped, 1 warning, 52 errors in 73.57s` — 실패 집합 기준선 56줄과 정렬 diff 완전 동일(통과 795→796은 신규 시험 1개분). tests `1374 passed, 1 skipped, 95 deselected, 1 xpassed` — 동일.
+
 ## 회귀 기준선 비교
 
 - 기준선(리더, main 35f864c): backend/tests 실패 4·오류 52(56줄, .moai/state/verify/d5aaefbd-main-w8a/fail-set.txt), tests 1,374 통과, vitest 1,160 통과, tsc app·test 오류 0.
