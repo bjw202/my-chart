@@ -233,6 +233,18 @@ export function SectorAnalysis(): ReactElement {
   const excluded = sectorRanking?.excluded ?? []
   const baselineDate = sectorRanking?.baseline_date ?? null
 
+  // t51 — 단위 전환 중에는 이전 단위 데이터로 그린 순위 표를 보이지 않는다. 응답 단위
+  // (group_by 키가 없으면 major — 서버는 minor 응답에만 group_by 를 얹는다)와 현재 단위가
+  // 다르면 조회가 도는 중이므로 표를 로딩 표시로 바꾼다(반대 방향도 같다). 응답이 오면
+  // 단위가 일치해 표가 돌아오고, 조회 실패 시에는 DataStatusBar 의 기존 오류 경로가 보이는
+  // 동안 게이트가 유지되어 잘못된 단위의 표가 되돌아오지 않는다.
+  // 표만 가리는 이유: 상세 패널은 질의 키가 {sector, groupBy} 라 단위 전환 시 스스로 해당
+  // 단위를 재조회하고(AC-SMG-025), 기준일 배지·오류 띠(DataStatusBar)는 단위와 무관하다.
+  // 컨텍스트(MarketContext)에서 걸러지 않고 화면에서 비교하는 이유: sectorRanking 을
+  // ContextBar·MarketOverview·ChartGrid 도 같이 소비하므로 컨텍스트 게이트는 이 화면 밖까지 바꾼다.
+  const responseGroupBy = sectorRanking?.group_by ?? 'major'
+  const unitMismatch = responseGroupBy !== groupBy
+
   const selectedSectorData = selectedSector
     ? sortedSectors.find(s => s.name === selectedSector)
     : null
@@ -344,6 +356,14 @@ export function SectorAnalysis(): ReactElement {
             </div>
           )}
 
+          {/* t51 — 단위 불일치(전환 중 응답 대기)에는 이전 단위 데이터로 그린 순위 표를
+              보이지 않고 로딩 표시로 바꾼다. 제외 목록은 표 하단 영역이라 함께 가려진다.
+              기준일 배지·오류 띠(DataStatusBar)는 단위와 무관하므로 그대로 보인다. */}
+          {unitMismatch ? (
+            <div className="sector-table-unit-loading" data-testid="sector-table-unit-loading">
+              단위 전환 중 — 섹터 데이터 로딩 중...
+            </div>
+          ) : (
           <SectorRankingTable
             sectors={sortedSectors}
             sortField={sortField}
@@ -366,6 +386,7 @@ export function SectorAnalysis(): ReactElement {
             partialFallbackCount={partialFallbackCount}
             w1Definition={sectorRanking}
           />
+          )}
 
           {/* AC-SUX-020: 선택 섹터가 제외되면 선택을 유지하고 상세 패널 자리에 안내 (조용한 해제 금지). */}
           {selectedSector && selectedSectorExcluded && (
