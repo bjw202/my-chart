@@ -171,6 +171,11 @@ def classify_stage_or_none(stock_row: dict[str, Any]) -> tuple[int | None, str |
     """
     if stock_row.get("SMA10") is None or stock_row.get("SMA40") is None:
         return None, None
+    # SPEC-STAGE-MA-001 REQ-S30-006 (D7) — 30주 입력에서 기울기가 None(16칸 전
+    # 격자·행·SMA30 결측)이면 분류 불가다. NULL 기울기를 0으로 접지 않는다.
+    # 40주 로더는 NULL 기울기를 0.0 으로 접어 이 검사에 걸리지 않는다(기존 비대칭).
+    if stock_row.get("SMA40_slope") is None:
+        return None, None
     result = classify_stage(stock_row)
     return result.stage, result.detail
 
@@ -182,11 +187,26 @@ def classify_stage_or_none(stock_row: dict[str, Any]) -> tuple[int | None, str |
 def _load_stocks_for_classification(
     conn: sqlite3.Connection,
     date: str,
+    ma_weeks: int = 40,
+    grid_dates: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Load weekly stock data with RS ratings for stage classification.
 
     ``RS_1M_Rating``(REQ-RSR-012)은 같은 주차 값이며 RS 행이 없으면 ``None`` 이다.
+
+    SPEC-STAGE-MA-001 — ``ma_weeks=30`` 이면 :mod:`my_chart.analysis.stage_ma` 의
+    SMA30 로더(격자 위치 16칸 기울기, NULL 기울기 접지 않음)로 입력을 만든다.
+    ``grid_dates`` 는 정규 주간 격자 날짜(오름차순)로 30주일 때 필수다. 40주(기본)
+    는 저장 열 SMA40·SMA40_Trend_4M 을 읽는 기존 동작 그대로다.
     """
+    if ma_weeks == 30:
+        from my_chart.analysis.stage_ma import load_sma30_classification_inputs
+
+        if grid_dates is None:
+            raise ValueError(
+                "ma_weeks=30 은 grid_dates(정규 주간 격자 날짜)가 필요하다")
+        stocks, _reasons = load_sma30_classification_inputs(conn, date, grid_dates)
+        return stocks
     # Get base stock data
     rows = conn.execute(
         """SELECT sp.Name, sp.Close, sp.SMA10, sp.SMA40,
@@ -223,26 +243,47 @@ def _load_stocks_for_classification(
     return result
 
 
-def classify_all(db_path: str, date: str) -> list[StageResult]:
+def _load_inputs(
+    conn: sqlite3.Connection, db_path: str, date: str, ma_weeks: int,
+) -> list[dict[str, Any]]:
+    """ma_weeks 에 따라 분류 입력 행을 만든다(연결 수명·격자 계산 공유).
+
+    30주는 정규 주간 격자를 이 함수에서 계산해 로더에 넘긴다(호출자가 conn 을
+    닫기 전이므로 같은 연결로 격자 질의를 마친다).
+    """
+    if ma_weeks == 30:
+        from my_chart.analysis.weekly_grid import compute_weekly_grid
+
+        grid_dates = list(compute_weekly_grid(db_path, date).dates)
+        return _load_stocks_for_classification(
+            conn, date, ma_weeks=30, grid_dates=grid_dates)
+    return _load_stocks_for_classification(conn, date)
+
+
+def classify_all(db_path: str, date: str, ma_weeks: int = 40) -> list[StageResult]:
     """Classify all stocks in the weekly DB for a given date.
 
     Args:
         db_path: Path to weekly SQLite database file.
         date: Date string in YYYY-MM-DD format.
+        ma_weeks: 분류 기준 이동평균 기간(30|40, 기본 40 — SPEC-STAGE-MA-001
+            REQ-S30-001). 30주면 SMA30·격자 16칸 기울기로 분류한다.
 
     Returns:
         List of StageResult, one per individual stock (indices excluded).
     """
     conn = sqlite3.connect(db_path, check_same_thread=False)
     try:
-        stocks = _load_stocks_for_classification(conn, date)
+        stocks = _load_inputs(conn, db_path, date, ma_weeks)
     finally:
         conn.close()
 
     return [classify_stage(s) for s in stocks]
 
 
-def screen_stage2_entry(db_path: str, date: str) -> list[dict[str, Any]]:
+def screen_stage2_entry(
+    db_path: str, date: str, ma_weeks: int = 40,
+) -> list[dict[str, Any]]:
     """Screen for Stage 2 entry candidates meeting all 6 conditions per SPEC R6.
 
     Conditions:
@@ -256,18 +297,35 @@ def screen_stage2_entry(db_path: str, date: str) -> list[dict[str, Any]]:
     Args:
         db_path: Path to weekly SQLite database file.
         date: Date string in YYYY-MM-DD format.
+        ma_weeks: 분류 기준 이동평균 기간(30|40, 기본 40 — SPEC-STAGE-MA-001).
+            30주면 조건 3의 골든크로스가 ``SMA10 > SMA30`` 이 된다(REQ-S30-008 —
+            나머지 5조건은 불변).
 
     Returns:
         List of dicts with stock info for Stage 2 entry candidates.
     """
     conn = sqlite3.connect(db_path, check_same_thread=False)
     try:
-        stocks = _load_stocks_for_classification(conn, date)
+        stocks = _load_inputs(conn, db_path, date, ma_weeks)
     finally:
         conn.close()
 
+    return _screen_from_stocks(stocks)
+
+
+def _screen_from_stocks(stocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """분류 입력 행에 6조건을 적용해 후보 목록을 만든다(40주·30주 공유).
+
+    ``SMA40`` 자리 값이 분류 기준 이동평균이므로 40주는 SMA10 > SMA40, 30주는
+    SMA10 > SMA30 이 조건 3이 된다. 분류 불가 행(30주에서 기울기 ``None``)은
+    조건 1 직전에 걸러낸다(REQ-S30-006).
+    """
     results = []
     for stock in stocks:
+        # SPEC-STAGE-MA-001 REQ-S30-006 — 분류 불가(기울기 결측)는 후보에서 제외.
+        # 40주 로더는 기울기를 0.0 으로 접으므로 이 검사에 걸리지 않는다.
+        if stock.get("SMA40") is None or stock.get("SMA40_slope") is None:
+            continue
         stage_result = classify_stage(stock)
 
         # Condition 1: Must be Stage 2
