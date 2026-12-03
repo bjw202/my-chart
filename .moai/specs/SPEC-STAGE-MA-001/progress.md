@@ -152,7 +152,7 @@
 
 - sync_status: complete
 - sync_complete_at: 2026-12-03
-- sync_commit_sha: pending-backfill-t50
+- sync_commit_sha: 179f973
 - sync 산출물: CHANGELOG.md t50 항목, progress §E.3·§E.4, spec frontmatter `status: completed` + version 1.0.0 + HISTORY
 - PR 없음(카드 지시 — 커밋까지만, push·PR·main 병합은 리더)
 - 공통 규칙 준수: 개발 서버 미기동·운영 DB 읽기 전용만 사용·`.claude/settings.json` 미변경·git add 명시적 경로·session-memo 미커밋·`--no-verify` 문자열 미사용(커밋 게이트 통과 — M2 커밋에서 gate 실패 1회는 기존 시험 깨짐 발견으로 정상 작동, 수정 후 통과)
