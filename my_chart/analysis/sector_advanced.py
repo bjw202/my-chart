@@ -15,7 +15,7 @@ from typing import Any
 
 from my_chart.analysis.aggregate_types import WEIGHT_CAP
 from my_chart.analysis.period_returns import compute_trading_days_5
-from my_chart.analysis.stage_classifier import classify_stage, _compute_slope
+from my_chart.analysis.stage_classifier import classify_stage
 from my_chart.analysis.weekly_grid import compute_weekly_grid
 from my_chart.analysis.weighting import capped_weights_detail
 from my_chart.config import DEFAULT_DB_DAILY
@@ -231,14 +231,20 @@ def _get_price_on_date(
     for r in rows:
         name = r[0]
         sma40 = float(r[4] or 0.0)
-        sma40_prev = float(r[5] or 0.0)
+        # SMA40_Trend_4M 은 저장 시점부터 "40주선 16주 변화율" 비율이다(t54).
+        # 예전에는 이 값을 16주 전 40주선 가격으로 착각해 _compute_slope(sma40, 비율)을
+        # 계산했고, 결과는 비율의 부호만 남은 거대값이라 기울기 기준이 부호 판정으로
+        # 퇴화했다. 종목 Stage 로더와 같이 저장 비율을 그대로 기울기 입력으로 쓴다
+        # (NULL → 0.0 접기는 기존 동작 — 유지). 아래 "SMA40_Trend_4M" 키는 2026-12-03
+        # grep 기준 읽는 소비자가 없어 원본 값 유지용으로만 남아 있다.
+        sma40_trend_ratio = float(r[5] or 0.0)
         result[str(name)] = {
             "Close": float(r[1] or 0.0),
             "Volume": float(r[2] or 0.0),
             "SMA10": float(r[3] or 0.0),
             "SMA40": sma40,
-            "SMA40_slope": _compute_slope(sma40, sma40_prev),
-            "SMA40_Trend_4M": sma40_prev,
+            "SMA40_slope": sma40_trend_ratio,
+            "SMA40_Trend_4M": sma40_trend_ratio,
             "CHG_1W": float(r[6] or 0.0),
             "CHG_1M": float(r[7] or 0.0),
             "CHG_3M": float(r[8] or 0.0),

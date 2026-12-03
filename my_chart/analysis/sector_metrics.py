@@ -27,7 +27,7 @@ from my_chart.analysis.aggregate_types import (
     missing,
     present,
 )
-from my_chart.analysis.stage_classifier import classify_stage, _compute_slope
+from my_chart.analysis.stage_classifier import classify_stage
 from my_chart.analysis.universe import ETC_SECTOR, compute_universe
 from my_chart.analysis.weekly_grid import anchor, compute_weekly_grid
 from my_chart.analysis.weighting import (
@@ -95,12 +95,17 @@ def _load_weekly_snapshot(
     for r in rows:
         name = r[0]
         sma40 = float(r[3] or 0.0)
-        sma40_4w_ago = float(r[4] or 0.0)
+        # SMA40_Trend_4M 은 저장 시점부터 "40주선 16주 변화율" 비율이다(t54).
+        # 예전에는 이 값을 16주 전 40주선 가격으로 착각해 _compute_slope(sma40, 비율)을
+        # 계산했고, 결과는 비율의 부호만 남은 거대값이라 기울기 기준이 부호 판정으로
+        # 퇴화했다. 종목 Stage 로더와 같이 저장 비율을 그대로 기울기 입력으로 쓴다
+        # (NULL → 0.0 접기는 종목 40주 로더와 같은 기존 동작 — 유지).
+        sma40_trend_ratio = float(r[4] or 0.0)
         result[name] = {
             "Close": r[1],
             "SMA10": r[2],
             "SMA40": sma40,
-            "SMA40_slope": _compute_slope(sma40, sma40_4w_ago),
+            "SMA40_slope": sma40_trend_ratio,
             "CHG_1W": r[5],
             "CHG_1M": r[6],
             "CHG_3M": r[7],
