@@ -93,17 +93,23 @@ def _fill_stock_tv(
 
 
 def _apply_tv_fields(response, *, weekly_db_path: str, daily_db_path: str | None,
-                     date: str, market: str) -> None:
+                     date: str, market: str, group_level: str = "major") -> None:
     """종목 표 전체에 거래대금 지표를 배선한다. 섹터 표와 같은 U(m) 스냅숏을
     쓰므로 대장 표지가 섹터 표와 일치한다(design.md §2 방안 1, AC-VLD-004d).
-    계산 예외는 잡아 기존 필드를 지킨다."""
+    계산 예외는 잡아 기존 필드를 지킨다.
+
+    ``group_level`` — U(m) 그룹 키 단위(REQ-SMG-006). 라우터의 ``group_by`` 를
+    그대로 받는다(랭킹과 같은 단위 스냅숏 — AC-SMG-007). ``by_sector``·
+    ``sector_major``·``weight_in_sector`` 는 이 인자와 무관하게 대분류로 남는다.
+    """
     if not daily_db_path:
         return
     try:
         from my_chart.analysis import trading_value_metrics as tvm
 
         snapshot = tvm.compute_tv_snapshot(
-            weekly_db_path, daily_db_path, date, market=market or "all")
+            weekly_db_path, daily_db_path, date, market=market or "all",
+            group_level=group_level)
         for stock in [*response.stage2_candidates, *response.all_stocks]:
             _fill_stock_tv(stock, snapshot, tvm)
         response.tv_thresholds, response.tv_windows = tvm.tv_response_meta(snapshot)
@@ -252,6 +258,7 @@ def _weight_in_sector_map(
 
 def get_stage_overview(
     weekly_db_path: str, daily_db_path: str | None = None, market: str = "all",
+    group_by: str = "major",
 ) -> StageOverviewResponse:
     """Compute stage distribution and entry candidates.
 
@@ -261,6 +268,11 @@ def get_stage_overview(
             ``weight_in_sector``(AC-SAG-041) 산출에 쓰인다. ``None`` 이면 그
             필드는 전 종목 ``None``으로 채워진다.
         market: ``all`` / ``kospi`` / ``kosdaq`` — M6 신설(AC-SAG-039).
+        group_by: 그룹 단위(``"major"``|``"minor"``, 기본 ``"major"`` —
+            SPEC-SECTOR-MINOR-GROUPS-001 REQ-SMG-006). 종목별 ``tv_share_in_group``·
+            ``tv_rank_in_group``·``is_tv_leader`` 만 이 단위를 따르고 ``by_sector``·
+            ``sector_major``·``sector_minor``·``weight_in_sector`` 는 종전대로다.
+            단위 echo를 응답에 얹는 것은 라우터 소관(design.md §2.2.1).
 
     Returns:
         StageOverviewResponse with distribution, by_sector, and candidates.
@@ -474,7 +486,7 @@ def get_stage_overview(
     )
     _apply_tv_fields(
         response, weekly_db_path=weekly_db_path, daily_db_path=daily_db_path,
-        date=date, market=market_key)
+        date=date, market=market_key, group_level=group_by or "major")
     _apply_price_badge_fields(
         response, raw_stocks, weekly_db_path=weekly_db_path,
         daily_db_path=daily_db_path, date=date)

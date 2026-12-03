@@ -62,7 +62,9 @@ const COLUMNS: ColumnDef[] = [
   // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-015 — RS 1개월 중앙값·방향. RS 80+ 비중 바로
   // 오른쪽(RS Avg·RS Med·RS 80+ 비중 인접 관계 보존). ⓔ 배지 없다(REQ-WBL-011 —
   // 평범한 값과 방향 라벨뿐)이고 정렬 대상이 아니다.
-  { label: 'RS 1M 방향', field: 'rs_1m_med', align: 'right', badge: undefined },
+  // aside 리뷰 F25 — 열 이름을 실제 계산 의미대로 고친다: 섹터 RS_1M 등급 중앙값의
+  // 직전 주간 막대 대비 변화(진행 중인 주에는 직전 금요일과 비교). 계산은 그대로 둔다.
+  { label: 'RS등급 변화(직전 주 대비)', field: 'rs_1m_med', align: 'right', badge: undefined },
   { label: '52W High %', field: 'nh_pct', align: 'right', badge: 'E' },
   { label: 'Stage 2 %', field: 'stage2_pct', align: 'right', badge: 'E' },
   { label: 'Composite', field: 'composite_score', align: 'right', badge: undefined },
@@ -235,10 +237,13 @@ export function SectorRankingTable({
                     ? `섹터 내 RS ${RS_TOP_THRESHOLD} 이상 종목의 비율`
                     : col.field === 'rs_med'
                       ? '섹터 내 종목 RS 중앙값 (RS 결측 종목 제외)'
-                      // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012): 1W 열 머리에 섹터 정의·구간.
-                      : col.field === 'excess_w1' && w1Definition
-                        ? w1TooltipTitle(w1Definition)
-                        : undefined
+                      // aside 리뷰 F25 — 열 이름이 뜻하는 계산을 머리글 툴팁으로도 보인다.
+                      : col.field === 'rs_1m_med'
+                        ? '섹터 소속 종목 RS 1개월 등급 중앙값이 직전 주간 막대보다 올랐는지/내렸는지 (진행 중인 주에는 직전 금요일과 비교)'
+                        // SPEC-DATA-FRESHNESS-001 (REQ-DFR-009/012): 1W 열 머리에 섹터 정의·구간.
+                        : col.field === 'excess_w1' && w1Definition
+                          ? w1TooltipTitle(w1Definition)
+                          : undefined
                 }
                 className={col.field === 'excess_w1' && w1Definition ? 'def-tooltip' : undefined}
               >
@@ -287,7 +292,17 @@ export function SectorRankingTable({
                 {' '}<RankChange change={sector.rank_change} />
               </td>
               {/* Sector name */}
-              <td style={{ textAlign: 'left' }}>{sector.name}</td>
+              <td style={{ textAlign: 'left' }}>
+                {sector.name}
+                {/* SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-012, AC-SMG-015) — 중분류 모드에서
+                    이름 옆에 소속 대분류를 흐린 글씨로 표기. 대분류 모드 응답에는 이 키 자체가
+                    없어(선택 필드) 기존 렌더링은 그대로다. */}
+                {sector.parent_major != null && (
+                  <span className="sector-parent-major" data-testid="sector-parent-major">
+                    {' '}· {sector.parent_major}
+                  </span>
+                )}
+              </td>
               {/* 1W excess return — REQ-DFR-009/012: 섹터 정의(anchor_7d)·구간 툴팁 */}
               <td
                 style={{
@@ -348,12 +363,13 @@ export function SectorRankingTable({
                 <MetricCell value={sector.rs_top_pct} format={pct0} />
               </td>
               {/* SPEC-WEAK-BASE-LISTS-001 REQ-WBL-015 — RS 1M 중앙값·방향(텍스트 라벨,
-                  색만으로 구분하지 않는다). 결측은 "—"+이유 title. ⓔ 배지 없다. */}
+                  색만으로 구분하지 않는다). 결측은 "—"+이유 title. ⓔ 배지 없다.
+                  aside 리뷰 F25 — 툴팁도 실제 계산 의미(직전 주간 막대 대비 등급 변화)로 고친다. */}
               <td
                 style={{ textAlign: 'right' }}
                 title={sector.rs_1m_reason
-                  ? `RS 1개월 방향 결측 — ${sector.rs_1m_reason}`
-                  : '섹터 내 종목 RS 1개월 등급 중앙값과 직전 격자 대비 방향'}
+                  ? `RS등급 변화 결측 — ${sector.rs_1m_reason}`
+                  : '섹터 소속 종목 RS 1개월 등급 중앙값이 직전 주간 막대보다 올랐는지/내렸는지'}
               >
                 {sector.rs_1m_med == null
                   ? '—'

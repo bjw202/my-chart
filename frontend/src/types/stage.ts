@@ -151,6 +151,9 @@ export interface StageOverviewResponse {
   // SPEC-WEAK-BASE-LISTS-001 REQ-WBL-008 — 약세·베이스 임계값 메타(85·60·−20·30·5·
   // 섹터 방향 경계 1.0 + leader_floor 복사). 프론트는 이 메타로만 임계값을 안다.
   weak_base_thresholds?: Record<string, number> | null
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-006, D2·D4=A) — minor 응답 echo. 기본
+  // 응답에는 키 자체가 없다(optional).
+  group_by?: 'major' | 'minor'
 }
 
 // SPEC-DATA-FRESHNESS-001 REQ-DFR-009 — 1W 정의 메타(응답 루트 추가 필드의 프런트형).

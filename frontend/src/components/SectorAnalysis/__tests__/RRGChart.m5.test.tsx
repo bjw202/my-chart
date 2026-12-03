@@ -56,7 +56,7 @@ vi.mock('../../../api/rrg', () => ({
   fetchRRGData: vi.fn(async (): Promise<RRGResponse> => fixture),
 }))
 vi.mock('../../../contexts/AnalysisParamsContext', () => ({
-  useAnalysisParams: () => ({ market: mockMarket, period: '1m', setMarket: () => {}, setPeriod: () => {} }),
+  useAnalysisParams: () => ({ market: mockMarket, period: '1m', setMarket: () => {}, setPeriod: () => {}, groupBy: 'major' as const, setGroupBy: () => {} }),  // t48: groupBy 키 추가(acceptance §3 예외 행)
   AnalysisParamsProvider: ({ children }: { children: React.ReactNode }) => children,
 }))
 

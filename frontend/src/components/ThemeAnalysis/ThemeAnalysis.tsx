@@ -60,6 +60,49 @@ export function formatLocalClock(d: Date): string {
   return `${hh}:${mm}`
 }
 
+// ── aside 리뷰 I20 — 수집 시각 표기·장중 판정 도우미(순수 함수) ─────────────
+// 한국은 서머타임이 없으므로 KST는 UTC+9 고정 오프셋이다. Date에 오프셋을 더한 뒤
+// UTC 게터로 읽으면 브라우저(기기) 시간대와 무관하게 한국 시간 기준 판정이 된다.
+
+/** 시점을 한국 시간 벽시(Date)로 옮긴다. 이후 UTC 게터로 읽어 KST 구성요소를 얻는다. */
+export function toKstWall(d: Date): Date {
+  return new Date(d.getTime() + 9 * 3_600_000)
+}
+
+/** 수집 시각을 한국 시간 `MM-DD HH:mm` 표기로 바꾼다(I20). 장중 배지와 같은 기준이라
+ * 지역 시각(formatLocalClock) 대신 KST 고정 표기로 바꿨다. */
+export function formatKstClock(d: Date): string {
+  const k = toKstWall(d)
+  const mm = String(k.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(k.getUTCDate()).padStart(2, '0')
+  const hh = String(k.getUTCHours()).padStart(2, '0')
+  const mi = String(k.getUTCMinutes()).padStart(2, '0')
+  return `${mm}-${dd} ${hh}:${mi}`
+}
+
+export type MarketSession = '장중' | '장마감 후'
+
+/** 한국 시간 기준 평일 09:00~15:30 수집이면 장중, 아니면 장마감 후(I20).
+ * 분 단위 판정이다(15:30:59는 장중 쪽에 포함). 주말은 장마감 후. 공휴일은 판정하지
+ * 않는다(알려진 한계 — 진행 메모에 기록). */
+export function judgeMarketSession(d: Date): MarketSession {
+  const k = toKstWall(d)
+  const day = k.getUTCDay()
+  if (day === 0 || day === 6) return '장마감 후'
+  const minutes = k.getUTCHours() * 60 + k.getUTCMinutes()
+  return minutes >= 9 * 60 && minutes <= 15 * 60 + 30 ? '장중' : '장마감 후'
+}
+
+/** 한국 시간 기준 날짜(YYYY-MM-DD) — 수집일을 latest_data_date(일봉 기준일, KST 날짜)와
+ * 같은 시간대로 비교하기 위해 쓴다(I20). */
+export function kstDatePart(d: Date): string {
+  const k = toKstWall(d)
+  const yyyy = String(k.getUTCFullYear())
+  const mm = String(k.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(k.getUTCDate()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd}`
+}
+
 // REQ-NT3-015 (v1.0.5): localStorage 캐시 schema 버전. backend 응답 schema 변경 시 올려서 자동 무효화.
 // SPEC-THEME-TABLE-FIX-001 (REQ-TTF-010): 응답이 change_pct_3d=null(결측)·top_stocks_preview를 실어 보내므로
 // 'v1'→'v2' — 옛 v1 캐시(가짜 0.00%, 대표종목 빈 칸)는 첫 열람 때 불일치 미스로 한 번 다시 받아진다.
@@ -137,6 +180,8 @@ export function ThemeAnalysis(): ReactElement {
   const [sourceInfo, setSourceInfo] = useState<{ source: 'cache' | 'network'; savedAt: string | null }>({ source: 'network', savedAt: null })
   // REQ-DFR-008 — DB 마지막 업데이트 시각 원문(/api/db/last-updated). 읽기 실패는 null.
   const [dbUpdatedRaw, setDbUpdatedRaw] = useState<string | null>(null)
+  // aside 리뷰 I20 — 일봉 데이터 최종 기준일(latest_data_date). 수집일과 다르면 경고.
+  const [latestDataDate, setLatestDataDate] = useState<string | null>(null)
 
   // REQ-DFR-008 — 데이터 갱신 신호 때 테마 조회 없이 DB 업데이트 시각만 한 번 다시 읽고
   // 재판정한다(메타데이터 읽기 — REQ-DFR-003 재조회 범위 밖, AC-DFR-003에서 별도 계수).
@@ -150,10 +195,17 @@ export function ThemeAnalysis(): ReactElement {
     let cancelled = false
     fetchLastUpdated()
       .then((d) => {
-        if (!cancelled) setDbUpdatedRaw(d.last_updated)
+        if (!cancelled) {
+          setDbUpdatedRaw(d.last_updated)
+          // I20 — 데이터 기준일을 저장해 수집일과 비교한다(같은 응답의 필드).
+          setLatestDataDate(d.latest_data_date ?? null)
+        }
       })
       .catch(() => {
-        if (!cancelled) setDbUpdatedRaw(null)
+        if (!cancelled) {
+          setDbUpdatedRaw(null)
+          setLatestDataDate(null)
+        }
       })
     return () => {
       cancelled = true
@@ -282,9 +334,15 @@ export function ThemeAnalysis(): ReactElement {
   const stale = collectedDate != null && lastUpdatedDate != null
     && lastUpdatedDate.getTime() > collectedDate.getTime()
   const elapsedText = collectedDate != null ? formatElapsed(collectedDate, new Date()) : null
+  // I20 — 수집 시각은 한국 시간 MM-DD HH:mm으로 보이고 장중 여부를 붙인다.
+  // 수집일(한국 시간)이 latest_data_date(일봉 기준일)와 다르면 짧은 경고+툴팁을 보인다.
   const collectedDisplay = collectedAtRaw
-    ? (collectedDate ? formatLocalClock(collectedDate) : collectedAtRaw)
+    ? (collectedDate ? formatKstClock(collectedDate) : collectedAtRaw)
     : null
+  const sessionBadge = collectedDate != null ? judgeMarketSession(collectedDate) : null
+  const collectedDay = collectedDate != null ? kstDatePart(collectedDate) : null
+  const dataDateMismatch = collectedDay != null && latestDataDate != null
+    && collectedDay !== latestDataDate
   const savedDate = parseCollectedAt(sourceInfo.savedAt)
   const savedDisplay = sourceInfo.savedAt
     ? (savedDate ? formatLocalClock(savedDate) : sourceInfo.savedAt)
@@ -333,6 +391,24 @@ export function ThemeAnalysis(): ReactElement {
         {data?.metadata && (
           <span className="theme-time-info" style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 12 }}>
             {collectedDisplay && <span className="theme-collected-time">{collectedDisplay}</span>}
+            {sessionBadge && (
+              <span
+                className="theme-session-badge"
+                data-testid="theme-session-badge"
+                title="수집 시각을 한국 시간 기준으로 판정한 것입니다 (평일 09:00~15:30 장중, 공휴일은 판정하지 않음)."
+              >
+                {' '}({sessionBadge})
+              </span>
+            )}
+            {dataDateMismatch && latestDataDate && (
+              <span
+                className="theme-data-date-warning"
+                data-testid="theme-date-mismatch"
+                title={`테마 수집일(${collectedDay})과 일봉 데이터 최종 기준일(${latestDataDate})이 다릅니다. 테마 데이터가 최신 일봉보다 오래됐거나 최신일 수 있습니다.`}
+              >
+                {' '}· 데이터 {latestDataDate}
+              </span>
+            )}
             {' | '}테마 {data.metadata.theme_count}개 | {data.metadata.elapsed_sec}초
             {fromCache && savedDisplay && (
               <span className="theme-saved-time"> | 저장 {savedDisplay}</span>

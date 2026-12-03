@@ -27,9 +27,12 @@ export function MarketProvider({ children }: { children: React.ReactNode }): Rea
   // M7 (REQ-SDU-006): period 도 같은 관용(periodRef)으로 확장 — 기간 토글 시 봉투 data[] 의
   //   기간별 rank 를 받기 위해 fetchSectorRanking 에 period 를 전달한다. overview 도 함께
   //   재조회되지만(allSettled) 값은 period 무관하므로 무해하다.
-  const { market, period } = useAnalysisParams()
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-011, D3=A): groupBy 도 같은 관용으로 확장 —
+  //   단위 전환 시 fetchSectorRanking(market, period, groupBy) 를 다시 호출한다.
+  const { market, period, groupBy } = useAnalysisParams()
   const marketRef = useRef(market)
   const periodRef = useRef(period)
+  const groupByRef = useRef(groupBy)
   const [overview, setOverview] = useState<MarketOverviewResponse | null>(null)
   const [sectorRanking, setSectorRanking] = useState<SectorRankingResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -51,9 +54,18 @@ export function MarketProvider({ children }: { children: React.ReactNode }): Rea
     try {
       // Fetch both endpoints in parallel; settle independently so one failure
       // does not block the other from providing data to the UI.
+      // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-013, AC-SMG-014) — major/미지정은
+      // 2인자 호출(기존 시험 단언 `toHaveBeenCalledWith('all','1w')` 불변), minor 일
+      // 때만 세 번째 인자를 얹는다.
+      const minor = groupByRef.current === 'minor'
+      const rankingArgs = (
+        minor
+          ? [marketRef.current, periodRef.current, 'minor']
+          : [marketRef.current, periodRef.current]
+      ) as [string | null, string | null] | [string | null, string | null, 'minor']
       const [overviewResult, rankingResult] = await Promise.allSettled([
         fetchMarketOverview(),
-        fetchSectorRanking(marketRef.current, periodRef.current),
+        fetchSectorRanking(...rankingArgs),
       ])
       if (overviewResult.status === 'fulfilled') {
         setOverview(overviewResult.value)
@@ -87,14 +99,16 @@ export function MarketProvider({ children }: { children: React.ReactNode }): Rea
     }
   }, [])
 
-  // Fetch on mount + market·period 변경 시 재조회 (AC-SUX-018 / M7 REQ-SDU-006).
-  // marketRef/periodRef 동기화 후 fetchAll(true) 강제 재조회. fetchAll 은 ref 를 읽으므로
-  // 안정적([]) 이고, 이 effect 의 [market, period] dep 가 변경을 감지한다.
+  // Fetch on mount + market·period·groupBy 변경 시 재조회 (AC-SUX-018 / M7 REQ-SDU-006 /
+  // SPEC-SECTOR-MINOR-GROUPS-001 REQ-SMG-011).
+  // marketRef/periodRef/groupByRef 동기화 후 fetchAll(true) 강제 재조회. fetchAll 은 ref 를 읽으므로
+  // 안정적([]) 이고, 이 effect 의 [market, period, groupBy] dep 가 변경을 감지한다.
   useEffect(() => {
     marketRef.current = market
     periodRef.current = period
+    groupByRef.current = groupBy
     void fetchAll(true)
-  }, [fetchAll, market, period])
+  }, [fetchAll, market, period, groupBy])
 
   const refresh = useCallback(() => {
     void fetchAll(true)

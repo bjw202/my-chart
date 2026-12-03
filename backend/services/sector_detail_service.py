@@ -46,7 +46,7 @@ def _load_weekly_classification(
 
 def get_sector_detail(
     daily_db_path: str, sector_name: str, weekly_db_path: str | None = None,
-    market: str = "all",
+    market: str = "all", group_by: str = "major",
 ) -> SectorDetailResponse:
     """대분류 섹터의 소그룹 분석 및 상위 종목을 반환한다.
 
@@ -56,28 +56,34 @@ def get_sector_detail(
 
     Args:
         daily_db_path: stock_meta 테이블이 있는 일간 SQLite DB 경로.
-        sector_name: 조회할 대분류 섹터명 (산업명(대)).
+        sector_name: 조회할 섹터명. ``group_by="major"`` 면 산업명(대), ``minor`` 면
+            산업명(중) — REQ-SMG-007(SPEC-SECTOR-MINOR-GROUPS-001).
         weekly_db_path: 주봉 Weinstein stage 분류에 쓰는 weekly SQLite DB 경로.
             ``None`` 이면 stage 조회 없이(전 종목 분류 불가로) 진행한다.
         market: ``all`` / ``kospi`` / ``kosdaq`` — M6 신설(AC-SAG-039).
             ``stock_meta.market`` 컬럼(대문자 ``KOSPI``/``KOSDAQ``)으로 필터한다.
+        group_by: 조회 단위(``"major"``|``"minor"``, 기본 ``"major"``). ``minor`` 면
+            ``WHERE sector_minor = ?`` 로 읽고 ``sub_sectors`` 는 빈 목록(중분류 아래의
+            하위 그룹은 없다). 없는 이름은 대분류 경로와 같이 빈 응답(오류 아님).
 
     Returns:
         SectorDetailResponse with sub_sectors and top_stocks.
     """
+    minor_mode = (group_by or "major") == "minor"
     stage_map = _load_weekly_classification(weekly_db_path) if weekly_db_path else {}
     market_key = (market or "all").lower()
     # AC-SAG-037(SN-3) — 다른 6개 엔드포인트와 동일한 공유 헬퍼로 as_of_date 를 고정한다.
     as_of_date = _get_latest_valid_date(weekly_db_path) if weekly_db_path else None
 
+    sector_column = "sector_minor" if minor_mode else "sector_major"
     conn = _connect(daily_db_path)
     try:
         if market_key in ("", "all"):
             rows = conn.execute(
-                """
+                f"""
                 SELECT code, name, sector_minor, rs_12m, chg_1m
                 FROM stock_meta
-                WHERE sector_major = ?
+                WHERE {sector_column} = ?
                   AND code IS NOT NULL
                   AND name IS NOT NULL
                 ORDER BY rs_12m DESC NULLS LAST
@@ -86,10 +92,10 @@ def get_sector_detail(
             ).fetchall()
         else:
             rows = conn.execute(
-                """
+                f"""
                 SELECT code, name, sector_minor, rs_12m, chg_1m
                 FROM stock_meta
-                WHERE sector_major = ?
+                WHERE {sector_column} = ?
                   AND code IS NOT NULL
                   AND name IS NOT NULL
                   AND UPPER(market) = ?
@@ -109,7 +115,7 @@ def get_sector_detail(
             as_of_date=as_of_date,
         )
 
-    # 소그룹별 종목 그룹화
+    # 소그룹별 종목 그룹화(중분류 모드에서는 하위 그룹이 없다 — sub_sectors 는 빈 목록)
     # 각 종목: dict with code, name, rs_12m, chg_1m
     sub_sector_stocks: dict[str, list[dict]] = defaultdict(list)
     for code, name, sector_minor, rs_12m, chg_1m in rows:
@@ -121,9 +127,9 @@ def get_sector_detail(
             "chg_1m": chg_1m,
         })
 
-    # 소그룹 아이템 생성 (rs_avg, stage2_pct 계산 포함)
+    # 소그룹 아이템 생성 (rs_avg, stage2_pct 계산 포함) — 중분류 모드는 건너뛴다(빈 목록).
     sub_sectors = []
-    for sub_name, stocks in sorted(sub_sector_stocks.items()):
+    for sub_name, stocks in (() if minor_mode else sorted(sub_sector_stocks.items())):
         count = len(stocks)
 
         # rs_avg: 소그룹 내 rs_12m 평균

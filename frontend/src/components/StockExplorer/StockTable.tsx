@@ -40,6 +40,9 @@ interface StockTableProps {
   // number = stage 1-4 필터; 'unclassified' = 분류 불가 종목만(AC-SUX-030); null = 전체
   stageFilter: number | 'unclassified' | null
   sectorFilter: string | null
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-016) — 섹터 조건을 비교할 필드 단위.
+  // 선택 prop, 기본 'major'(sector_major 비교 — 기존 시험 불변).
+  sectorLevel?: 'major' | 'minor'
   // AC-SUX-018/054: 헤더 시장 토글(all/kospi/kosdaq) — 'all' 이면 필터하지 않는다.
   marketFilter?: 'all' | 'kospi' | 'kosdaq'
   onStockSelect: (code: string) => void
@@ -135,7 +138,8 @@ function tvCellTitle(
 // @MX:NOTE: [AUTO] StockTable renders filtered/sorted stage candidates with multi-select support.
 // AC-SUX-031 (REQ-SUX-029/030): 1W%/1M%/3M%/섹터비중 4열 상설 + ⊤(weight_capped) 마커.
 // AC-SUX-061 (REQ-SUX-058): 좁은 화면 열 접기 — 섹터비중→Vol배→52W고 단일 상수 순서.
-// 필터는 stageFilter(정수·'unclassified') + sectorFilter(sector_major 만 — REQ-SUX-054 철회, 중분류 분기 없음).
+// 필터는 stageFilter(정수·'unclassified') + sectorFilter(단위별 — sectorLevel 기본 major;
+// minor는 sector_minor 비교 — SPEC-SECTOR-MINOR-GROUPS-001 REQ-SMG-016이 REQ-SUX-054 철회를 번복).
 
 // SPEC-NEW-LISTING-GAP-001 (REQ-NLG-008): RS 칸 결측 사유 문구 — 사유별 툴팁.
 const RS_REASON_TITLE: Record<NonNullable<Stage2Candidate['rs_missing_reason']>, string> = {
@@ -201,6 +205,7 @@ export function StockTable({
   candidates,
   stageFilter,
   sectorFilter,
+  sectorLevel = 'major',
   marketFilter = 'all',
   onStockSelect,
   onSelectAll,
@@ -225,7 +230,7 @@ export function StockTable({
   }
 
   // 모집단 판정은 stockFilter.ts 단일 출처를 쓴다 — 푸터 종목 수도 같은 술어를 통과한다.
-  const filtered = filterCandidates(candidates, { stageFilter, sectorFilter, marketFilter, weakBaseList })
+  const filtered = filterCandidates(candidates, { stageFilter, sectorFilter, sectorLevel, marketFilter, weakBaseList })
 
   // SPEC-WEAK-BASE-LISTS-001 (REQ-WBL-013): 목록이 켜졌을 때만 기존 열 뒤에 그 목록의
   // 새 근거 열을 더한다. 꺼진 상태(weakBaseList=null)의 표·열·순서는 이 SPEC 이전과

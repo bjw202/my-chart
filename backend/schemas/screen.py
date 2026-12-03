@@ -36,6 +36,9 @@ class ScreenRequest(BaseModel):
     rs_min: float | None = Field(default=None, ge=0.0, le=100.0, description="Minimum RS_12M_Rating")
     markets: list[MarketName] = Field(default_factory=list, description="KOSPI and/or KOSDAQ")
     sectors: list[str] = Field(default_factory=list, description="산업명(대) values to include")
+    # SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-008) — 산업명(중) 포함 필터. ``sectors`` 와
+    # AND 결합이며 빈 목록·미지정은 조건을 더하지 않는다(기본 요청 본문 불변).
+    sector_minors: list[str] = Field(default_factory=list, description="산업명(중) values to include")
     codes: list[str] = Field(default_factory=list, description="Stock codes to filter by (from cross-tab navigation)")
     minervini_trend_template: bool | None = Field(
         default=None,

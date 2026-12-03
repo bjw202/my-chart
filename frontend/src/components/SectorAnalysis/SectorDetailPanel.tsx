@@ -9,6 +9,7 @@ import type { W1DefinitionFields } from '../../types/stage'
 import type { SectorDetailResponse } from '../../types/sector'
 import { fetchSectorDetail } from '../../api/sectors'
 import { buildQueryKey, useQuery } from '../../contexts/DataLoadContext'
+import { useAnalysisParams } from '../../contexts/AnalysisParamsContext'
 // D6 / AC-SUX-052: 셀 5상태 공용 컴포넌트.
 import { MetricCell, percent1, rating0, pct0, metricDisplay, type MetricValue } from '../common/MetricCell'
 
@@ -72,9 +73,17 @@ function ReturnBar({ period, excessReturn, title }: { period: string; excessRetu
 export function SectorDetailPanel({ sector, onViewStocks, w1Definition = null }: SectorDetailPanelProps): ReactElement {
   // AC-SUX-055 (§10.2 / LD-7): 상세 조회 실패를 조용히 삼키지 않는다 — 오류 상태 + [다시 시도].
   // 공용 조회 계층을 쓰므로 2/4/8초 자동 재시도가 먼저 돌고, 소진 후 사용자에게 노출된다.
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-013, AC-SMG-025) — 질의 키가 {sector, groupBy}
+  // 라 대·중 동명 7개가 이전 단위 캐시를 재사용하지 않고, 전환 때마다 해당 단위 상세를 다시
+  // 받는다(group_by 쿼리는 minor에만 붙는다 — AC-SMG-014).
+  const { groupBy } = useAnalysisParams()
   const detailQuery = useQuery<SectorDetailResponse>(
-    buildQueryKey('sector-detail', { sector: sector.name }),
-    useCallback(() => fetchSectorDetail(sector.name), [sector.name]),
+    buildQueryKey('sector-detail', { sector: sector.name, groupBy }),
+    // AC-SMG-014 — minor 일 때만 두 번째 인자를 얹는다(major는 1인자 호출 — URL 불변).
+    useCallback(
+      () => fetchSectorDetail(sector.name, groupBy === 'minor' ? groupBy : undefined),
+      [sector.name, groupBy],
+    ),
     // panel 미등록: 상세는 보조 패널이라 기준일 합치(SN-3) 판정 대상이 아니다.
     { panel: `섹터 상세:${sector.name}` },
   )
