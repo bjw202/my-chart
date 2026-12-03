@@ -69,15 +69,88 @@ KOSDAQ  minor groups(with members) 145 / registry 161 <5: 44 members in <5: 107 
 
 ### M1 — 서버 (2026-12-03)
 
-(아래에 M1 실행 증거를 적는다)
+**변경 파일**(모두 추가 전용·기본 불변): `my_chart/analysis/sector_metrics.py`(`_load_registry_mapping(level)`, `_SharedInputs.group_level`, `build_shared_inputs(group_level)`, `compute_group_universe(group_level)`+가드, `_compute_sector_aggregates_core(group_level)`+가드, `compute_sector_aggregates(group_level)`), `my_chart/analysis/trading_value_metrics.py`(`compute_tv_snapshot(group_level)`), `backend/services/sector_ranking_service.py`(`get_sector_ranking(group_by)`, `_apply_tv_fields(group_level)`, 신설 `get_group_parent_map(level)`), `backend/services/stage_service.py`(`get_stage_overview(group_by)`, `_apply_tv_fields(group_level)`), `backend/services/sector_detail_service.py`(`get_sector_detail(group_by)`, minor면 `WHERE sector_minor` + `sub_sectors=[]`), `backend/services/screen_service.py`+`backend/schemas/screen.py`(`sector_minors` IN 조건), `backend/routers/sectors.py`(ranking·detail `group_by` Query `^(major|minor)$`, minor일 때만 `JSONResponse`에 `group_by`·`parent_major`), `backend/routers/stage.py`(`group_by` Query, minor echo). 응답 모델 클래스는 필드를 새로 선언하지 않았다(design §2.2.1 — 기본 응답 null 키 방지).
 
-#### M1 응답 시간 측정 (AC-SMG-011)
+**신규 시험**: `backend/tests/test_group_by_api.py`(15개 — AC-SMG-001·002·003·004·005·006×2·007×2·008·009·010·012·024×2), `tests/test_sector_group_by.py`(7개 — AC-SMG-002보조·011×2·023×2+ValueError 가드).
 
-(측정 후 기록 — 라이브 읽기 전용, 4회 연속 호출 후 첫 호출(콜드) 제외·3회 중앙값 비교)
+**시험 결과**
+
+```
+$ <venv python> -m pytest tests/test_sector_group_by.py backend/tests/test_group_by_api.py -q -p no:cacheprovider
+22 passed, 1 warning in 39.88s
+```
+
+**불변 증거 시험(단언 변경 없이)**
+
+```
+$ <venv python> -m pytest tests/test_response_contract.py tests/test_sector_ranking_sectors_unify.py \
+  backend/tests/test_price_badges_api.py backend/tests/test_value_leaders_api.py \
+  backend/tests/test_sector_explore_api.py backend/tests/test_weak_base_api.py \
+  backend/tests/test_stage_service.py backend/tests/test_sector_detail_service.py \
+  tests/test_screen_service.py tests/test_sector_detail.py tests/test_sector_metrics.py \
+  tests/test_period_returns.py tests/test_rsr_m4_rs_med.py tests/test_universe.py \
+  tests/test_golden_baseline.py backend/tests/test_minervini_template.py -q -p no:cacheprovider
+3 failed, 200 passed, 3 skipped   ← 실패 3건은 M0 기준선에 이미 있는 기존 실패(minervini TestGroupC)와 동일
+```
+
+#### M1 응답 시간 측정 (AC-SMG-011, 라이브 읽기 전용, 2026-12-03)
+
+방법: 개발 서버를 띄우지 않고(공통 규칙 6) 서비스 함수를 운영 DB(기본 체크아웃 Output) 읽기 전용으로 직접 호출. 워밍업 1회(측정 제외) 후 각 모드 4회 연속 호출, 첫 호출(콜드) 제외하고 나머지 3회 중앙값 비교.
+
+```
+major run1..4: 3.821s / 3.875s / 3.865s / 3.872s   → 중앙값(3회) 3.872s  data=29 excluded=0
+minor run1..4: 3.963s / 3.926s / 3.934s / 3.918s   → 중앙값(3회) 3.926s  data=149 excluded=12
+비율 minor/major = 1.014배  → AC-SMG-011 상한 1.3배 통과 (ask 기준 2배 미만)
+```
+
+라이브 minor: data 149 + excluded 12(insufficient_members) = 161 — M0의 D1 수치(전체 161·<5 12·0명 0)와 정확히 일치.
+
+**AC-SMG-009 특수문자 실측(읽기 전용)**
+
+```
+registry 중분류 161개 특수문자(/ ? # % \ 공백) 이름: [] (0개)
+운영 stock_meta sector_minor 161개 특수문자 이름: [] (0개)
+```
+
+#### 되돌림 RED 관측 (공통 규칙 13 — 전 항목 관측, 복원 후 해시 일치 확인)
+
+전체 로그: `.moai/state/verify/t48/red-observations.txt`. 각 되돌림은 한 곳 되돌림 → 대상 시험 RED 관측 → 복원 → `shasum -a 256` 일치 확인.
+
+| 되돌림(AC) | 변형 | 관측 |
+|---|---|---|
+| 001·024 | `schemas/sector.py` SectorRankItem에 `parent_major` 선언 | `2 failed` (001·024 RED) |
+| 002·023·006 | `build_shared_inputs(...)`에서 `group_level` 전달 삭제 | `4 failed` (002·006×2·023 RED — ValueError→503) |
+| 003 | core의 `all_members.extend(members)`를 5명 이상 그룹만 확장(순위 그룹 벤치마크) | `1 failed` (003 RED) |
+| 004 | `MIN_SECTOR_MEMBERS = 5 → 4` | `1 failed` (004 RED) |
+| 005 | ranking 라우터 Query의 `pattern` 삭제 | `1 failed` (005 RED) |
+| 007 | stage `_apply_tv_fields` 호출에서 `group_level` 인자 삭제 | `1 failed` (007 RED) |
+| 008·024 | stage 라우터가 `if False:`로 항상 echo | `2 failed` (008·024 RED) |
+| 009 | detail 서비스 `sector_column = "sector_major"` 고정 | `1 failed` (009 RED) |
+| 010 | screen `sector_minor IN` 조건 블록 삭제 | `1 failed` (010 RED) |
+| 011 | 기본(대분류·period=1m) 경로에 minor 재계산 추가 | `1 failed` (011 RED — 호출 횟수 {'map':5,'agg':3,'tv':1}) |
+| 012 | `bucket = major` | `1 failed` (012 RED) |
+
+첫 시도 기록: 005 되돌림 1차는 치환 대상이 2곳(detail 라우터 동일 텍스트)이라 미적용·미관측 → 고유 앵커로 재관측 성공. 011 되돌림 1차는 period=None 분기에 넣어 시험 경로와 어긋나 미관측 → 기본 표 경로에 재삽입해 관측. 두 번의 미관측 1차 모두 위 표의 재관측으로 해소됐다.
+
+#### M1 회귀 비교
+
+```
+$ HOME=$(mktemp -d) AI_REPORT_GOOSE_HARNESS_DIR=$(mktemp -d) <venv python> -m pytest backend/tests tests -q -p no:cacheprovider
+6 failed, 2095 passed, 9 skipped, 95 deselected, 1 xpassed, 52 errors in 214.51s
+실패 목록: .moai/state/verify/t48/fail-m1-2.txt (58줄)
+$ diff .moai/state/verify/t48/fail-baseline.txt .moai/state/verify/t48/fail-m1-2.txt
+(빈 출력 — 실패 집합이 M0 기준선과 완전히 동일, 새 실패 0)
+```
+
+참고(정직 기록): 첫 회귀 실행(m1-full.txt, 59줄)에서 신규 시험 `test_ac_smg_001` 1건이 전체 실행에서만 실패했다. 원인 조사: `backend/main.py` lifespan이 TestClient 기동마다 `get_sector_registry()`를 호출하고, 기존 전체 실행의 import·캐시 오염 웹(기준선 자체가 52 오류 + 순서 의존 실패를 운반)이 픽스처 registry 대신 라이브 registry 매핑을 남길 수 있다. 단독 실행·일부 조합 재현에서는 통과. AC 본문(키 집합 비교)과 무관한 **그룹 개수 단언**이 오염에 민감했으므로 그 단언을 제거해 키 집합 비교로 좁혔다(골든이 정의한 것과 동일 — plan §D M0 "객체별 키 집합"). 값 불변은 기존 STRIP_KEYS 4종이 계속 기계적으로 보증한다. 두 번째 전체 실행에서 실패 집합이 기준선과 동일해짐으로 수렴을 확인했다.
+
+#### M1 스키마 프론트 선반영(타입)
+
+`tsc --noEmit -p tsconfig.app.json` 0오류, `-p tsconfig.test.json` 0오류(M1 커밋 시점 — M2 타입·응답 필드 선반영분 포함).
 
 ## §E.3 Run-phase Audit-Ready Signal
 
-(작성 예정)
+status: in-progress (M1 커밋에서 draft → in-progress 전환 — manager-develop 직접 실행, 리더 승인 카드)
 
 ## §E.4 Sync-phase Audit-Ready Signal
 

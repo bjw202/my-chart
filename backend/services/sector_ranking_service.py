@@ -60,12 +60,15 @@ def _apply_group_metrics(item, g) -> None:
 
 
 def _apply_tv_fields(response, *, weekly_db_path: str, daily_db_path: str | None,
-                     date: str, market: str) -> None:
+                     date: str, market: str, group_level: str = "major") -> None:
     """거래대금 지표를 응답 두 표면에 배선한다(SPEC-VALUE-LEADERS-001 M5).
 
     계산 예외는 잡아 기존 필드를 지킨다 — Close/Change 열이 없는 구형 픽스처의
     기존 회귀가 깨지지 않게 한다(인계 메모 §E.2 M5 참고). ``daily_db_path`` 가
     없으면 아예 계산하지 않는다(전부 기본 결측).
+
+    ``group_level`` — 그룹 지표의 단위(REQ-SMG-006). ranking 응답의 ``group_by`` 를
+    그대로 받아 종목 표와 같은 단위 스냅숏을 쓴다(AC-VLD-004d 일치).
     """
     if not daily_db_path:
         return
@@ -73,7 +76,7 @@ def _apply_tv_fields(response, *, weekly_db_path: str, daily_db_path: str | None
         from my_chart.analysis import trading_value_metrics as tvm
 
         snapshot = tvm.compute_tv_snapshot(
-            weekly_db_path, daily_db_path, date, market=market)
+            weekly_db_path, daily_db_path, date, market=market, group_level=group_level)
         for item in response.sectors:
             g = snapshot.group_metrics.get(item.name)
             if g is not None:
@@ -132,6 +135,7 @@ def get_sector_ranking(
     as_of: str | None = None,
     market: str = "all",
     period: str | None = None,
+    group_by: str = "major",
 ) -> SectorRankingResponse:
     """Compute sector rankings and return API response.
 
@@ -148,10 +152,17 @@ def get_sector_ranking(
             동일하게 composite 기준이다. 하위 호환 표면 ``sectors[]`` 는 이 인자의
             영향을 받지 않는다(항상 composite 순위) — AC-SAG-036 이 그 표면은 3기간
             전부를 항상 반환하도록 요구한다.
+        group_by: 그룹 단위(``"major"``|``"minor"``, 기본 ``"major"`` —
+            SPEC-SECTOR-MINOR-GROUPS-001 REQ-SMG-001). 모든 그룹 단위 값(수익률·순위·
+            RS 1M·거래대금 대장·쏠림)이 이 단위의 그룹 키로 계산된다. 기본값은 종전과
+            같은 대분류 응답(키·값 불변). 응답에 단위 echo·``parent_major`` 를 얹는
+            것은 라우터 소관(design.md §2.2.1 — 기본 응답 모델은 필드를 새로 선언하지
+            않는다).
 
     Returns:
         SectorRankingResponse with sectors ordered by rank.
     """
+    group_level = group_by or "major"
     date = _get_latest_date(weekly_db_path, as_of)
     if not date:
         logger.warning("No date found in weekly DB: %s", weekly_db_path)
@@ -165,18 +176,22 @@ def get_sector_ranking(
     #   순위 제외 섹터(rank None — AG-5 · 초과수익률 결측)는 sectors[] 에서도 빠진다(Bump·알림과 동일).
     #   period 지정 시 data[] 는 기간 순위, sectors[] 는 composite 순위 — 같은 기준일을 두 번
     #   집계하므로 날짜 무관 입력(유효 유니버스 등)은 한 번만 만들어 공유한다.
+    #   group_level 은 공유 입력·집계 세 호출·U(m)·거래대금 스냅숏에 같은 값으로 전달된다
+    #   (REQ-SMG-002 — 공유 입력도 단위를 받는다).
     if period is None:
         agg = compute_sector_aggregates(
-            weekly_db_path, date, daily_db_path=daily_db_path, market=market, as_of=as_of)
+            weekly_db_path, date, daily_db_path=daily_db_path, market=market, as_of=as_of,
+            group_level=group_level)
         composite = agg
     else:
-        shared = build_shared_inputs(weekly_db_path, daily_db_path, as_of or date)
+        shared = build_shared_inputs(
+            weekly_db_path, daily_db_path, as_of or date, group_level=group_level)
         agg = compute_sector_aggregates(
             weekly_db_path, date, daily_db_path=daily_db_path, market=market, as_of=as_of,
-            period=period, shared=shared)
+            period=period, shared=shared, group_level=group_level)
         composite = compute_sector_aggregates(
             weekly_db_path, date, daily_db_path=daily_db_path, market=market, as_of=as_of,
-            period=None, shared=shared)
+            period=None, shared=shared, group_level=group_level)
 
     # SPEC-WEAK-BASE-LISTS-001 REQ-WBL-011 — 섹터 RS 1개월 중앙값·방향(선택 필드).
     # 기준일 값이라 period 지정 여부와 같은 값을 둔다(AC-WBL-009). 새 주봉 질의는
@@ -188,7 +203,8 @@ def get_sector_ranking(
 
         rs1m = collect_sector_rs_1m(weekly_db_path, date)
         members_by_sector = compute_group_universe(
-            weekly_db_path, date, daily_db_path=daily_db_path, market=market)
+            weekly_db_path, date, daily_db_path=daily_db_path, market=market,
+            group_level=group_level)
         for target in (agg.aggregates, composite.aggregates):
             apply_sector_rs_1m(
                 target, members_by_sector, rs1m["rs_1m_now"], rs1m["rs_1m_prev"])
@@ -231,5 +247,36 @@ def get_sector_ranking(
     )
     _apply_tv_fields(
         response, weekly_db_path=weekly_db_path, daily_db_path=daily_db_path,
-        date=date, market=market)
+        date=date, market=market, group_level=group_level)
     return response
+
+
+# @MX:NOTE: [AUTO] minor 응답 전용 parent_major 공급 — SPEC-SECTOR-MINOR-GROUPS-001
+#   REQ-SMG-004(design.md §2.2.1). get_sector_ranking 의 반환형은 바꾸지 않는다(기존
+#   시험 7개 파일이 호출) — 라우터가 group_by=minor 일 때만 이 지도로 dict에 얹는다.
+# @MX:REASON: 중분류↔대분류는 N:1(research §1 "여러 대분류에 걸친 중분류 0개")이므로
+#   1:1 지도가 안전하다. 산업명(중) 빈 값 행은 유사 그룹 "기타"의 원천이라 대분류가
+#   유일하지 않다 — 지도에서 뺀다(라우터가 parent_major=None 으로 채운다).
+def get_group_parent_map(level: str = "minor") -> dict[str, str]:
+    """레지스트리에서 ``{중분류: 대분류}`` 지도를 만들어 돌려준다(읽기 전용).
+
+    ``level="minor"`` 전용(대분류 모드는 이 지도를 쓰지 않는다). 모듈 캐시 레지스트리
+    (``registry_path=None``)을 읽고, 산업명(중)이 빈 종목(= "기타" 유사 그룹 원천)은
+    지도에서 제외한다 — 그 그룹에는 유일한 대분류가 없다.
+    """
+    from my_chart.registry import get_sector_registry
+
+    parent: dict[str, str] = {}
+    for _, row in get_sector_registry().iterrows():
+        minor = str(row.get("산업명(중)") or "")
+        if not minor:
+            continue
+        major = str(row.get("산업명(대)") or "")
+        known = parent.get(minor)
+        if known is not None and known != major:
+            logger.warning(
+                "중분류 %r 이 여러 대분류(%s, %s)에 걸친다 — 첫 값을 유지한다",
+                minor, known, major)
+            continue
+        parent[minor] = major
+    return parent
