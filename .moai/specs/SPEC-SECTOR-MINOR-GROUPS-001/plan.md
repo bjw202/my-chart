@@ -91,11 +91,18 @@ t48 → t49 → t50 직렬(같은 웨이브가 `stage_service.py`를 만짐). t4
 
 ## §G 확정 결정
 
-미확정. 작업자 권장안은 `spec.md` §2. 결정 후 이 절에 날짜와 함께 기록한다.
+**사용자 확정 2026-12-03 — D1~D6 모두 권장안 A.**
 
-### §G.1 병합된 main 기준 재확인 조항 (웨이브 6)
+- D1: 5개 미만 중분류 집계 제외 + `excluded[]` 사유 표시(AG-5 같은 규칙).
+- D2: 종목 그룹 순위·대장이 `group_by` 전환을 따른다.
+- D3: 전역 상태 하나(`AnalysisParamsContext`), 기본 대분류, 비저장.
+- D4: `group_by=major|minor` 쿼리 매개변수, 기본 응답 키·값 불변.
+- D5: RRG·섹터 버블·트리맵·Bump는 중분류 모드에서 비활성 + "대분류 전용" 안내.
+- D6: M1 서버 → M2 Sector Analysis + 전역 상태 → M3 Chart Grid.
 
-run 첫 마일스톤 M0에서 t48 이전에 병합된 카드가 있으면 `stage_service.py`·`schemas/stage.py`·`types/stage.ts`·`StockExplorer.tsx`·`StockTable.tsx`의 줄 번호·필드·함수 시그니처를 병합 main 기준으로 다시 읽고, 이 plan의 줄 번호 인용을 갱신한다. 달라진 사실은 `progress.md`에 명령·출력으로 남기고 SPEC 본문은 manager-spec 경유로만 고친다.
+### §G.2 M0 병합 main 재확인 (2026-12-03, run 실행 기록)
+
+병합 실행: `git merge main` → main **7eb2796**(t43·t44·t45·t46 병합분) 수신, 머지 커밋 **aab77a9**, 충돌 없음. 병합 main 기준으로 plan §C.1의 줄 인용을 재확인했다 — **전부 현재와 일치**(`sector_metrics.py:753/776/861/1095-1098`, `sector_ranking_service.py:173`, `sector_advanced.py:997-1000`, `ChartGrid.tsx:114/115/133/225-229/278-280/295/96/533`, `SectorStrip.tsx:115`, `SectorComparePanel.tsx:38-41/182`, `StockExplorer.tsx:44-49/148-149`, `SectorDetailPanel.tsx:75-77`, `AppContent.tsx:31/54/63-66/128`, `sectorSegments.ts:35/41/59`, `stockFilter.ts:16/50`, `stage_service.py:287`, `screen_service.py:193/247`). t44가 바꾼 `SectorRankingTable.tsx`는 plan이 줄 인용을 두지 않았다(인용 불필요 확인). 달라진 사실은 `progress.md`에 명령·출력으로 남긴다.
 
 ## §H 확인하지 못한 것
 

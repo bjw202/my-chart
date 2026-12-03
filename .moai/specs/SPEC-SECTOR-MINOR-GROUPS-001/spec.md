@@ -1,7 +1,7 @@
 ---
 id: SPEC-SECTOR-MINOR-GROUPS-001
 title: "중분류(161개) 그룹 단위 — 그룹 액션·대장·쏠림·RS 1M을 중분류로도 계산하고 화면에서 대분류/중분류를 전환한다"
-version: "0.1.2"
+version: "0.1.3"
 status: draft
 created: 2026-12-03
 updated: 2026-12-03
@@ -18,7 +18,7 @@ tier: L
 
 > 카드 t48 (웨이브 6, aside 12-03 I17). 근거: `.moai/reports/aside-review-2026-12-03-plan.md` §6, 조사 증거는 `research.md`, 설계는 `design.md`. 이 SPEC은 plan 단계 산출물이며 코드를 바꾸지 않았다.
 >
-> **상태**: 사용자 결정 D1~D6이 남아 있다(§2, `[NEEDS CLARIFICATION]`). 아래 요구사항은 작업자 권장안을 전제로 쓰였고, 결정이 다르면 해당 REQ를 고친다. run 순서는 t48 → t49 → t50(같은 웨이브가 `stage_service.py`를 함께 만진다).
+> **상태**: 사용자 결정 D1~D6 확정 — **사용자 확정 2026-12-03(권장안 A)**, 여섯 결정 모두 권장안 A 그대로다(§2). run 순서는 t48 → t49 → t50(같은 웨이브가 `stage_service.py`를 함께 만진다).
 
 ## 1. 배경과 목표
 
@@ -45,7 +45,7 @@ tier: L
 
 §4.1 참고.
 
-## 2. 사용자 결정 (미확정 — `[NEEDS CLARIFICATION]`, 권장안을 전제로 기술)
+## 2. 사용자 결정 (확정 — 사용자 확정 2026-12-03(권장안 A), 여섯 모두 A)
 
 | ID | 질문 | 선택지 | 작업자 권장안 | 권장 전제조건 |
 |---|---|---|---|---|
@@ -56,23 +56,23 @@ tier: L
 | D5 | 중분류 모드에서 RRG·섹터 버블·트리맵·Bump | (A) 대분류 전용으로 두고 중분류 모드에서는 비활성+안내 (B) 중분류로도 계산 (C) 숨김 | **A** | 이 경로들은 집계가 아니라 가격지수 경로(`_build_sector_stock_map`)라 별도 계산이 필요하고 비용·검증 범위가 크다. 필요하면 후속 카드 |
 | D6 | 마일스톤 분할 | (A) M1 서버 → M2 Sector Analysis+전역 상태 → M3 Chart Grid, 각각 독립 병합 (B) 한 덩어리 | **A** | M1은 추가 전용·기본 불변이라 단독 병합 가능, M2/M3은 앞 마일스톤 필요(§plan D) |
 
-> 작업자 권장안은 사용자 확정 전 가정이다. 확정 결과가 다르면 영향 REQ: D1→REQ-SMG-003·015, D2→006, D4→001·004·006·007·008·013·016, D5→012, D6→plan §D, D3→011·014.
+> 사용자 확정 2026-12-03(권장안 A) — 표의 "작업자 권장안" 열이 그대로 확정값이다. 아래 REQ 본문의 `[NEEDS CLARIFICATION …]` 표시는 같은 확정으로 갈음한다.
 
 ## 3. 요구사항 (GEARS, 18개)
 
 ### 서버 — 집계
 
-- **REQ-SMG-001** — `[NEEDS CLARIFICATION D4]` Where the `/api/sectors/ranking` request carries `group_by=minor`, the server shall compute every group-level value (return, excess return, rank, rank change, member count, RS 1M median and direction, trading-value leader and concentration) with the 중분류 as the group key instead of the 대분류; where `group_by` is absent or `major`, the response shall have exactly the same keys and values as before this SPEC.
+- **REQ-SMG-001** — `(사용자 확정 2026-12-03: D4=A)` Where the `/api/sectors/ranking` request carries `group_by=minor`, the server shall compute every group-level value (return, excess return, rank, rank change, member count, RS 1M median and direction, trading-value leader and concentration) with the 중분류 as the group key instead of the 대분류; where `group_by` is absent or `major`, the response shall have exactly the same keys and values as before this SPEC.
 - **REQ-SMG-002** — The server shall obtain the group mapping from a single function that takes the group level as a parameter (the existing `_load_registry_mapping`), shall leave the aggregation algorithms (`_compute_sector_aggregates_core`, `_aggregate_members`, `compute_group_universe`, `apply_sector_rs_1m`, `compute_group_metrics`) unaware of which level the key represents, and shall compute the benchmark from the whole universe so that the benchmark returns do not depend on `group_by`; the group level shall also reach the pre-built shared inputs that the table path (a request with `period`, which is the route default) builds before aggregation, so that a default-period request with `group_by=minor` groups by 중분류 as well.
-- **REQ-SMG-003** — `[NEEDS CLARIFICATION D1]` Where a 중분류 group has fewer than `MIN_SECTOR_MEMBERS` (5) members after the universe and market filters, the server shall exclude it from `data[]` and `sectors[]` and list it in `excluded[]` with reason `insufficient_members` and its member count, exactly as for 대분류.
-- **REQ-SMG-004** — `[NEEDS CLARIFICATION D4]` Where `group_by=minor`, the server shall echo `group_by: "minor"` in the response and shall give each `data[]`·`sectors[]` item a `parent_major` field holding its 대분류 name; where `group_by` is absent, the new keys shall not appear, and the default response models shall declare no new fields: the minor-only keys are added by a separate response path (a plain JSON response built from the unchanged default model plus the extra keys), because the response models would otherwise serialize an unset optional field as `null` and change the default key set.
+- **REQ-SMG-003** — `(사용자 확정 2026-12-03: D1=A)` Where a 중분류 group has fewer than `MIN_SECTOR_MEMBERS` (5) members after the universe and market filters, the server shall exclude it from `data[]` and `sectors[]` and list it in `excluded[]` with reason `insufficient_members` and its member count, exactly as for 대분류.
+- **REQ-SMG-004** — `(사용자 확정 2026-12-03: D4=A)` Where `group_by=minor`, the server shall echo `group_by: "minor"` in the response and shall give each `data[]`·`sectors[]` item a `parent_major` field holding its 대분류 name; where `group_by` is absent, the new keys shall not appear, and the default response models shall declare no new fields: the minor-only keys are added by a separate response path (a plain JSON response built from the unchanged default model plus the extra keys), because the response models would otherwise serialize an unset optional field as `null` and change the default key set.
 - **REQ-SMG-005** — The server shall reject any `group_by` value other than `major` or `minor` with a 422 response, and `group_by` shall compose with `market` and `period`: the member counts, `excluded[]` and `rank_change` shall follow the filtered universe at both the as-of date and the baseline date.
 
 ### 서버 — 종목 표·상세·필터
 
-- **REQ-SMG-006** — `[NEEDS CLARIFICATION D2·D4]` Where the `/api/stage/overview` request carries `group_by=minor`, the server shall compute each stock's `tv_share_in_group`, `tv_rank_in_group` and `is_tv_leader` from the same 중분류 snapshot as the ranking's group table (the AC-VLD-004d consistency), shall echo `group_by`, and shall leave `by_sector`, `sector_major`, `sector_minor`, `weight_in_sector` and every other field unchanged; where `group_by` is absent the response shall be unchanged.
-- **REQ-SMG-007** — `[NEEDS CLARIFICATION D4]` Where `GET /api/sectors/{name}/detail` carries `group_by=minor`, `name` shall be a 중분류, the response shall carry that 중분류's top stocks and `as_of_date`/`market_filter` as for 대분류, `sub_sectors` shall be empty, and an unknown name shall return an empty (not error) response as the 대분류 path does.
-- **REQ-SMG-008** — `[NEEDS CLARIFICATION D4]` The `/api/screen` request shall accept an optional `sector_minors: list[str]` that adds a `sector_minor IN (…)` condition to the query; combined with `sectors`, both conditions shall apply (AND); an empty or absent list shall add no condition.
+- **REQ-SMG-006** — `(사용자 확정 2026-12-03: D2=A·D4=A)` Where the `/api/stage/overview` request carries `group_by=minor`, the server shall compute each stock's `tv_share_in_group`, `tv_rank_in_group` and `is_tv_leader` from the same 중분류 snapshot as the ranking's group table (the AC-VLD-004d consistency), shall echo `group_by`, and shall leave `by_sector`, `sector_major`, `sector_minor`, `weight_in_sector` and every other field unchanged; where `group_by` is absent the response shall be unchanged.
+- **REQ-SMG-007** — `(사용자 확정 2026-12-03: D4=A)` Where `GET /api/sectors/{name}/detail` carries `group_by=minor`, `name` shall be a 중분류, the response shall carry that 중분류's top stocks and `as_of_date`/`market_filter` as for 대분류, `sub_sectors` shall be empty, and an unknown name shall return an empty (not error) response as the 대분류 path does.
+- **REQ-SMG-008** — `(사용자 확정 2026-12-03: D4=A)` The `/api/screen` request shall accept an optional `sector_minors: list[str]` that adds a `sector_minor IN (…)` condition to the query; combined with `sectors`, both conditions shall apply (AND); an empty or absent list shall add no condition.
 
 ### 서버 — 성능·보존
 
@@ -81,14 +81,14 @@ tier: L
 
 ### 화면 — 전역 상태와 Sector Analysis
 
-- **REQ-SMG-011** — `[NEEDS CLARIFICATION D3]` The app shall hold one global group-level state (`major`|`minor`, default `major`, not persisted) in `AnalysisParamsContext` next to market and period, shall expose the toggle in the Sector Analysis controls (beside market and period) and in the Chart Grid toolbar (beside the sector jump dropdown), both bound to the same state, and shall refetch the ranking and every stage-overview consumer that reads a group-level value (the Chart Grid compare table, the stock explorer) with the matching `group_by` when it changes.
-- **REQ-SMG-012** — While the group level is `minor`, Sector Analysis shall show the ranking table and detail panel with 중분류 rows (name, parent 대분류, all existing columns), shall show excluded 중분류 (D1) in the existing excluded-sector note, and `[NEEDS CLARIFICATION D5]` shall disable the RRG, sector-bubble, treemap and Bump views with a notice "대분류 전용" instead of drawing 대분류 data under a 중분류 label.
+- **REQ-SMG-011** — `(사용자 확정 2026-12-03: D3=A)` The app shall hold one global group-level state (`major`|`minor`, default `major`, not persisted) in `AnalysisParamsContext` next to market and period, shall expose the toggle in the Sector Analysis controls (beside market and period) and in the Chart Grid toolbar (beside the sector jump dropdown), both bound to the same state, and shall refetch the ranking and every stage-overview consumer that reads a group-level value (the Chart Grid compare table, the stock explorer) with the matching `group_by` when it changes.
+- **REQ-SMG-012** — While the group level is `minor`, Sector Analysis shall show the ranking table and detail panel with 중분류 rows (name, parent 대분류, all existing columns), shall show excluded 중분류 (D1) in the existing excluded-sector note, and `(사용자 확정 2026-12-03: D5=A)` shall disable the RRG, sector-bubble, treemap and Bump views with a notice "대분류 전용" instead of drawing 대분류 data under a 중분류 label.
 - **REQ-SMG-013** — The frontend shall pass the group level to `fetchSectorRanking`, the stage-overview fetch, the sector-detail fetch and the screen request, shall omit the parameter when the level is `major` (so default requests are byte-identical to today), shall add only optional fields to the response types, and shall include the group level in the query key of every cached stage-overview and sector-detail request so that a same-named 대분류 and 중분류 never share a cache entry.
 
 ### 화면 — Chart Grid
 
 - **REQ-SMG-014** — When the group level changes, the app shall clear `selectedSector`, the Chart Grid `jumpedSector` and its page reference, and the active sector filter, because the name spaces differ (seven 중분류 share a name with a 대분류).
-- **REQ-SMG-015** — `[NEEDS CLARIFICATION D1]` While the group level is `minor`, the Chart Grid shall derive segments, strip chips, the jump dropdown options and the compare-view rows with the stock's 중분류 as the key (an empty 중분류 is "기타") through the single key function, shall take chip metrics from the 중분류 ranking by name, and shall show "—" with the tooltip "구성종목 5개 미만" for a 중분류 absent from the ranking (D1), without recomputing any metric.
+- **REQ-SMG-015** — `(사용자 확정 2026-12-03: D1=A)` While the group level is `minor`, the Chart Grid shall derive segments, strip chips, the jump dropdown options and the compare-view rows with the stock's 중분류 as the key (an empty 중분류 is "기타") through the single key function, shall take chip metrics from the 중분류 ranking by name, and shall show "—" with the tooltip "구성종목 5개 미만" for a 중분류 absent from the ranking (D1), without recomputing any metric.
 - **REQ-SMG-016** — While the group level is `minor`, the strip's "섹터만 보기" action and the explorer's sector filter shall filter on `sector_minor` (client predicate and `sector_minors` on the screen request); this reverses the REQ-SUX-054 withdrawal of 2026-08-12 (SPEC-SECTOR-UX-001 §3.7), and the old SPEC document shall stay unmodified. The explorer's sector header (`StockExplorer.tsx:148-149`, which looks the selected name up in `by_sector`) shall not look up a 중분류 name in the 대분류 `by_sector` and shall use the count of the filtered rows instead.
 
 ### 보존
@@ -100,6 +100,7 @@ tier: L
 
 | 날짜 | 버전 | 변경 |
 |---|---|---|
+| 2026-12-03 | 0.1.3 | run M0 — 사용자 결정 D1~D6을 **사용자 확정 2026-12-03(권장안 A)** 으로 갈음한다(§2 표·REQ 표시 교체). 요구사항 본문 변경 없음. |
 | 2026-12-03 | 0.1.2 | plan-auditor iter-2 FAIL(0.84) 결함 반영: 구간 연속성 출처를 `/api/screen` 버킷 키로 정정(R5·AC-012), 낡은 골든 대신 M0 캡처 키 집합(REQ-010·AC-008·024), `get_group_parent_map` 공급 경로, AC-002·006 경로별 되돌림, Chart Grid props 전용 배선(REQ-011), REQ-005 문구. |
 | 2026-12-03 | 0.1.1 | plan-auditor iter-1 FAIL(0.79) 결함 반영: 공유 입력(`build_shared_inputs`) 단위 전달(REQ-002), 기본 응답 불변 메커니즘(REQ-004), 토글 위치·질의 키(REQ-011·013), 정렬 출처 정정(R5), 결정 의존 표시 보강, AC 22→25. |
 | 2026-12-03 | 0.1.0 | 최초 작성(plan). 결정 D1~D6 미확정. **REQ-SUX-054 번복**: SPEC-SECTOR-UX-001 §3.7이 2026-08-12 철회한 "종목 목록의 산업명(중) 필터"를 REQ-SMG-016이 되살린다(철회 사유 (1) 종목 버블이 드릴다운을 이미 제공 (2) 161개 선택지를 스코프로 좁히는 UI 규약 부재 (3) 집계 미결 O-6/O-7/O-A2 — 이번 설계는 전환 단위 안에서 칩으로 직접 선택해 (2)를 풀고, (3)을 REQ-SMG-001이 해소). 옛 SPEC은 완료본이라 고치지 않는다. |
