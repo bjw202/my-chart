@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 from pydantic import ValidationError
 
-from backend.schemas.screen import PatternCondition, ScreenRequest
+from backend.schemas.screen import PatternCondition, ScreenRequest, ScreenResponse
 from backend.services.screen_service import _INDICATOR_COLUMN, _build_where, screen_stocks
 
 
@@ -456,3 +456,120 @@ class TestSMA5Pattern:
     def test_sma5_in_indicator_column_map(self):
         """AC-6: SMA5가 _INDICATOR_COLUMN에 'sma5'로 매핑된다."""
         assert _INDICATOR_COLUMN["SMA5"] == "sma5"
+
+
+# ---------------------------------------------------------------------------
+# t55 — 패턴 조건 Open/High/Low가 stock_meta의 실제 open/high/low 열로 평가된다
+# ---------------------------------------------------------------------------
+
+
+def _make_stock_meta_db_with_ohl(stocks: list[dict]) -> sqlite3.Connection:
+    """In-memory stock_meta with open/high/low columns (mirrors t55 production DDL)."""
+    conn = sqlite3.connect(":memory:", check_same_thread=False)
+    conn.execute(
+        """CREATE TABLE stock_meta (
+            code TEXT PRIMARY KEY,
+            name TEXT,
+            market TEXT,
+            market_cap INTEGER,
+            sector_major TEXT,
+            sector_minor TEXT,
+            product TEXT,
+            close REAL,
+            change_1d REAL,
+            ema10 REAL,
+            ema20 REAL,
+            sma50 REAL,
+            sma100 REAL,
+            sma200 REAL,
+            rs_12m REAL,
+            open REAL,
+            high REAL,
+            low REAL,
+            last_updated TEXT
+        )"""
+    )
+    for s in stocks:
+        conn.execute(
+            """INSERT INTO stock_meta
+               (code,name,market,market_cap,sector_major,close,change_1d,
+                ema10,ema20,sma50,sma100,sma200,rs_12m,open,high,low,last_updated)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                s["code"], s["name"], s["market"], s.get("market_cap"),
+                s.get("sector_major", "전기전자"),
+                s.get("close", 100000.0), s.get("change_1d", 1.5),
+                s.get("ema10", 95000.0), s.get("ema20", 90000.0),
+                s.get("sma50", 85000.0), s.get("sma100", 80000.0),
+                s.get("sma200", 75000.0), s.get("rs_12m", 80.0),
+                s.get("open"), s.get("high"), s.get("low"),
+                "2026-02-28T00:00:00",
+            ),
+        )
+    conn.commit()
+    return conn
+
+
+class TestOHLPattern:
+    """t55: Close·Open·High·Low 패턴 조건이 stock_meta의 실제 open/high/low 열로 평가된다.
+
+    고치기 전에는 _INDICATOR_COLUMN이 Open/High/Low를 모두 close에 매핑해서
+    'Close > Open'이 항상 거짓(0건), 'Close >= Open'이 항상 참이었다.
+    """
+
+    _OHL_STOCKS = [
+        # 양봉: close(110) > open(100)
+        {"code": "000001", "name": "양봉종목", "market": "KOSPI",
+         "market_cap": 100000, "close": 110.0, "open": 100.0, "high": 115.0, "low": 98.0},
+        # 음봉: close(90) < open(100)
+        {"code": "000002", "name": "음봉종목", "market": "KOSPI",
+         "market_cap": 100000, "close": 90.0, "open": 100.0, "high": 102.0, "low": 88.0},
+        # 도지: close == open == high == low(100)
+        {"code": "000003", "name": "도지종목", "market": "KOSPI",
+         "market_cap": 100000, "close": 100.0, "open": 100.0, "high": 100.0, "low": 100.0},
+    ]
+
+    def _screen(self, stocks: list[dict], pattern: PatternCondition) -> ScreenResponse:
+        conn = _make_stock_meta_db_with_ohl(stocks)
+        import backend.services.screen_service as svc
+        orig = svc.get_db_conn
+        svc.get_db_conn = lambda _path: conn
+        try:
+            req = ScreenRequest(patterns=[pattern])
+            return screen_stocks(req, ":memory:")
+        finally:
+            svc.get_db_conn = orig
+            conn.close()
+
+    @staticmethod
+    def _codes(result: ScreenResponse) -> list[str]:
+        return [s.code for sg in result.sectors for s in sg.stocks]
+
+    def test_close_gt_open_returns_bullish_only(self):
+        """재현 시험: Close > Open은 양봉 종목만 돌려준다. 고치기 전엔 0건(RED)."""
+        pattern = PatternCondition(indicator_a="Close", operator="gt", indicator_b="Open")
+        result = self._screen(self._OHL_STOCKS, pattern)
+        codes = self._codes(result)
+        assert codes == ["000001"], f"양봉(000001)만 나와야 한다: {codes}"
+
+    def test_close_lt_high_returns_below_high_only(self):
+        """Close < High: close가 high보다 낮은 종목만. 고치기 전엔 0건(RED)."""
+        pattern = PatternCondition(indicator_a="Close", operator="lt", indicator_b="High")
+        result = self._screen(self._OHL_STOCKS, pattern)
+        codes = self._codes(result)
+        assert "000001" in codes and "000002" in codes
+        assert "000003" not in codes, "close == high 도지는 제외되어야 한다"
+
+    def test_close_gt_low_returns_above_low_only(self):
+        """Close > Low: close가 low보다 높은 종목만. 고치기 전엔 0건(RED)."""
+        pattern = PatternCondition(indicator_a="Close", operator="gt", indicator_b="Low")
+        result = self._screen(self._OHL_STOCKS, pattern)
+        codes = self._codes(result)
+        assert "000001" in codes and "000002" in codes
+        assert "000003" not in codes, "close == low 도지는 제외되어야 한다"
+
+    def test_ohl_map_to_actual_columns(self):
+        """Open/High/Low는 더 이상 close로 매핑되지 않고 실제 열 이름으로 매핑된다."""
+        assert _INDICATOR_COLUMN["Open"] == "open"
+        assert _INDICATOR_COLUMN["High"] == "high"
+        assert _INDICATOR_COLUMN["Low"] == "low"
