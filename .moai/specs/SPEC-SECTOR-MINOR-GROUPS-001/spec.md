@@ -2,7 +2,7 @@
 id: SPEC-SECTOR-MINOR-GROUPS-001
 title: "중분류(161개) 그룹 단위 — 그룹 액션·대장·쏠림·RS 1M을 중분류로도 계산하고 화면에서 대분류/중분류를 전환한다"
 version: "0.1.3"
-status: in-progress
+status: completed
 created: 2026-12-03
 updated: 2026-12-03
 author: jw
