@@ -180,9 +180,61 @@ tsc -p tsconfig.test.json 0오류
 
 첫 시도 기록: RED-13·14의 1차 관측은 출력 캡처 grep이 이전 실행의 요약줄을 재사용해(동일 수치 3회 출력) 신뢰 불가 → 변형 적용 확인(grep) + 전체 출력 확인 방식으로 재관측해 위 표의 수치로 확정했다.
 
+### M3 — 프론트: Chart Grid (2026-12-03)
+
+**변경 파일**: `ChartGrid/sectorSegments.ts`(`GroupLevel` 임포트, `DEFAULT_GROUP_LEVEL` 상수, `sectorKeyOf(stock, level)`·`deriveSectorSegments(stocks, level)`·`deriveSectorJumpOptions(stocks, level)` — 기본 major, minor는 빈 중분류 "기타" 정규화), `ChartGrid.tsx`(선택 props `groupBy`/`onGroupByChange`, derive·비교 필터에 단위 전달, 조회 effect가 `fetchStageOverview(groupBy)` 재호출, 단위 전환 시 점프 기억·페이지 ref 초기화 effect, 도구줄 토글, 띠에 제외 사유 툴팁 전달), `SectorStrip.tsx`(선택 prop `notInRankingReason` — 기본 기존 문구 불변), `AppContent.tsx`(`useAnalysisParams`로 groupBy 읽어 ChartGrid에 props 배선, `handleGroupByChange`에서 selectedSector·활성 섹터 필터 해제, 섹터만 보기가 단위별로 sectors/sector_minors 분기), `stockFilter.ts`(`sectorLevel` — REQ-SUX-054 철회 번복 주석 갱신, acceptance §3 예외 행), `StockTable.tsx`(선택 prop `sectorLevel`), `StockExplorer.tsx`(visibleRows·StockTable에 sectorLevel 전달, 중분류 헤더 분포를 행 직접 집계로 대체 — by_sector 대분류 조회 회피).
+
+**신규 시험**: `ChartGrid/__tests__/sectorSegments.minor.test.ts`(AC-018 7개 동명 전수), `ChartGrid/__tests__/ChartGrid.minor.test.tsx`(AC-017·019·013도구줄·조회 effect 재호출 — 부모 컨테이너 실렌더), `StockExplorer/__tests__/stockFilter.minor.test.ts`(AC-020 술어 절 — acceptance §3 목록 밖 신규 1건. 기존 단언 변경 0, 아래 "목록 보충" 참고), `components/__tests__/AppContent.groupBy.test.tsx`(AC-013 전파 — AppContent 실렌더 후 도구줄 토글 ↔ Sector Analysis 토글 같은 상태), `SectorAnalysis.minor.test.tsx`에 AC-025 describe 추가.
+
+**acceptance §3 목록 보충(M0 절차)**: AC-020의 되돌림 관측 가능성(lessons #9)을 위해 `stockFilter.minor.test.ts` 신규 1건을 목록에 더한다 — §3의 M0 보충 조항("빠진 파일이 있으면 이 표에 한 줄 추가")이 예상한 형태이며 기존 파일의 단언 변경은 0이다.
+
+**시험 결과**
+
+```
+M3 신규+인접 5파일:      Tests 21 passed(수정 후) — ChartGrid.minor 6·AppContent.groupBy 1·
+                          sectorSegments(.minor) 9·SectorAnalysis.minor 6
+tsc -p tsconfig.app.json  0오류
+tsc -p tsconfig.test.json 0오류
+(전체 vitest·전체 pytest는 아래 최종 검증 절)
+```
+
+#### 되돌림 RED 관측 (M3 몫 + M2 이월 025)
+
+| 되돌림(AC) | 변형 | 관측 |
+|---|---|---|
+| 017 | ChartGrid 초기화 effect 조건 `if (false && …)` | `1 failed / 5 passed`(ChartGrid.minor) |
+| 018 | sectorKeyOf `if (false && level === 'minor')` | `3 failed / 6 passed`(sectorSegments.minor 3케이스) |
+| 019 | derive* 호출에서 groupBy 제거 | `2 failed / 4 passed`(칩·점프 단위 RED) |
+| 020 | stockFilter sectorLevel 분기 → sector_major 고정 | `1 failed / 21 passed`(stockFilter.minor — 1차 시도는 기존 StockExplorer 시험 126 passed로 미관측 → 술어 시험 신설로 재관측) |
+| 025 | SectorDetailPanel 질의 키 groupBy 제거 | `1 failed / 4 passed`(AC-025 전환 시험 — M2에서 시험 부재로 미관측이었던 것을 M3 시험 추가로 관측) |
+| 022 | DEFAULT_GROUP_LEVEL major→minor | `4 failed / 2 passed`(기존 sectorSegments.test.ts RED) |
+| 021 | ChartGridProps.groupBy 선택 제거(필수화) | tsc 오류 ≥3건(SectorExploreApp·ChartCellPriceBadge·ChartGrid.integration) — 0건 계약 RED |
+
+첫 시도 기록: RED-22 1차는 sectorKeyOf 기본 인자만 바꿔서 derive의 명시 전달이 그 값을 덮어 미관측(9 passed) → 기본값을 `DEFAULT_GROUP_LEVEL` 상수 한 곳으로 모아 재관측. 이 상수화는 되돌림 관측점을 만든 것 외에 동작 변화가 없다(같은 기본값).
+
+#### 최종 검증 (M3 완료 시점, 2026-12-03)
+
+```
+$ HOME=$(mktemp -d) AI_REPORT_GOOSE_HARNESS_DIR=$(mktemp -d) <venv python> -m pytest backend/tests tests -q -p no:cacheprovider
+6 failed, 2095 passed, 9 skipped, 95 deselected, 1 xpassed, 52 errors in 223.75s
+실패 목록: .moai/state/verify/t48/fail-final.txt (58줄)
+$ diff .moai/state/verify/t48/fail-baseline.txt .moai/state/verify/t48/fail-final.txt
+(빈 출력 — 실패 집합이 M0 기준선과 완전히 동일, 새 실패 0)
+
+$ npm --prefix frontend run test          (전체)
+Tests 1125 passed (1125) / Test Files 1 failed = 기존 e2e/preset-flow.spec.ts 수집 실패 1건
+(main 7eb2796 기준 1,102 통과 대비 +23 — 신규 시험 반영)
+
+$ tsc --noEmit -p tsconfig.app.json / -p tsconfig.test.json   (워크트리 frontend)
+오류 0건 / 오류 0건
+```
+
 ## §E.3 Run-phase Audit-Ready Signal
 
 status: in-progress (M1 커밋에서 draft → in-progress 전환 — manager-develop 직접 실행, 리더 승인 카드)
+run_complete_at: 2026-12-03 (M0 0fb8832 → M1 66e293c → M2 4429595 → M3 커밋)
+AC 이행: 25개 전체 시험 작성·통과, 되돌림 RED 22종 관측(서버 11 + 프런트 11 — AC-006은 002 되돌림 공유 관측), 미관측 0.
+확인하지 못한 것: 라이브 화면 확인(공통 규칙 6 — 병합 뒤 리더가 dev 서버 재시작 후 확인), t49·t50과의 병합(리더 몫).
 
 ## §E.4 Sync-phase Audit-Ready Signal
 

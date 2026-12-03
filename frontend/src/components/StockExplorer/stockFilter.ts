@@ -1,3 +1,4 @@
+import type { GroupLevel } from '../../contexts/AnalysisParamsContext'
 import type { Stage2Candidate } from '../../types/stage'
 
 // @MX:ANCHOR: [AUTO] 종목 표 모집단 판정의 단일 출처 — 표(StockTable)·빈 상태·푸터 종목 수가
@@ -13,7 +14,12 @@ export function isUnclassified(c: Stage2Candidate): boolean {
 export interface StockFilterState {
   // number = stage 1-4 필터 · 'unclassified' = 분류 불가만(AC-SUX-030) · null = 전체
   stageFilter: number | 'unclassified' | null
-  // sector_major 만 비교(REQ-SUX-054 철회 — 중분류 산업명 분기 추가 금지)
+  // 그룹 단위에 따라 섹터 조건을 비교할 필드. 기본 'major'(sector_major) —
+  // 'minor' 면 sector_minor 를 비교한다. SPEC-SECTOR-MINOR-GROUPS-001 REQ-SMG-016이
+  // 2026-08-12 REQ-SUX-054 철회를 번복해 중분류 비교를 되살린다(원래 이 자리의
+  // "중분류 산업명 분기 추가 금지" 주석은 이 번복으로 해제됐다 — acceptance.md §3 예외 행).
+  sectorLevel?: GroupLevel
+  // sector_major(sectorLevel 기본) 또는 sector_minor(minor) 만 비교
   sectorFilter: string | null
   // AC-SUX-018/054: 헤더 시장 토글 — 'all' 이면 필터하지 않는다.
   marketFilter?: 'all' | 'kospi' | 'kosdaq'
@@ -39,7 +45,7 @@ export function weakBaseListPasses(
 
 export function filterCandidates(
   candidates: Stage2Candidate[],
-  { stageFilter, sectorFilter, marketFilter = 'all', weakBaseList = null }: StockFilterState,
+  { stageFilter, sectorFilter, sectorLevel = 'major', marketFilter = 'all', weakBaseList = null }: StockFilterState,
 ): Stage2Candidate[] {
   return candidates.filter((c) => {
     if (stageFilter === 'unclassified') {
@@ -47,7 +53,12 @@ export function filterCandidates(
     } else if (stageFilter !== null && c.stage !== stageFilter) {
       return false
     }
-    if (sectorFilter && c.sector_major !== sectorFilter) return false
+    // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-016) — 단위별 필드 비교. 기본(major)은
+    // 종전과 같은 sector_major 비교라 기존 시험이 불변이다.
+    if (sectorFilter) {
+      const field = sectorLevel === 'minor' ? c.sector_minor : c.sector_major
+      if (field !== sectorFilter) return false
+    }
     if (marketFilter !== 'all' && (c.market ?? '').toLowerCase() !== marketFilter) return false
     if (!weakBaseListPasses(c, weakBaseList)) return false
     return true

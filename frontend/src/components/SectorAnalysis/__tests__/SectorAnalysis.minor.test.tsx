@@ -18,14 +18,23 @@ vi.mock('../../../api/market', () => ({
 vi.mock('../../../contexts/TabContext', () => ({
   useNavIntent: () => ({ navigate: vi.fn(), intent: null }),
 }))
+// AC-SMG-025 — 가변 선택 상태: 기본은 null(기존 단언 불변), AC-025 시험에서만 값을 넣는다.
+const selectionState: { selectedSector: string | null } = { selectedSector: null }
 vi.mock('../../../contexts/SelectionContext', () => ({
   useSelection: () => ({
-    selectedSector: null,
-    selectSector: vi.fn(),
-    clearSector: vi.fn(),
+    selectedSector: selectionState.selectedSector,
+    selectSector: (name: string) => { selectionState.selectedSector = name },
+    clearSector: () => { selectionState.selectedSector = null },
     sectorScopeFollow: true,
     setSectorScopeFollow: vi.fn(),
   }),
+}))
+
+// AC-SMG-025 — 상세 조회 목: 단위별로 다른 대장 종목을 돌려준다(대분류 조선 vs 중분류 조선).
+const mockFetchSectorDetail = vi.fn()
+vi.mock('../../../api/sectors', () => ({
+  fetchSectorDetail: (...args: unknown[]) => mockFetchSectorDetail(...(args as [])),
+  fetchSectors: vi.fn(async () => []),
 }))
 
 // AC-SMG-016 — 차트 컴포넌트가 호출되지 않음을 단언하기 위해 세 차트를 목 컴포넌트로 둔다.
@@ -46,6 +55,7 @@ import { SectorAnalysis } from '../SectorAnalysis'
 import { AnalysisParamsProvider } from '../../../contexts/AnalysisParamsContext'
 import { DataLoadProvider } from '../../../contexts/DataLoadContext'
 import { MarketProvider } from '../../../contexts/MarketContext'
+import type { SectorDetailResponse } from '../../../types/sector'
 
 function sector(name: string, rank: number, parentMajor?: string): SectorRankItem {
   return {
@@ -67,14 +77,14 @@ function sector(name: string, rank: number, parentMajor?: string): SectorRankIte
 
 const MAJOR_RANKING: SectorRankingResponse = {
   date: '2026-08-11',
-  sectors: [sector('Auto', 1), sector('반도체', 2)],
+  sectors: [sector('Auto', 1), sector('반도체', 2), sector('조선', 3)],
   excluded: [{ sector: '패션', reason: 'excess_return_missing', count: 5 }],
 }
 
 const MINOR_RANKING: SectorRankingResponse = {
   date: '2026-08-11',
   group_by: 'minor',
-  sectors: [sector('자동차부품', 1, 'Auto'), sector('메모리반도체', 2, '반도체')],
+  sectors: [sector('자동차부품', 1, 'Auto'), sector('메모리반도체', 2, '반도체'), sector('조선', 3, 'Auto')],
   excluded: [
     { sector: '디스플레이_소재', reason: 'insufficient_members', count: 4 },
     { sector: '라면', reason: 'insufficient_members', count: 3 },
@@ -182,5 +192,57 @@ describe('AC-SMG-016 — 대분류 전용 뷰 비활성', () => {
     expect(screen.getByTestId('subtab-bubble')).toBeEnabled()
     expect(screen.getByTestId('subtab-rrg')).toBeEnabled()
     expect(screen.getByTestId('subtab-bump')).toBeEnabled()
+  })
+})
+
+// AC-SMG-025 — 단위 전환 시 같은 이름의 대분류·중분류 상세가 캐시를 공유하지 않는다.
+// 질의 키가 {sector, groupBy} 라 전환 때마다 해당 단위의 상세가 보인다(group_by 쿼리는
+// minor에만 붙는다). 되돌림 RED: SectorDetailPanel 질의 키에서 groupBy 를 빼면 전환 뒤
+// 이전 단위 상세가 남아 RED다.
+describe('AC-SMG-025 — 동명 대·중 상세 캐시 분리', () => {
+  beforeEach(() => {
+    mockFetchSectorRanking.mockReset()
+    mockFetchMarketOverview.mockReset()
+    mockFetchSectorDetail.mockReset()
+    selectionState.selectedSector = null
+  })
+
+  it('major → minor → major 전환 때 매번 해당 단위의 상세가 보인다', async () => {
+    const user = userEvent.setup()
+    // 대분류 조선과 중분류 조선 — 같은 이름, 다른 대장 종목.
+    const majorDetail: SectorDetailResponse = {
+      sector_name: '조선',
+      sub_sectors: [{ name: '조선하위', stock_count: 5, stage1_count: 1, stage2_count: 2, stage3_count: 1, stage4_count: 1, rs_avg: 50, stage2_pct: 20 }],
+      top_stocks: [{ code: '1', name: '대분류대장', rs_12m: 80, stage: 2 }],
+    }
+    const minorDetail: SectorDetailResponse = {
+      sector_name: '조선',
+      sub_sectors: [],
+      top_stocks: [{ code: '2', name: '중분류대장', rs_12m: 70, stage: 2 }],
+    }
+    mockFetchSectorDetail.mockImplementation(async (_name: string, groupBy?: string) => {
+      // 같은 시각에 도착한 ranking 단위로 답한다 — 호출부가 넘긴 groupBy 를 그대로 기록한다.
+      return groupBy === 'minor' ? minorDetail : majorDetail
+    })
+    selectionState.selectedSector = '조선'
+    renderAnalysis()
+    await waitFor(() => expect(screen.getByTestId('group-toggle')).toBeInTheDocument())
+    // 초기(major) 상세 — 대분류 대장이 보인다.
+    await waitFor(() => expect(screen.getByText('대분류대장')).toBeInTheDocument())
+
+    // minor 로 전환 — group_by 쿼리가 붙는 호출이 새로 나가고 중분류 상세로 바뀐다.
+    await user.click(screen.getByTestId('group-toggle-minor'))
+    await waitFor(() => expect(screen.getByText('중분류대장')).toBeInTheDocument())
+    expect(mockFetchSectorDetail).toHaveBeenCalledWith('조선', 'minor')
+
+    // major 로 되돌림 — 이전(minor) 단위 상세가 남지 않는다(키가 달라 캐시 분리 —
+    // 되돌아온 major 조회는 같은 키 캐시 적중으로 올바른 단위 내용이 보인다).
+    await user.click(screen.getByTestId('group-toggle-major'))
+    await waitFor(() => expect(screen.getByText('대분류대장')).toBeInTheDocument())
+    expect(screen.queryByText('중분류대장')).toBeNull()
+    // 첫 major 조회는 group_by 인자 없이(1인자), minor 만 인자를 얹는다(AC-SMG-014).
+    const calls = mockFetchSectorDetail.mock.calls.map((c) => c[1])
+    expect(calls.filter((g) => g === 'minor').length).toBe(1)
+    expect(calls.filter((g) => g === undefined).length).toBeGreaterThanOrEqual(1)
   })
 })

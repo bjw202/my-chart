@@ -79,7 +79,11 @@ export function SectorDetailPanel({ sector, onViewStocks, w1Definition = null }:
   const { groupBy } = useAnalysisParams()
   const detailQuery = useQuery<SectorDetailResponse>(
     buildQueryKey('sector-detail', { sector: sector.name, groupBy }),
-    useCallback(() => fetchSectorDetail(sector.name, groupBy), [sector.name, groupBy]),
+    // AC-SMG-014 — minor 일 때만 두 번째 인자를 얹는다(major는 1인자 호출 — URL 불변).
+    useCallback(
+      () => fetchSectorDetail(sector.name, groupBy === 'minor' ? groupBy : undefined),
+      [sector.name, groupBy],
+    ),
     // panel 미등록: 상세는 보조 패널이라 기준일 합치(SN-3) 판정 대상이 아니다.
     { panel: `섹터 상세:${sector.name}` },
   )

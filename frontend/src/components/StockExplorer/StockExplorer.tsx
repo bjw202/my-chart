@@ -146,8 +146,28 @@ export function StockExplorer(): ReactElement {
 
   // AC-SUX-029 (REQ-SUX-027): sectorScopeFollow 시 선택 섹터의 by_sector 분포를 사용 —
   // 헤더에 섹터명·종목수 표기, 세그먼트 합 = 표 행 수(모집단 일치).
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-016, R6) — 중분류 모드에서는 by_sector(대분류
+  // 단위로 남는다 — 범위 밖)에서 중분류 이름을 찾지 않고, 같은 모집단의 행을 직접 세서
+  // 분포를 만든다. 대분류 모드는 기존 조회 그대로다.
   const sectorDistribution: StageDistribution | null = (() => {
     if (!data || !sectorFilter) return null
+    if (groupBy === 'minor') {
+      const rows = (data.all_stocks?.length ? data.all_stocks : data.stage2_candidates)
+        .filter((c) => (c.sector_minor ?? '') === sectorFilter)
+        .filter((c) => market === 'all' ? true : (c.market ?? '').toLowerCase() === market)
+      const dist = {
+        stage1: 0, stage2: 0, stage3: 0, stage4: 0,
+        unclassified_count: 0, total: rows.length,
+      }
+      for (const r of rows) {
+        if (r.stage === 1) dist.stage1 += 1
+        else if (r.stage === 2) dist.stage2 += 1
+        else if (r.stage === 3) dist.stage3 += 1
+        else if (r.stage === 4) dist.stage4 += 1
+        else dist.unclassified_count += 1
+      }
+      return dist
+    }
     const entry = data.by_sector?.find((s) => s.sector === sectorFilter)
     if (!entry) return null
     return {
@@ -165,10 +185,11 @@ export function StockExplorer(): ReactElement {
   const collapseLevel = useCollapseLevel(tableWrapperRef)
 
   // 표에 실제로 보이는 행 — 표(StockTable)와 같은 술어(stockFilter.ts)를 통과한 집합이다.
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-016) — 중분류 모드는 sector_minor 로 거른다.
   const visibleRows = data
     ? filterCandidates(
         data.all_stocks?.length ? data.all_stocks : data.stage2_candidates,
-        { stageFilter, sectorFilter, marketFilter: market, weakBaseList },
+        { stageFilter, sectorFilter, sectorLevel: groupBy, marketFilter: market, weakBaseList },
       )
     : null
 
@@ -306,6 +327,7 @@ export function StockExplorer(): ReactElement {
           candidates={data.all_stocks?.length ? data.all_stocks : data.stage2_candidates}
           stageFilter={stageFilter}
           sectorFilter={sectorFilter}
+          sectorLevel={groupBy}
           marketFilter={market}
           onStockSelect={handleStockSelect}
           onSelectAll={handleSelectAll}

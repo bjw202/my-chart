@@ -41,6 +41,9 @@ interface SectorStripProps {
   activeSectorFilter?: string | null
   /** aside 리뷰 F20(t43) — 점프로 고른 섹터. 같은 이름의 칩을 강조한다. null = 기억 없음. */
   focusSector?: string | null
+  /** SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-015, D1=A) — 랭킹에 없는 칩의 툴팁 사유.
+   * 미지정은 기존 문구('섹터 순위에 없음') 그대로다 — 기존 시험 불변. */
+  notInRankingReason?: string
 }
 
 /** 고정 이유 문구 — REQ-SEX-003의 세 종. 이 컴포넌트가 소유한다. */
@@ -59,10 +62,11 @@ function plainNumberMetric(
   row: SectorRankItem | null,
   pick: (row: SectorRankItem) => number | null | undefined,
   format: (v: number) => string = (v) => String(v),
+  notInReason: string = REASON_NOT_IN_RANKING,
 ): MetricCell {
   if (ranking === null) return { text: '—', missingReason: REASON_LOADING }
   if (ranking === undefined) return { text: '—', missingReason: REASON_VALUE_MISSING }
-  if (row === null) return { text: '—', missingReason: REASON_NOT_IN_RANKING }
+  if (row === null) return { text: '—', missingReason: notInReason }
   const value = pick(row)
   if (value == null) return { text: '—', missingReason: REASON_VALUE_MISSING }
   return { text: format(value), missingReason: null }
@@ -71,10 +75,11 @@ function plainNumberMetric(
 function tvLeaderMetric(
   ranking: SectorRankingResponse | null | undefined,
   row: SectorRankItem | null,
+  notInReason: string = REASON_NOT_IN_RANKING,
 ): MetricCell {
   if (ranking === null) return { text: '—', missingReason: REASON_LOADING }
   if (ranking === undefined) return { text: '—', missingReason: REASON_VALUE_MISSING }
-  if (row === null) return { text: '—', missingReason: REASON_NOT_IN_RANKING }
+  if (row === null) return { text: '—', missingReason: notInReason }
   const leader = row.tv_leader_name
   if (leader?.value) return { text: leader.value, missingReason: null }
   // 응답이 준 이유가 이유 문구의 유일한 다른 출처이다(REQ-SEX-003).
@@ -92,8 +97,10 @@ export function SectorStrip({
   onSectorFilter,
   activeSectorFilter = null,
   focusSector = null,
+  notInRankingReason,
 }: SectorStripProps): ReactElement {
   const hasFilterControl = typeof onSectorFilter === 'function'
+  const notInReason = notInRankingReason ?? REASON_NOT_IN_RANKING
 
   return (
     <div className="sector-explore-strip" data-testid="sector-strip">
@@ -128,27 +135,27 @@ export function SectorStrip({
               <MetricSpan
                 testId="sector-metric-rank"
                 label="순위"
-                cell={plainNumberMetric(ranking, row, (r) => r.rank)}
+                cell={plainNumberMetric(ranking, row, (r) => r.rank, (v) => String(v), notInReason)}
               />
               <MetricSpan
                 testId="sector-metric-rs-med"
                 label="RS중앙"
-                cell={plainNumberMetric(ranking, row, (r) => r.rs_med)}
+                cell={plainNumberMetric(ranking, row, (r) => r.rs_med, (v) => String(v), notInReason)}
               />
               <MetricSpan
                 testId="sector-metric-nh"
                 label="신고가"
-                cell={plainNumberMetric(ranking, row, (r) => r.nh_pct, percentFormatter)}
+                cell={plainNumberMetric(ranking, row, (r) => r.nh_pct, percentFormatter, notInReason)}
               />
               <MetricSpan
                 testId="sector-metric-stage2"
                 label="Stage 2"
-                cell={plainNumberMetric(ranking, row, (r) => r.stage2_pct, percentFormatter)}
+                cell={plainNumberMetric(ranking, row, (r) => r.stage2_pct, percentFormatter, notInReason)}
               />
               <MetricSpan
                 testId="sector-metric-tv-leader"
                 label="대장"
-                cell={tvLeaderMetric(ranking, row)}
+                cell={tvLeaderMetric(ranking, row, notInReason)}
               />
             </span>
             {hasFilterControl && (
