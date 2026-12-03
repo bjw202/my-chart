@@ -82,7 +82,9 @@ function computeChecklist(c: Stage2Candidate): ChecklistResult {
   const ma = c.sma50 != null && c.sma200 != null && c.close > c.sma50 && c.sma50 > c.sma200
   return {
     ma,
-    vol: c.volume_ratio >= 1.5,
+    // t52 — volume_ratio 가 null(평균 거래량 없음)이면 거래량 급증 조건 미충족이다.
+    // null 은 0 으로 강제되지 않는다(결측과 실제 0의 구분 — ER-2).
+    vol: c.volume_ratio != null && c.volume_ratio >= 1.5,
     rs: c.rs_12m >= RS_STRONG_THRESHOLD,
   }
 }
@@ -339,8 +341,11 @@ export function StockTable({
               1M%{renderSortIndicator('chg_1m')}
             </th>
             <th data-col-key="chg_3m">3M%</th>
-            <th data-col-key="volume_ratio" data-collapsed={colHidden('volume_ratio') || undefined}>
-              Vol배
+            {/* t52 — SortKey 선언만 있고 헤더 클릭 배선이 없어 Vol배 정렬이
+                도달할 수 없었다. 배선을 더하고, null 행은 공용 규칙(맨 뒤)을 따른다. */}
+            <th data-col-key="volume_ratio" data-collapsed={colHidden('volume_ratio') || undefined}
+                onClick={() => handleSort('volume_ratio')}>
+              Vol배{renderSortIndicator('volume_ratio')}
             </th>
             <th data-col-key="near_52w_high" data-collapsed={colHidden('near_52w_high') || undefined}>
               52W고
@@ -521,7 +526,15 @@ export function StockTable({
                   </div>
                 </td>
                 <td data-col-key="chg_3m"><MetricCell value={c.chg_3m} format={percent1} /></td>
-                <td data-col-key="volume_ratio" data-collapsed={colHidden('volume_ratio') || undefined}>
+                <td
+                  data-col-key="volume_ratio"
+                  data-collapsed={colHidden('volume_ratio') || undefined}
+                  // t52 — 평균 거래량이 없는 종목(null)은 '–'(MetricCell 결측)이고
+                  // 사유 툴팁을 싣는다. 정렬은 공용 null 규칙(맨 뒤)을 따른다.
+                  title={c.volume_ratio_missing_reason
+                    ? 'Vol배 — 상장 후 주봉 이력이 부족해 평균 거래량을 계산할 수 없습니다'
+                    : undefined}
+                >
                   <MetricCell value={c.volume_ratio} format={(n) => n.toFixed(2)} />
                 </td>
                 <td data-col-key="near_52w_high" data-collapsed={colHidden('near_52w_high') || undefined}>

@@ -41,7 +41,9 @@ class StageResult:
     sma200_slope: float = 0.0
     rs_12m: float = 0.0
     chg_1m: float = 0.0
-    volume_ratio: float = 0.0
+    # t52 — 평균 거래량(10주선)이 없는 종목(NULL·0 이하)은 None 이다. 거짓 배수
+    # (거래량 그 자체)를 내보내지 않는다(sector_advanced AC-SAG-028 규칙과 같은 규칙).
+    volume_ratio: float | None = None
     close: float = 0.0
 
 
@@ -79,9 +81,13 @@ def classify_stage(stock_row: dict[str, Any]) -> StageResult:
     rs_12m = float(stock_row.get("RS_12M_Rating", 0.0) or 0.0)
     chg_1m = float(stock_row.get("CHG_1M", 0.0) or 0.0)
     volume = float(stock_row.get("Volume", 0.0) or 0.0)
-    volume_sma10 = float(stock_row.get("VolumeSMA10", 0.0) or 0.0)
-
-    volume_ratio = volume / max(volume_sma10, 1.0)
+    # t52 — 평균 거래량이 없는 종목(NULL·0 이하)은 배수를 내보내지 않는다. 분모를
+    # 1.0 으로 접으면 배수가 거래량 그 자체가 되었다(동원파츠·래블업 12-02 실측).
+    raw_volume_sma10 = stock_row.get("VolumeSMA10")
+    if raw_volume_sma10 is None or float(raw_volume_sma10) <= 0:
+        volume_ratio: float | None = None
+    else:
+        volume_ratio = volume / float(raw_volume_sma10)
 
     # --- Priority 1: Stage 4 (Decline) ---
     # Close < SMA50_proxy AND Close < SMA200_proxy AND SMA200_slope < -1%
@@ -338,8 +344,12 @@ def _screen_from_stocks(stocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         rs = float(stock.get("RS_12M_Rating", 0.0) or 0.0)
         chg_1m = float(stock.get("CHG_1M", 0.0) or 0.0)
         volume = float(stock.get("Volume", 0.0) or 0.0)
-        volume_sma10 = float(stock.get("VolumeSMA10", 0.0) or 0.0)
-        volume_ratio = volume / max(volume_sma10, 1.0)
+        # t52 — 평균 거래량이 없는 종목(NULL·0 이하)은 volume_ratio 가 결측이다.
+        raw_volume_sma10 = stock.get("VolumeSMA10")
+        if raw_volume_sma10 is None or float(raw_volume_sma10) <= 0:
+            volume_ratio: float | None = None
+        else:
+            volume_ratio = volume / float(raw_volume_sma10)
 
         # Condition 2: Close > SMA50_proxy
         if sma50_proxy > 0 and close <= sma50_proxy:
@@ -349,8 +359,9 @@ def _screen_from_stocks(stocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if sma200_proxy > 0 and sma50_proxy <= sma200_proxy:
             continue
 
-        # Condition 4: Volume surge
-        if volume_ratio < _STAGE2_ENTRY_VOLUME_RATIO:
+        # Condition 4: Volume surge — 결측(None)은 미충족이다. 분모 1.0 안전 분모로
+        # 신규 상장주의 거래량이 그대로 배수가 되어 조건을 거꾸로 통과하던 결함(t52).
+        if volume_ratio is None or volume_ratio < _STAGE2_ENTRY_VOLUME_RATIO:
             continue
 
         # Condition 5: RS >= 70
