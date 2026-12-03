@@ -86,8 +86,8 @@
 
 ### 품질 게이트
 
-**AC-ESL-014 — 타입 검사 오류 0건** (프런트 시험 파일 추가분 포함)
-- `cd frontend && ./node_modules/.bin/tsc --noEmit -p tsconfig.app.json` 및 `-p tsconfig.test.json` 오류 0건. 카드 지시의 기준선은 두 설정 모두 0이나 프로젝트 메모(2026-12-03)에는 app 2·test 3으로 기록되어 어긋난다 — M0에서 두 설정을 실제로 돌려 기준선을 `progress.md`에 적고, 이 SPEC의 변경 후 오류 수가 M0 기준선 이하이며 **새 시험 파일이 오류를 하나도 더하지 않을 것**을 요구한다(목표 0건).
+**AC-ESL-014 — 타입 검사 오류가 M0 기준선을 넘지 않는다** (프런트 시험 파일 추가분 포함)
+- `cd frontend && ./node_modules/.bin/tsc --noEmit -p tsconfig.app.json` 및 `-p tsconfig.test.json` 오류 수가 M0에서 측정한 기준선 이하이고, 이 SPEC의 새 시험 파일이 오류를 하나도 더하지 않는다(단일 기준: 변경 후 ≤ M0 측정값, 새 오류 0). 카드 지시는 기준선 0건, 프로젝트 메모(2026-12-03)는 app 2·test 3으로 서로 다르므로 M0에서 두 설정을 직접 돌려 `progress.md`에 적는다.
 - 되돌림: 새 시험 파일에서 `Stage2Candidate` 필수 필드를 하나 뺀다 → `-p tsconfig.test.json` 오류 → RED.
 
 **AC-ESL-015 — 회귀 기준선** 
@@ -104,7 +104,7 @@
 |---|---|
 | `my_chart/analysis/stage_classifier.py` | 상수 1 + 기본 분기 조건 + 독스트링 |
 | `tests/test_stage_classifier.py` | 신규 단위 시험 추가 |
-| `tests/test_stage_early_slope.py` (신규) | AC-006·007·012·013 |
+| `tests/test_stage_early_slope.py` (신규) | AC-006·007·012 (AC-013은 repo 시험이 아니라 `progress.md` §E.2 run-time 증거 항목) |
 | `backend/tests/test_stage_early_slope_api.py` (신규) | AC-008·010 |
 | `frontend/src/components/StockExplorer/__tests__/StockTable.earlySlope.test.tsx` (신규) | AC-011 |
 | `.moai/specs/SPEC-STAGE-EARLY-SLOPE-001/**` | progress.md 등 |

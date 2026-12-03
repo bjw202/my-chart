@@ -32,7 +32,7 @@
 | `my_chart/analysis/stage_classifier.py` | 상수 1개 + 기본 분기 안 조건 1개 + 독스트링 우선순위 5 문구 | **t52와 같은 파일** — t52는 `volume_ratio`(84행·342행)를 고친다. 이 SPEC은 상수 블록(23-29행)과 147-151행. hunk는 다르나 병합 순서를 따른다. M0에서 병합 main으로 줄을 다시 읽는다 |
 | `tests/test_stage_classifier.py` | 신규 단위 시험 추가(Rebound·경계·불변) | **t52가 같은 파일을 건드릴 수 있음**(volume_ratio 시험) |
 | `tests/test_stage_early_slope.py` (신규) | 분포·후보·30주 경로 시험 | 없음 |
-| `backend/tests/test_stage_service.py` (또는 신규 파일) | 분포·`stage_detail` 문자열 시험 | t52가 stage_service를 건드림 — 같은 파일이면 병합 후 확인 |
+| `backend/tests/test_stage_early_slope_api.py` (신규) | 분포·`stage_detail` 문자열 시험 | t52가 stage_service를 건드림 — 같은 파일이면 병합 후 확인 |
 | `frontend/src/components/StockExplorer/__tests__/` 신규 파일 1 | Rebound 배지 시험 | t52가 StockTable 시험을 건드릴 수 있음 — 신규 파일로 겹침 회피 |
 | `CHANGELOG.md` | sync가 한 항목 추가 | t51·t52도 쓸 수 있음 — 같은 `[Unreleased]` 구간, 병합 시 충돌 가능 |
 
@@ -53,7 +53,7 @@ t51(Sector Analysis 대분류 표 노출)은 이 SPEC의 파일과 겹치지 않
 ### M0 — 병합 main 기준 재확인 (코드 변경 없음)
 
 - `git log --oneline -8`로 t51·t52 병합을 확인하고 병합 main에서 `stage_classifier.py` 기본 분기 줄·상수 블록을 다시 읽는다. research §1의 줄 번호를 갱신한다.
-- 기준선 측정: `.venv/bin/python -m pytest tests backend/tests -q -p no:cacheprovider` 실패 집합이 `t50-fail-set.txt`(실패 4·오류 52)와 같은지, vitest 1154 통과, tsc app·test 오류 0.
+- 기준선 측정: `.venv/bin/python -m pytest tests backend/tests -q -p no:cacheprovider` 실패 집합이 `/Users/byunjungwon/Dev/my-project-01/my_chart/.moai/state/verify/9fda51a9-w6/t50-fail-set.txt`(실패 4·오류 52)와 같은지, vitest 1154 통과, tsc app·test 오류 수를 측정해 `progress.md`에 기록(AC-014 기준선).
 - 영향 시험 확정: acceptance §3의 후보 파일을 하나씩 돌려 "새 분기를 넣었을 때 깨질" 단언을 실제로 찾는다(분기를 넣은 뒤가 아니라 넣기 전에 fixture의 `close>SMA40 & slope<-0.10` 해당 여부를 grep).
 - D1~D6 확정 결과를 spec §5에 반영한다(manager-spec 재위임).
 
@@ -68,7 +68,7 @@ t51(Sector Analysis 대분류 표 노출)은 이 SPEC의 파일과 겹치지 않
 
 ### M3 — 소비처 시험 (코드 변경 없음)
 
-- 후보 제외(AC-007), 분포·`stage_detail`(AC-008), 섹터 Stage 2 %(AC-010), 프런트 배지(AC-011), 기울기 0 불변(AC-012).
+- 30주·40주 동일 문턱(AC-006), 후보 제외(AC-007), 분포·`stage_detail`(AC-008), 섹터 Stage 2 %(AC-010), 프런트 배지(AC-011), 기울기 0 불변(AC-012).
 - 되돌림 RED를 하나씩 관측하고 복구한다(progress §E.2).
 
 ### M4 — 운영 DB 분포 재현 (읽기 전용)
@@ -86,7 +86,7 @@ t51(Sector Analysis 대분류 표 노출)은 이 SPEC의 파일과 겹치지 않
 - 경로: 합성 주봉 DB(30주 `tests/test_stage_ma.py` 방식, 40주 `tests/test_stage_classifier.py` 방식) — `classify_all`·`screen_stage2_entry`.
 - 서비스: `backend/tests/test_stage_service.py` 방식.
 - 프런트: vitest, 기존 StockTable 시험 방식.
-- 새 prop·새 응답 필드가 없으므로 부모 컨테이너 렌더 시험은 해당 없음(REQ-ESL-013, 키 집합 불변을 AC-007이 단언).
+- 새 prop·새 응답 필드가 없으므로 부모 컨테이너 렌더 시험은 해당 없음(REQ-ESL-013, 키 집합 불변을 AC-008이 단언).
 
 ## §E 되돌림 RED 원칙
 
