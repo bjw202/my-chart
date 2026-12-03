@@ -421,20 +421,26 @@ def get_stage_overview(
 
     # Build all_stocks enriched with RS/price data. `raw_stocks` was already
     # loaded above for the distribution/by_sector pass — re-use it (avoids a
-    # second identical query). AC-SAG-026 — 분류 불가(SMA40/SMA10 NULL) 종목은
-    # StageStock.stage 가 non-optional int 이므로 목록에서 제외한다(0 치환 대신
-    # 완전 배제 — REQ-SAG-023).
+    # second identical query). SPEC-NEW-LISTING-STAGE-001 REQ-NLS-001 — 분류 불가
+    # (SMA10·SMA40 NULL) 종목도 목록에 넣는다(REQ-NLS-002: Stage만 비운다 —
+    # AC-SAG-026 의 완전 배제를 번복). stage2_candidates 는 분류를 전제하므로
+    # 그대로다.
     all_stocks_list: list[StageStock] = []
     for stock in raw_stocks:
         stage_val, detail_val = classify_stage_or_none(stock)
-        if stage_val is None:
-            continue
         sname = stock["Name"]
         close = float(stock.get("Close", 0.0) or 0.0)
-        sma50_val = float(stock.get("SMA10", 0.0) or 0.0)
-        sma200_val = float(stock.get("SMA40", 0.0) or 0.0)
+        # REQ-NLS-004 — 값이 없으면 None 이다(거짓 0 금지). sma50 은 10주선 값,
+        # sma200 은 40주선 값. 이 매핑은 분류 여부와 무관하게 모든 행에 적용되며,
+        # 2026-12-02 측정에서 분류된 종목 중 CHG_1M NULL 은 0건이라 분류된 종목의
+        # 응답은 바뀌지 않는다.
+        sma10_raw = stock.get("SMA10")
+        sma50_val = float(sma10_raw) if sma10_raw is not None else None
+        sma40_raw = stock.get("SMA40")
+        sma200_val = float(sma40_raw) if sma40_raw is not None else None
         rs = float(stock.get("RS_12M_Rating", 0.0) or 0.0)
-        chg_1m_val = float(stock.get("CHG_1M", 0.0) or 0.0)
+        chg_1m_raw = stock.get("CHG_1M")
+        chg_1m_val = float(chg_1m_raw) if chg_1m_raw is not None else None
         vol = float(stock.get("Volume", 0.0) or 0.0)
         vol_sma = float(stock.get("VolumeSMA10", 0.0) or 0.0)
         vol_ratio = vol / max(vol_sma, 1.0)
@@ -450,13 +456,13 @@ def get_stage_overview(
             stage_detail=detail_val,
             rs_12m=round(rs, 2),
             rs_1m=_round_or_none(stock.get("RS_1M_Rating")),
-            chg_1m=round(chg_1m_val * 100, 2),
+            chg_1m=round(chg_1m_val * 100, 2) if chg_1m_val is not None else None,
             chg_1w=_pct(ext.get("chg_1w")),
             chg_3m=_pct(ext.get("chg_3m")),
             volume_ratio=round(vol_ratio, 2),
             close=round(close, 2),
-            sma50=round(sma50_val, 2),
-            sma200=round(sma200_val, 2),
+            sma50=round(sma50_val, 2) if sma50_val is not None else None,
+            sma200=round(sma200_val, 2) if sma200_val is not None else None,
             weight_in_sector=weight_map.get(sname),
             trading_value=ext.get("trading_value"),
             near_52w_high=ext.get("near_52w_high"),
@@ -468,6 +474,9 @@ def get_stage_overview(
                 ext.get("volume"), "volume" in ext,
                 ext.get("rs_12m_raw"), "rs_12m_raw" in ext,
             ),
+            # SPEC-NEW-LISTING-STAGE-001 REQ-NLS-003 — Stage 미분류 사유(주봉 이력
+            # 부족). 분류된 종목은 None 이다.
+            stage_missing_reason=None if stage_val is not None else "insufficient_history",
         ))
 
     response = StageOverviewResponse(

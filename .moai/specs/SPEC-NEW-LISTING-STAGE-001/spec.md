@@ -1,8 +1,8 @@
 ---
 id: SPEC-NEW-LISTING-STAGE-001
 title: "신규 상장주 포함 — 40주선이 없는 종목을 종목 응답에 넣고 Stage만 미분류(null)로 둔다"
-version: "0.1.0"
-status: draft
+version: "0.1.1"
+status: in-progress
 created: 2026-12-03
 updated: 2026-12-03
 author: jw
@@ -25,6 +25,7 @@ related_specs: [SPEC-SECTOR-UX-001, SPEC-PRICE-BADGES-001, SPEC-WEAK-BASE-LISTS-
 | 버전 | 날짜 | 작성자 | 변경 |
 |---|---|---|---|
 | 0.1.0 | 2026-12-03 | jw | 초안. 사전 확인(research.md R1~R8). 사용자 결정 Q1~Q4가 plan.md "결정이 필요한 질문"에 열려 있고, 이 문서의 요구사항은 작업자 권장안을 전제로 쓰였다. 전제가 바뀌면 `[잠정 결정(권장안 채택·확인 대기)]` 표시된 요구사항만 바뀐다. |
+| 0.1.1 | 2026-12-03 | jw | 사용자가 Q1~Q4를 권장안으로 확정(2026-12-03). `[사용자 확정 2026-12-03(권장안)]` 표시를 `[사용자 확정 2026-12-03(권장안)]`으로 갱신. 요구사항 본문·기대값은 그대로다. |
 
 ## 1. 배경과 문제
 
@@ -62,18 +63,18 @@ related_specs: [SPEC-SECTOR-UX-001, SPEC-PRICE-BADGES-001, SPEC-WEAK-BASE-LISTS-
 
 - **REQ-NLS-001** The `all_stocks` 생성 shall 분류 불가(`classify_stage_or_none`이 `(None, None)`) 종목도 목록에 넣는다. 제외 분기(`stage_service.py:418-419`)를 제거한다. `stage2_candidates`는 바꾸지 않는다.
 - **REQ-NLS-002** The 분류 불가 종목 shall `stage: null`, `stage_detail: null`로 내려간다. 0·빈 문자열·임의 Stage로 채우지 않는다.
-- **REQ-NLS-003** The `StageStock` shall 선택 필드 `stage_missing_reason: Literal["insufficient_history"] | None`(기본 `null`)을 가진다. 분류 불가 종목(`SMA10` 또는 `SMA40` NULL)은 `insufficient_history`(주봉 이력 부족)이고 분류된 종목은 `null`이다. 값 집합은 후속 확장을 위해 Literal로 둔다. **[잠정 결정(권장안 채택·확인 대기) Q3]**
-- **REQ-NLS-004** The `StageStock` 스키마 shall `stage: int | None`, `stage_detail: str | None`(기본값 없음 — 항상 명시), `sma50: float | None`, `sma200: float | None`, `chg_1m: float | None`으로 선언한다. 분류된 종목의 값은 지금과 같고, 분류 불가 종목만 값이 없을 때 `null`이다(`sma50`=10주선 값이 있으면 그 값, 없으면 null; `sma200`=null; `chg_1m`=`CHG_1M`이 NULL이면 null — 이 매핑은 분류 불가·분류 종목 구별 없이 모든 행에 적용하며, 2026-12-02 측정에서 분류된 종목 중 `CHG_1M` NULL은 0건이라 분류된 종목의 응답은 바뀌지 않는다). `rs_12m`은 t41 결정(Q5)대로 0.0을 유지한다. **[잠정 결정(권장안 채택·확인 대기) Q4]**
+- **REQ-NLS-003** The `StageStock` shall 선택 필드 `stage_missing_reason: Literal["insufficient_history"] | None`(기본 `null`)을 가진다. 분류 불가 종목(`SMA10` 또는 `SMA40` NULL)은 `insufficient_history`(주봉 이력 부족)이고 분류된 종목은 `null`이다. 값 집합은 후속 확장을 위해 Literal로 둔다. **[사용자 확정 2026-12-03(권장안) Q3]**
+- **REQ-NLS-004** The `StageStock` 스키마 shall `stage: int | None`, `stage_detail: str | None`(기본값 없음 — 항상 명시), `sma50: float | None`, `sma200: float | None`, `chg_1m: float | None`으로 선언한다. 분류된 종목의 값은 지금과 같고, 분류 불가 종목만 값이 없을 때 `null`이다(`sma50`=10주선 값이 있으면 그 값, 없으면 null; `sma200`=null; `chg_1m`=`CHG_1M`이 NULL이면 null — 이 매핑은 분류 불가·분류 종목 구별 없이 모든 행에 적용하며, 2026-12-02 측정에서 분류된 종목 중 `CHG_1M` NULL은 0건이라 분류된 종목의 응답은 바뀌지 않는다). `rs_12m`은 t41 결정(Q5)대로 0.0을 유지한다. **[사용자 확정 2026-12-03(권장안) Q4]**
 - **REQ-NLS-005** The 포함된 종목 shall `rs_missing_reason`(t41), 거래대금 지표·가격 구조 배지·약세·베이스 필드를 같은 주입 경로(`_apply_*`)로 받는다. 새 사유 판정 코드를 만들지 않는다.
-- **REQ-NLS-006** The 변경 shall `distribution`·`by_sector`의 모든 값(`stage1..4`, `unclassified_count`, `total`)과 `stage2_pct`를 바꾸지 않는다. 불변식 `stage1+..+stage4+unclassified_count == total`은 유지된다. **[잠정 결정(권장안 채택·확인 대기) Q1: 분모 처리]**
+- **REQ-NLS-006** The 변경 shall `distribution`·`by_sector`의 모든 값(`stage1..4`, `unclassified_count`, `total`)과 `stage2_pct`를 바꾸지 않는다. 불변식 `stage1+..+stage4+unclassified_count == total`은 유지된다. **[사용자 확정 2026-12-03(권장안) Q1: 분모 처리]**
 - **REQ-NLS-007** The 시장 필터(`market=kospi|kosdaq`) shall 신규 상장 종목을 자기 시장 응답에만 포함한다. 응답 종목 수는 분류 가능 수 + `unclassified_count`와 같다.
 
 ### 3.2 프런트 계약·표시
 
 - **REQ-NLS-008** The 프런트 타입 `Stage2Candidate` shall `stage: number | null`, `stage_detail: string | null`, `sma50`·`sma200`·`chg_1m: number | null`, 선택 필드 `stage_missing_reason?: 'insufficient_history' | null`을 가진다. "API always returns integer" 주석을 갱신한다.
-- **REQ-NLS-009** The 종목 표 Stage 칸 shall `stage`가 null이면 `S{n}` 대신 `—`를 `stage-badge--unclassified` 클래스로 그리고, `title` 툴팁에 "주봉 이력이 부족해 Stage를 분류할 수 없습니다"를 단다(`SMA10`만 없는 행도 같은 문장으로 충분하다). "Snull"이 화면에 나오지 않는다. `★`(진입) 표지와 `stage_detail` 접근에서 TypeError가 나지 않는다. **[잠정 결정(권장안 채택·확인 대기) Q2]**
-- **REQ-NLS-010** The 종목 표 정렬 shall Stage 열과 `chg_1m` 열 기준 정렬에서 값이 null인 행을 오름·내림 어느 방향에서도 **맨 뒤**로 보낸다(현행은 `a[sortKey] ?? ''`가 null을 0처럼 비교한다). 기본 정렬 키 `rs_12m`에서는 22종목이 `rs_12m = 0.0`(t41 유지)이라 내림차순 기본 화면의 맨 뒤쪽에, 오름차순에서는 맨 앞쪽에 모인다 — 이 값은 null이 아니므로 규칙 대상이 아니고 `rs_missing_reason` 칸이 사유를 보여 준다. **[잠정 결정(권장안 채택·확인 대기) Q2]**
-- **REQ-NLS-011** The Stage 필터 shall 정수 필터(1~4)는 null 행을 제외하고, `'unclassified'`(분포 막대 "미분류")는 null 행만 통과시키며, 필터 없음은 모두 보인다. 현행 `stockFilter.ts` 술어를 바꾸지 않고 22행이 들어오는 것으로 "미분류" 막대가 비지 않게 된다. **[잠정 결정(권장안 채택·확인 대기) Q2]**
+- **REQ-NLS-009** The 종목 표 Stage 칸 shall `stage`가 null이면 `S{n}` 대신 `—`를 `stage-badge--unclassified` 클래스로 그리고, `title` 툴팁에 "주봉 이력이 부족해 Stage를 분류할 수 없습니다"를 단다(`SMA10`만 없는 행도 같은 문장으로 충분하다). "Snull"이 화면에 나오지 않는다. `★`(진입) 표지와 `stage_detail` 접근에서 TypeError가 나지 않는다. **[사용자 확정 2026-12-03(권장안) Q2]**
+- **REQ-NLS-010** The 종목 표 정렬 shall Stage 열과 `chg_1m` 열 기준 정렬에서 값이 null인 행을 오름·내림 어느 방향에서도 **맨 뒤**로 보낸다(현행은 `a[sortKey] ?? ''`가 null을 0처럼 비교한다). 기본 정렬 키 `rs_12m`에서는 22종목이 `rs_12m = 0.0`(t41 유지)이라 내림차순 기본 화면의 맨 뒤쪽에, 오름차순에서는 맨 앞쪽에 모인다 — 이 값은 null이 아니므로 규칙 대상이 아니고 `rs_missing_reason` 칸이 사유를 보여 준다. **[사용자 확정 2026-12-03(권장안) Q2]**
+- **REQ-NLS-011** The Stage 필터 shall 정수 필터(1~4)는 null 행을 제외하고, `'unclassified'`(분포 막대 "미분류")는 null 행만 통과시키며, 필터 없음은 모두 보인다. 현행 `stockFilter.ts` 술어를 바꾸지 않고 22행이 들어오는 것으로 "미분류" 막대가 비지 않게 된다. **[사용자 확정 2026-12-03(권장안) Q2]**
 - **REQ-NLS-012** The `StockExplorer` 컨테이너 shall 응답의 `stage: null`·`stage_missing_reason`을 자르거나 바꾸지 않고 `StockTable`에 넘기고, 푸터·표 행 수가 응답 종목 수(분류 가능 + `unclassified_count`)와 일치하게 된다. 컨테이너를 그리는 시험이 확인한다.
 - **REQ-NLS-013** The `ChartGrid`·`SectorComparePanel` 등 `all_stocks`의 `stage`를 읽는 다른 소비처 shall null을 받아도 tsc 오류 없이 기존 "—"/null 처리 경로로 동작한다.
 
@@ -83,7 +84,7 @@ related_specs: [SPEC-SECTOR-UX-001, SPEC-PRICE-BADGES-001, SPEC-WEAK-BASE-LISTS-
 - **REQ-NLS-015** The 변경 shall 읽기 전용 라이브 대조(`mode=ro`)로 `all_stocks` 종목 집합 == 독립 SQL의 최신 주차 종목 집합(일봉 `stock_meta` 행 수와의 일치는 관측으로만 기록), `distribution`·`by_sector` 변경 전후 동일, `null`-stage 종목 집합 == 독립 SQL이 만든 분류 불가 집합(차집합 = ∅)을 확인한다. 개수(22, 2,537)는 DB 갱신으로 달라지므로 시험은 **집합 동치·불변식**을 단언한다.
 - **REQ-NLS-016** The 변경 shall `./node_modules/.bin/tsc --noEmit -p tsconfig.app.json`과 `-p tsconfig.test.json` 오류 0건을 유지하고, 실패 집합이 회귀 기준선(실패 4·오류 52)과 같거나 줄어든다. API 계약 변경 공지로 CHANGELOG에 "`/api/stage/overview` `all_stocks[].stage`·`stage_detail`·`sma50`·`sma200`·`chg_1m` null 허용, `stage_missing_reason` 추가"를 적는다(sync 단계).
 
-## 4. 잠정 결정 (코디네이터 확인 대기 — plan.md "결정이 필요한 질문")
+## 4. 확정된 결정 (사용자, 2026-12-03 — plan.md "결정이 필요한 질문")
 
 | 번호 | 결정 | 작업자 권장안 |
 |---|---|---|
