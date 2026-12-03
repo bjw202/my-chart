@@ -70,7 +70,9 @@ export function SectorAnalysis(): ReactElement {
   const { selectedSector, selectSector, clearSector } = useSelection()
   const { navigate } = useNavIntent()
   // AC-SUX-008/018: period·market 는 AnalysisParamsContext 전역 단일 인스턴스 (헤더 토글이 소유)
-  const { market, period, setMarket, setPeriod } = useAnalysisParams()
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-011, D3=A): groupBy 도 같은 전역 인스턴스 —
+  //   컨트롤 줄의 단위 토글이 이 상태를 쓰고 Chart Grid 도구줄 토글과 같은 상태다.
+  const { market, period, setMarket, setPeriod, groupBy, setGroupBy } = useAnalysisParams()
 
   // AC-SUX-037 / SN-3: 표의 기준일도 레지스트리에 싣는다 — RRG·Bump·버블과 어긋나면 합치 경고가 뜬다.
   const tableAsOf = sectorRanking?.as_of_date ?? sectorRanking?.date ?? null
@@ -128,6 +130,16 @@ export function SectorAnalysis(): ReactElement {
       return next
     })
   }
+
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-012, D5=A) — 중분류 모드에서 RRG·섹터 버블·
+  // Bump 는 대분류 전용(비활성 + "대분류 전용" 안내). 트리맵은 MarketOverview 소속
+  // (M0 확인 — group_by 전환 경로 자체가 없어 별도 비활성 대상이 아니다). 대분류
+  // 데이터를 중분류 라벨 아래에 그리지 않게, 비활성 탭에 머물러 있으면 table 로 되돌린다.
+  const minorOnly = groupBy === 'minor'
+  const subTabDisabled = (tab: SubTab): boolean => minorOnly && tab !== 'table'
+  useEffect(() => {
+    if (groupBy === 'minor' && subTab !== 'table') setSubTab('table')
+  }, [groupBy, subTab])
 
   const [sortField, setSortField] = useState('rank')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
@@ -261,6 +273,20 @@ export function SectorAnalysis(): ReactElement {
             </button>
           ))}
         </div>
+        {/* SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-011, D3=A) — 그룹 단위 토글. 시장·기간
+            옆 같은 줄, AnalysisParamsContext 전역 하나(Chart Grid 도구줄 토글과 같은 상태). */}
+        <div className="group-toggle" data-testid="group-toggle">
+          {(['major', 'minor'] as const).map(g => (
+            <button
+              key={g}
+              className={groupBy === g ? 'active' : undefined}
+              data-testid={`group-toggle-${g}`}
+              onClick={() => setGroupBy(g)}
+            >
+              {g === 'major' ? '대분류' : '중분류'}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* 서브 탭 내비게이션 */}
@@ -270,10 +296,20 @@ export function SectorAnalysis(): ReactElement {
             key={tab}
             className={`sector-sub-nav-btn${subTab === tab ? ' active' : ''}`}
             onClick={() => handleSubTabClick(tab)}
+            disabled={subTabDisabled(tab)}
+            title={subTabDisabled(tab) ? '대분류 전용 — 중분류 모드에서는 순위 표만 제공합니다' : undefined}
+            data-testid={`subtab-${tab}`}
           >
             {SUB_TAB_LABELS[tab]}
           </button>
         ))}
+        {/* SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-012, D5=A) — 중분류 모드 전용 안내.
+            숨기지 않고 비활성으로 남겨 전환 이유가 보이게 한다(design §3.3). */}
+        {minorOnly && (
+          <span className="major-only-notice" data-testid="major-only-notice">
+            대분류 전용 — RRG·버블·Bump는 대분류 모드에서만 동작합니다
+          </span>
+        )}
       </div>
 
       {/* Table 뷰: 기존 섹터 랭킹 테이블 + 상세 패널 (keep-mounted: display 토글) */}

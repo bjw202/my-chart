@@ -69,6 +69,8 @@ KOSDAQ  minor groups(with members) 145 / registry 161 <5: 44 members in <5: 107 
 
 ### M1 — 서버 (2026-12-03)
 
+커밋: 66e293c. (아래 M1 증거)
+
 **변경 파일**(모두 추가 전용·기본 불변): `my_chart/analysis/sector_metrics.py`(`_load_registry_mapping(level)`, `_SharedInputs.group_level`, `build_shared_inputs(group_level)`, `compute_group_universe(group_level)`+가드, `_compute_sector_aggregates_core(group_level)`+가드, `compute_sector_aggregates(group_level)`), `my_chart/analysis/trading_value_metrics.py`(`compute_tv_snapshot(group_level)`), `backend/services/sector_ranking_service.py`(`get_sector_ranking(group_by)`, `_apply_tv_fields(group_level)`, 신설 `get_group_parent_map(level)`), `backend/services/stage_service.py`(`get_stage_overview(group_by)`, `_apply_tv_fields(group_level)`), `backend/services/sector_detail_service.py`(`get_sector_detail(group_by)`, minor면 `WHERE sector_minor` + `sub_sectors=[]`), `backend/services/screen_service.py`+`backend/schemas/screen.py`(`sector_minors` IN 조건), `backend/routers/sectors.py`(ranking·detail `group_by` Query `^(major|minor)$`, minor일 때만 `JSONResponse`에 `group_by`·`parent_major`), `backend/routers/stage.py`(`group_by` Query, minor echo). 응답 모델 클래스는 필드를 새로 선언하지 않았다(design §2.2.1 — 기본 응답 null 키 방지).
 
 **신규 시험**: `backend/tests/test_group_by_api.py`(15개 — AC-SMG-001·002·003·004·005·006×2·007×2·008·009·010·012·024×2), `tests/test_sector_group_by.py`(7개 — AC-SMG-002보조·011×2·023×2+ValueError 가드).
@@ -147,6 +149,36 @@ $ diff .moai/state/verify/t48/fail-baseline.txt .moai/state/verify/t48/fail-m1-2
 #### M1 스키마 프론트 선반영(타입)
 
 `tsc --noEmit -p tsconfig.app.json` 0오류, `-p tsconfig.test.json` 0오류(M1 커밋 시점 — M2 타입·응답 필드 선반영분 포함).
+
+### M2 — 프론트: 전역 상태·API·Sector Analysis (2026-12-03)
+
+**변경 파일**: `contexts/AnalysisParamsContext.tsx`(`GroupLevel`형·`groupBy`/`setGroupBy`, 기본 'major'), `contexts/MarketContext.tsx`(groupByRef + effect deps + 재조회 전파), `api/market.ts`(`fetchSectorRanking(market, period, groupBy)`), `api/stage.ts`(`fetchStageOverview(groupBy)`), `api/sectors.ts`(`fetchSectorDetail(name, groupBy)`), `api/screen.ts`(빈 `sector_minors` 본문 생략), `types/market.ts`(`parent_major?`·`group_by?`), `types/stage.ts`(`group_by?`), `types/filter.ts`(`sector_minors?`), `components/SectorAnalysis/SectorAnalysis.tsx`(컨트롤 줄 단위 토글 `group-toggle`, bubble·rrg·bump 탭 비활성 + "대분류 전용" 안내, minor 전환 시 table 탭 복귀), `SectorRankingTable.tsx`(이름 옆 `parent_major` 표시), `SectorDetailPanel.tsx`(질의 키 `{sector, groupBy}`), `StockExplorer.tsx`(질의 키 `{groupBy}` — M3에서 섹터 헤더·필터 추가), `styles/global.css`(끝에 7줄 추가 — 공유 파일 규칙 준수, 삭제 0), 기존 목 3파일(acceptance §3 예외 행: MetricTextParity.m7·BubbleChart.nav·RRGChart.m5에 `groupBy/setGroupBy` 키 한 줄 추가).
+
+**계약 발견(M0에서 예견 못한 것)**: 기존 불변 시험이 **호출 인자 수**까지 단언한다 — `sectorPeriodToggle.test.tsx`가 `fetchSectorRanking('all','1w')` 2인자를, `api/__tests__/stage.test.ts`가 `client.get('/stage/overview')` 단일 인자를 단언한다. 그래서 major/미지정 경로는 인자를 하나도 추가하지 않는 방식으로 구현했다: MarketContext는 minor일 때만 세 번째 인자를 얹는 튜플 분기, stage·sectors fetch는 minor일 때만 두 번째 인자를 넘기는 분기. AC-SMG-014(기본 URL 바이트 동일)를 이 구조가 기계적으로 보증한다.
+
+**시험 결과**
+
+```
+신규 3파일 + 불변 9파일:  Tests 100 passed (100)
+전체 vitest:              Tests 1112 passed (1112) / 1 파일 수집 실패 = 기존 e2e/preset-flow.spec.ts(공통 규칙 3 기존 문제)
+                          (main 7eb2796 기준 1,102 통과 대비 +10, 신규 시험 반영)
+tsc -p tsconfig.app.json  0오류
+tsc -p tsconfig.test.json 0오류
+```
+
+#### 되돌림 RED 관측 (M2 몫)
+
+전체 로그: `.moai/state/verify/t48/red-observations.txt`(M2분은 재관측으로 정정).
+
+| 되돌림(AC) | 변형 | 관측 |
+|---|---|---|
+| 013 | MarketContext effect deps에서 `groupBy` 제거 | `1 failed / 1 passed`(groupBy.test.tsx 재조회 전파 RED) |
+| 014 | market.ts `if (groupBy === 'minor')` → `if (groupBy)`(major도 group_by 싣음) | `1 failed / 11 passed`(groupBy.test.ts 기본 URL 단언 RED) |
+| 015 | SectorRankingTable `parent_major` 렌더 `false &&`로 건너뛰기 | `1 failed / 3 passed`(minor.test.tsx parent_major RED) |
+| 016 | SectorAnalysis `subTabDisabled` → 항상 false | `1 failed / 3 passed`(minor.test.tsx 탭 비활성 RED) |
+| 025 | SectorDetailPanel 질의 키에서 `groupBy` 제거 | 기존 시험 통과(22 passed) — 단언이 없음. **M3에서 AC-025 전환 시험을 추가한 뒤 RED 재관측**(아래 M3 절) |
+
+첫 시도 기록: RED-13·14의 1차 관측은 출력 캡처 grep이 이전 실행의 요약줄을 재사용해(동일 수치 3회 출력) 신뢰 불가 → 변형 적용 확인(grep) + 전체 출력 확인 방식으로 재관측해 위 표의 수치로 확정했다.
 
 ## §E.3 Run-phase Audit-Ready Signal
 

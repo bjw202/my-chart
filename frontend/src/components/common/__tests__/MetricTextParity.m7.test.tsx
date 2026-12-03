@@ -28,7 +28,7 @@ vi.mock('../../../api/rrg', () => ({ fetchRRGData: (...a: unknown[]) => mockFetc
 const mockFetchHistory = vi.fn()
 vi.mock('../../../api/history', () => ({ fetchSectorHistory: (...a: unknown[]) => mockFetchHistory(...a) }))
 vi.mock('../../../contexts/AnalysisParamsContext', () => ({
-  useAnalysisParams: () => ({ market: 'all', period: '1m', setMarket: () => {}, setPeriod: () => {} }),
+  useAnalysisParams: () => ({ market: 'all', period: '1m', setMarket: () => {}, setPeriod: () => {}, groupBy: 'major' as const, setGroupBy: () => {} }),  // t48: groupBy 키 추가(acceptance §3 예외 행)
   AnalysisParamsProvider: ({ children }: { children: React.ReactNode }) => children,
 }))
 

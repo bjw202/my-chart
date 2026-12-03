@@ -3130,3 +3130,10 @@ html, body, #root {
 /* I20 — 테마 수집 시각의 장중 여부 배지와 데이터 기준일 경고. */
 .theme-session-badge { color: var(--text-muted); }
 .theme-data-date-warning { color: var(--negative); }
+
+/* SPEC-SECTOR-MINOR-GROUPS-001 (t48) — 그룹 단위 전환(t48 M2/M3). 기존 블록 뒤 추가만. */
+.group-toggle { display: inline-flex; gap: 4px; margin-left: 8px; }
+.group-toggle button { padding: 2px 10px; font-size: 12px; }
+.group-toggle button.active { font-weight: 700; }
+.sector-parent-major { color: var(--text-muted); font-size: 11px; }
+.major-only-notice { margin-left: 10px; font-size: 12px; color: var(--text-muted); }

@@ -38,12 +38,14 @@ export function StockExplorer(): ReactElement {
   // SM-5/SM-6: selectedSector·sectorScopeFollow 는 전역 SelectionContext 소유 (02 §3.3).
   const { selectedSector, sectorScopeFollow, setSectorScopeFollow } = useSelection()
   // AC-SUX-018: 시장은 헤더 단일 인스턴스(AnalysisParamsContext) 소유. 종목 표 모집단에 실제로 적용된다.
-  const { market, setMarket } = useAnalysisParams()
+  const { market, setMarket, groupBy } = useAnalysisParams()
   const publishVisibleCount = usePublishVisibleCount()
   // AC-SUX-033/034/035/036: 공용 조회 계층(TTL + 2/4/8초 백오프 + stale-but-showing).
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-013, AC-SMG-025) — 질의 키에 groupBy 를 넣어
+  // 단위 전환 시 재조회·캐시 분리(같은 이름의 대분류/중분류가 캐시를 공유하지 않게).
   const query = useQuery<StageOverviewResponse>(
-    buildQueryKey('stage-overview', {}),
-    useCallback(() => fetchStageOverview(), []),
+    buildQueryKey('stage-overview', { groupBy }),
+    useCallback(() => fetchStageOverview(groupBy), [groupBy]),
     // §1.2 보존 8: 백오프 간격은 이 모듈의 RETRY_DELAYS_MS(2/4/8초)를 그대로 쓴다.
     { enabled: activeTab === 'stock-explorer', panel: '종목 탐색', meta: stageMeta, retryDelays: RETRY_DELAYS_MS },
   )

@@ -9,6 +9,10 @@ export type Period = '1w' | '1m' | '3m'
 // 시장 값 — 백엔드 전송 필터 all/kospi/kosdaq (소문자, 01-data-contract.md §8 / §3.3).
 export type Market = 'all' | 'kospi' | 'kosdaq'
 
+// 그룹 단위(SPEC-SECTOR-MINOR-GROUPS-001 REQ-SMG-011, D3=A) — 대분류(major, 기본) |
+// 중분류(minor). 전역 하나, 비저장(새로고침 시 초기화).
+export type GroupLevel = 'major' | 'minor'
+
 // 공개 읽기/쓰기 계약 — UI 소비자가 사용 (AC-SUX-001).
 export interface AnalysisParamsValue {
   // 사용자 제어 필드 (토글이 쓴다)
@@ -16,6 +20,10 @@ export interface AnalysisParamsValue {
   period: Period
   setMarket: (m: Market) => void
   setPeriod: (p: Period) => void
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-011, D3=A) — 그룹 단위 전환. 기본 'major',
+  // Sector Analysis 컨트롤 줄과 Chart Grid 도구줄 두 토글이 같은 상태를 쓴다.
+  groupBy: GroupLevel
+  setGroupBy: (g: GroupLevel) => void
   // 읽기 전용 필드 — 서버 응답 기록 전용 내부 경로로만 갱신 (AC-SUX-001: 쓰기 API 비노출)
   asOfDate: string | null
   asOfIsPartialWeek: boolean
@@ -36,6 +44,8 @@ export function AnalysisParamsProvider({ children }: { children: React.ReactNode
   // 사용자 제어 (초기값 — §3.3 소유권 표)
   const [market, setMarket] = useState<Market>('all')
   const [period, setPeriod] = useState<Period>('1m')
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-011, D3=A) — 그룹 단위. 기본 대분류, 비저장.
+  const [groupBy, setGroupBy] = useState<GroupLevel>('major')
   // 읽기 전용 — 서버 응답 기록 전용 내부 경로(recordAsOf)로만 갱신 (AC-SUX-001)
   const [asOfDate, setAsOfDate] = useState<string | null>(null)
   const [asOfIsPartialWeek, setAsOfIsPartialWeek] = useState(false)
@@ -59,11 +69,13 @@ export function AnalysisParamsProvider({ children }: { children: React.ReactNode
       period,
       setMarket,
       setPeriod,
+      groupBy,
+      setGroupBy,
       asOfDate,
       asOfIsPartialWeek,
       gridVersion,
     }),
-    [market, period, asOfDate, asOfIsPartialWeek, gridVersion],
+    [market, period, groupBy, asOfDate, asOfIsPartialWeek, gridVersion],
   )
 
   const recorder = useMemo<AnalysisParamsRecorder>(() => ({ recordAsOf }), [recordAsOf])

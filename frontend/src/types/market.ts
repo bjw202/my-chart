@@ -154,6 +154,9 @@ export interface SectorRankItem {
   rs_1m_med_prev?: number | null
   rs_1m_dir?: 'up' | 'flat' | 'down' | null
   rs_1m_reason?: string | null
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-004, D4=A) — minor 응답 전용 키. 라우터가
+  // group_by=minor 일 때만 JSON에 얹는다(기본 응답에는 키 자체가 없다 — optional).
+  parent_major?: string | null
 }
 
 // 순위 대상 제외 섹터 (② 봉투 ExcludedSectorModel: sector/reason/count).
@@ -181,6 +184,9 @@ export interface SectorRankingResponse {
   w1_label?: string | null
   w1_window_start?: string | null
   w1_window_end?: string | null
+  // SPEC-SECTOR-MINOR-GROUPS-001 (REQ-SMG-004, D4=A) — minor 응답 echo. 기본(major)
+  // 응답에는 키 자체가 없다(optional).
+  group_by?: 'major' | 'minor'
 }
 
 // M7: 봉투 data[] 항목의 프론트 최소 형태 — 기간별 순위 덮어쓰기에 필요한 3필드.

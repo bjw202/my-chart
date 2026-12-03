@@ -39,7 +39,7 @@ vi.mock('../../../contexts/SelectionContext', () => ({
   useSelection: () => ({ selectSector: mockSelectSector }),
 }))
 vi.mock('../../../contexts/AnalysisParamsContext', () => ({
-  useAnalysisParams: () => ({ period: '1m', market: 'all', asOfDate: null, asOfIsPartialWeek: false }),
+  useAnalysisParams: () => ({ period: '1m', market: 'all', asOfDate: null, asOfIsPartialWeek: false, groupBy: 'major' as const, setGroupBy: () => {} }),  // t48: groupBy 키 추가(acceptance §3 예외 행)
   // M6: DataLoadProvider/useQuery 가 recordAsOf 를 소비하므로 recorder 도 모킹한다.
   useAnalysisParamsRecorder: () => stableRecorder,
   AnalysisParamsProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
