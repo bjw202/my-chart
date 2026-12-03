@@ -2,7 +2,7 @@
 
 이 문서는 브라우저나 로컬 API로 MyChart를 쓰는 AI 에이전트를 위한 것이다. 화면이 어디에 무엇을 보여 주는지, 값이 무엇을 뜻하는지, 숫자를 어디서 정확히 읽는지를 적는다. 사람용 소개는 `README.md`에 있다.
 
-- 기준 코드: `main` 914dc23 (2026-12-03)
+- 기준 코드: `main` 25828dd (2026-12-03)
 - 기준 데이터: 일봉·주봉 DB 최신 기준일 2026-12-02
 - 코드가 바뀌면 이 문서가 낡을 수 있다. 응답 최상위의 `*_thresholds`, `w1_*`, `return_window_days`, `stage_ma`처럼 응답이 스스로 밝히는 정의를 이 문서보다 먼저 믿는다.
 
@@ -64,7 +64,7 @@ Stock Explorer 표도 이 전역 시장 값으로 걸러진다. Stock Explorer�
 4. **Breadth 차트** `Market Breadth (1-year) · 기준 {날짜}`:
    - 범례 위 숫자는 **이번 주 현재 값**(`/api/market/overview`의 `breadth.kospi`)이다. 차트 선은 완료된 주까지의 이력이라 마지막 점과 다를 수 있다.
    - 범례: `% > SMA50`, `Breadth Score`(0~100), `NH-NL Ratio`.
-   - 주의: 이름은 KOSPI지만 KOSDAQ 종목도 함께 센다(8절).
+   - KOSPI 종목만 센다. KOSDAQ 값은 API `breadth.kosdaq`에만 있다.
 5. **Mini / Treemap 전환**:
    - `Mini`: 섹터 1W 타일. 타일을 누르면 그 섹터를 선택한 채 Sector Analysis로 간다.
    - `Treemap`: 자체 `1W`/`1M`/`3M` 토글이 있다(전역 기간과 별개). 섹터를 누르면 확대되고, 종목을 누르면 Chart Grid로 간다. 단, 그 종목이 이미 그리드에 있을 때만 강조된다.
@@ -99,7 +99,7 @@ Stock Explorer 표도 이 전역 시장 값으로 걸러진다. Stock Explorer�
 | `RS 80+ 비중`ⓔ | RS 80 이상 종목 비율 |
 | `RS등급 변화(직전 주 대비)` | 소속 종목 RS 1M 등급 중앙값이 직전 주간 막대보다 오르거나 내렸는지. 예: `63.7 하락`. ±1.0 이내면 보합 |
 | `52W High %`ⓔ | 52주 고가 2% 안에 있는 종목 비율 |
-| `Stage 2 %`ⓔ | Stage 2 종목 비율. 항상 40주 기준이고 종목 Stage와 계산이 다르다(8절) |
+| `Stage 2 %`ⓔ | Stage 2 종목 비율. 종목 Stage와 같은 입력으로 판정하며 항상 40주 기준이다(8절) |
 | `Composite` | 종합점수(4.3절) |
 | `그룹액션` | `✓`/`✗` |
 | `쏠림` | 거래대금 대장 종목과 1위 비중. 80% 이상이면 ⚠ |
@@ -149,7 +149,7 @@ Stock Explorer 표도 이 전역 시장 값으로 걸러진다. Stock Explorer�
 3. **`수익률`**: 기간(`1D`/`1W`/`1M`/`3M`)을 고르고 `최소 %`를 넣는다. 입력칸은 하나라서 지금 고른 기간에만 적용된다. 1W는 5세션 정의다.
 4. **`패턴 조건`**: `+ 조건 추가`로 최대 5개까지 넣는다.
    - 형식: `지표A 연산자 지표B × 배수`. 두 번째 줄부터 `AND`/`OR`를 고른다.
-   - 지표: Close, Open, High, Low, EMA10, EMA20, SMA5, SMA50, SMA100, SMA200. Open·High·Low는 실제로 종가로 계산된다(8절).
+   - 지표: Close, Open, High, Low, EMA10, EMA20, SMA5, SMA50, SMA100, SMA200. Open·High·Low는 최신 일봉의 시가·고가·저가다(`stock_meta.open`·`high`·`low`).
 5. **`RS 점수`**: 최소 RS(0~100). RS 12M 등급에 적용한다.
 6. **`5일 평균 거래대금 하한(억)`**: 체크하면 50억이 들어가고, 값을 고칠 수 있다.
 7. **`검색`**, **`초기화`**, **`기준일: {날짜}`**, **`DB 업데이트`**(실행형, 이 탭에만 있다).
@@ -331,7 +331,7 @@ Stock Explorer 표도 이 전역 시장 값으로 걸러진다. Stock Explorer�
 - **분산일**: 지수 종가가 전일 대비 −0.2% 이상 하락하고 거래량이 전일보다 많은 날이다. 최근 25거래일에서 센다. 5개 이상이면 `pressure: true`. 거래량이 없거나 0인 날은 `skipped_days`로 센다.
 - **팔로스루**: 25일 창의 최저 종가 뒤 반등 4~7일째 가운데, +1.25% 이상 오르고 거래량이 전일보다 많은 첫날.
 - **조정**: 최근 252봉 최고 종가 대비 −5% 이하면 `in_correction`이다. `drawdown`은 소수(예: −0.05)다.
-- **Breadth**(주봉 기준):
+- **Breadth**(주봉 기준): 일봉 `stock_meta.market`으로 그 시장 종목만 센다. 과거 주도 지금 `stock_meta`에 있는 종목으로 세므로 상장폐지 종목은 빠진다.
   - `pct_above_sma50`: 종가 > 10주선 종목 비율.
   - `pct_above_sma200`: 종가 > 40주선 종목 비율.
   - `nh_nl_ratio`: 신고가 ÷ (신고가 + 신저가).
@@ -385,7 +385,7 @@ Stock Explorer 표도 이 전역 시장 값으로 걸러진다. Stock Explorer�
 | 종목 버블 | `GET /sectors/{이름}/bubble?period=&market=` | **`trading_value`는 원 단위다**(섹터 쪽은 억) |
 | RRG | `GET /sectors/rrg?market=` | `rs_ratio`·`rs_momentum`(100 기준), `quadrant`, `trail[]` |
 | 순위 추이 | `GET /sectors/history?weeks=1~52&period=&market=` | Bump 데이터. 마지막 점이 잠정값(`provisional`)일 수 있다 |
-| 시장 | `GET /market/overview` | `breadth.kospi`(현재 값), `breadth_history[]`(주간 52개), `regime.kospi/kosdaq`, `cycle`, `kospi`. `kosdaq` 카드와 `breadth.kosdaq`은 늘 `null`이다 |
+| 시장 | `GET /market/overview` | `breadth.kospi`·`breadth.kosdaq`(현재 값, 각 시장 종목만), `breadth_history[]`(주간 52개, KOSPI), `regime.kospi/kosdaq`, `cycle`(KOSPI 기준), `kospi`. `kosdaq` 지수 카드는 늘 `null`이다. 화면은 KOSPI Breadth만 보여 준다 |
 | 트리맵 | `GET /market/treemap?period=` | 섹터·종목 시총과 수익률(%) |
 | 차트 | `GET /chart/{코드}?timeframe=daily\|weekly` | `candles`, `volume`, `ma`, `rs_line`, `rs_summary`. 일봉은 최대 504봉, 주봉은 200봉. 잘못된 `timeframe`은 422가 아니라 400이다 |
 | 재무 | `GET /analysis/{6자리 코드}` | 섹션별로 비어 있을 수 있다(금융사 등) |
@@ -445,7 +445,7 @@ AI 보고서는 `backend/reports/<종목명>/`에 저장된다. 빠른 분석은
 | DB | 테이블 | 요점 |
 |---|---|---|
 | 일봉 `stock_data_daily.db` | `stock_prices` | Name, Date, OHLC, Volume, **`VolumeWon`(거래대금, 억 = (고+저+종)/3 × 거래량 ÷ 1억)**, `Change`(%), EMA10/20, SMA5~SMA200, `SMA200_20D_AGO`, `High52W`(250일 고가), `LOW_52W`, `FromSMA50`(%), `RS_Line`. 최근 730일 |
-| 같은 파일 | `stock_meta` | 종목당 한 행(코드 키, 2,537행). `code`, `name`, `market`, `market_cap`(원), `sector_major`, `sector_minor`, `product`, `close`, `change_1d`(%), `chg_1w`(옛 정의), `chg_1w_t5`, `chg_1m`, `chg_3m`(**소수**), `rs_12m`, `rs_1m`, 일봉 이동평균. DB 업데이트 때마다 통째로 다시 만든다 |
+| 같은 파일 | `stock_meta` | 종목당 한 행(코드 키, 2,537행). `code`, `name`, `market`, `market_cap`(원), `sector_major`, `sector_minor`, `product`, `close`, `change_1d`(%), `chg_1w`(옛 정의), `chg_1w_t5`, `chg_1m`, `chg_3m`(**소수**), `rs_12m`, `rs_1m`, 일봉 이동평균, `open`·`high`·`low`(최신 일봉 시가·고가·저가, 맨 끝 열). DB 업데이트 때마다 통째로 다시 만든다 |
 | 같은 파일 | `index_prices` | `KOSPI`/`KOSDAQ` 일봉 |
 | 주봉 `stock_data_weekly.db` | `stock_prices` | Name, Date, OHLC, Volume, `VolumeSMA10`, `CHG_1W`~`CHG_12M`(소수), `SMA10/20/30/40`, `SMA40_Trend_1M~4M`, `MAX52`(52주 최고 종가), `min52`, `RS_1M`~`RS_12M`(단순 수익률), `RS_Line`. KOSPI·KOSDAQ 행이 섞여 있다 |
 | 같은 파일 | `relative_strength` | Name, Date, `RS_12M/6M/3M/1M_Rating`(0~100) |
@@ -467,17 +467,16 @@ AI 보고서는 `backend/reports/<종목명>/`에 저장된다. 빠른 분석은
 
 아래는 코드를 직접 읽어 확인한 동작이다(2026-12-03). 의도와 다를 수 있지만 지금은 이렇게 동작한다.
 
-1. **Breadth의 "KOSPI"는 전 종목이다.** `compute_breadth`가 `market` 인자를 받지만 쓰지 않아 KOSDAQ 종목도 함께 센다(`my_chart/analysis/market_breadth.py`). `breadth.kosdaq`은 늘 `null`이다.
-2. **섹터 `Stage 2 %`는 종목 Stage와 다르게 계산된다.** 섹터 집계는 저장된 40주선 4개월 변화율(비율)을 가격처럼 기울기 식에 넣는다(`my_chart/analysis/sector_metrics.py` `_load_weekly_snapshot`). 그 결과 기울기가 사실상 부호만 남아 Stage 1·3 판정이 종목 쪽과 달라진다. 섹터 `Stage 2 %`는 Stage 기준(30주) 선택과도 무관하게 늘 40주다.
-3. **검색 조건의 Open·High·Low는 종가다.** 패턴 조건에서 세 지표 모두 `close` 열로 바뀐다(`backend/services/screen_service.py`).
-4. **`volume_ratio`가 비정상적으로 큰 신규 상장주가 있다.** 10주 평균이 없으면 분모가 1이 된다(예: 2026-12-02 기준 128만 배). `Vol배`로 정렬하면 맨 위로 온다.
-5. **`rs_12m` 0.0은 "RS 최하위"가 아닐 수 있다.** 등급이 없으면 0.0이 되니 `rs_missing_reason`을 함께 본다.
-6. **`sma50`·`sma200`은 주봉 10주선·40주선이다.** 일봉 50일선·200일선은 `/screen` 응답과 `stock_meta`에 있다.
-7. **단위가 섞여 있다.**
+1. **Breadth 이력의 과거 주는 지금 상장된 종목으로 센다.** 시장 구분을 현재 `stock_meta.market`에서 읽기 때문에, 그 사이 상장폐지된 종목은 과거 주의 분모에서도 빠진다(52주 전 주 기준 약 1%).
+2. **섹터 `Stage 2 %`는 종목 Stage와 거의 같지만 완전히 같지는 않다.** 같은 기울기 입력을 쓰도록 고쳤고(2026-12-03 기준 섹터 29개 평균 차이 0.03%p, 최대 0.28%p), 남는 차이는 분류 불가 종목 처리 방식 차이다. 섹터 `Stage 2 %`는 Stage 기준(30주) 선택과 상관없이 늘 40주다.
+3. **`volume_ratio`가 비정상적으로 큰 신규 상장주가 있다.** 10주 평균이 없으면 분모가 1이 된다(예: 2026-12-02 기준 128만 배). `Vol배`로 정렬하면 맨 위로 온다.
+4. **`rs_12m` 0.0은 "RS 최하위"가 아닐 수 있다.** 등급이 없으면 0.0이 되니 `rs_missing_reason`을 함께 본다.
+5. **`sma50`·`sma200`은 주봉 10주선·40주선이다.** 일봉 50일선·200일선은 `/screen` 응답과 `stock_meta`에 있다.
+6. **단위가 섞여 있다.**
    - 거래대금: 억(`avg_tv_*`, `VolumeWon`, 섹터 `trading_value`)과 원(종목 버블 `trading_value`)이 섞여 있다.
    - 시총: `market_cap`은 원이고 검색 입력은 억이다.
    - 수익률: 응답은 대부분 %다. `stock_meta`의 `chg_*`, 주봉 `CHG_*`, 섹터 상세 `top_stocks.chg_1m`, 시장 `correction.drawdown`은 소수다.
-8. **중분류로 바꾼 직후에는 이전 대분류 표가 잠시 보인다.** 행 수가 바뀔 때까지 기다린다.
+7. **중분류로 바꾼 직후에는 이전 대분류 표가 잠시 보인다.** 행 수가 바뀔 때까지 기다린다.
 
 ## 9. 최근 바뀐 계약 (2026-12-03)
 
@@ -488,3 +487,7 @@ AI 보고서는 `backend/reports/<종목명>/`에 저장된다. 빠른 분석은
 | 30주 Stage 선택 | `/stage/overview?stage_ma=30\|40`(기본 40). 기본 응답의 값은 그대로이고, 최상위 `stage_ma`와 종목별 `stage_basis.ma_weeks` 두 키만 늘었다 |
 | 베이스 후보 유동성 하한 | 5일 평균 거래대금 10억 이상 조건이 추가됐다(`weak_base_thresholds.base_tv_floor`) |
 | 테마 3일 등락률 | 소속 종목 3거래일 수익률 중앙값으로 채운다. 기준일은 `metadata.change_pct_3d_base_date` |
+| 시장별 Breadth | `breadth.kospi`가 전 종목(2,537)에서 KOSPI 종목(822)만 세도록 바뀌었고, `breadth.kosdaq`이 새로 채워진다. 52주 이력과 시장 판단도 KOSPI 종목 기준이다. 12-03 기준 `% > SMA50` 39.77 → 37.23 |
+| 지수 기울기 | `kospi.sma200_slope`는 저장된 40주선 16주 변화율 그대로, `kospi.sma50_slope`는 10주선의 4주 전 대비 변화율이다. 전에는 비율을 가격으로 읽어 수만 단위 값이 나왔다. 시장 판단의 `SMA50 slope` 기준도 이 값을 쓴다(12-03 기준 −0.1104, 신뢰도 66 → 83) |
+| 섹터 Stage 2 % | 섹터 순위·상세의 40주선 기울기를 종목 Stage와 같은 저장 비율로 바꿨다. 12-03 기준 대분류 29개 중 12개 값이 내려갔다(최대 비철금속 −2.94%p). 섹터 순위는 그대로다 |
+| 패턴 조건 Open·High·Low | 종가 대신 최신 일봉 시가·고가·저가로 계산한다. `stock_meta`에 `open`·`high`·`low` 열이 붙었다(DB 업데이트 때 자동으로 추가되고 채워진다) |
