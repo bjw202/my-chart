@@ -532,3 +532,218 @@ class TestRebuild:
         assert row[1] is None, (
             "basic_data.xlsx가 없으면 market_cap은 NULL이어야 한다"
         )
+
+
+# ---------------------------------------------------------------------------
+# t55 — stock_meta에 open/high/low 열이 생기고 최신 일봉 행의 값으로 채워진다
+# ---------------------------------------------------------------------------
+
+
+# t55 이전 운영 스키마(29열, chg_1w_t5까지) — 열 추가 이전 경로 검증용
+_LEGACY_29_COL_DDL = """
+CREATE TABLE stock_meta (
+    code TEXT PRIMARY KEY,
+    name TEXT,
+    market TEXT,
+    market_cap INTEGER,
+    sector_major TEXT,
+    sector_minor TEXT,
+    product TEXT,
+    close REAL,
+    change_1d REAL,
+    ema10 REAL,
+    ema20 REAL,
+    sma50 REAL,
+    sma100 REAL,
+    sma200 REAL,
+    high52w REAL,
+    chg_1w REAL,
+    chg_1m REAL,
+    chg_3m REAL,
+    rs_12m REAL,
+    sma10_w REAL,
+    sma20_w REAL,
+    sma40_w REAL,
+    last_updated TEXT,
+    sma150 REAL,
+    low52w REAL,
+    sma200_20d_ago REAL,
+    sma5 REAL,
+    rs_1m REAL,
+    chg_1w_t5 REAL
+)
+"""
+
+
+class TestOHLMetaColumns:
+    """t55: rebuild이 stock_meta에 open/high/low를 만들고 최신 일봉 행 값으로 채운다."""
+
+    _WEEKLY_STOCKS = [
+        {"name": "삼성전자", "rs_12m": 85.0},
+        {"name": "SK하이닉스", "rs_12m": 72.0},
+    ]
+
+    # Minervini + SMA5 + Open/High/Low 컬럼을 가진 일봉 DDL (신규 SELECT 분기 타는 픽스처)
+    _DAILY_DDL_WITH_OHL = """
+    CREATE TABLE stock_prices (
+        Name TEXT NOT NULL, Date TEXT NOT NULL,
+        Open REAL, High REAL, Low REAL, Close REAL,
+        Change REAL, High52W REAL,
+        Volume REAL, Volume20MA REAL, VolumeWon REAL,
+        EMA10 REAL, EMA20 REAL, SMA5 REAL, SMA21 REAL, SMA50 REAL, EMA65 REAL,
+        SMA100 REAL, SMA200 REAL,
+        SMA150 REAL, LOW_52W REAL, SMA200_20D_AGO REAL,
+        PRIMARY KEY (Name, Date)
+    )
+    """
+
+    _DAILY_STOCKS = [
+        # 양봉: close(70000) > open(68000). 오래된 날짜(02-27)는 다른 값 — 최신 행 복사 검증용.
+        {"name": "삼성전자", "code": "005930",
+         "old": (66000.0, 65500.0, 65000.0, 69000.0),   # Open, High, Low, Close
+         "latest": (68000.0, 71000.0, 67000.0, 70000.0)},
+        # 음봉: close(130000) < open(132000)
+        {"name": "SK하이닉스", "code": "000660",
+         "old": (134000.0, 135000.0, 131000.0, 131000.0),
+         "latest": (132000.0, 133000.0, 129000.0, 130000.0)},
+    ]
+
+    def _make_daily_conn_with_ohl(self, monkeypatch) -> sqlite3.Connection:
+        """일봉(Open/High/Low 포함) in-memory conn + sectormap/REFERENCE_STOCK 패치."""
+        conn = sqlite3.connect(":memory:", check_same_thread=False)
+        self._seed_daily_prices_with_ohl(conn)
+
+        import backend.services.meta_service as svc
+        monkeypatch.setattr(svc, "get_sector_registry", lambda: _mock_sector_df())
+        monkeypatch.setattr(svc, "REFERENCE_STOCK", "삼성전자")
+        return conn
+
+    def _seed_daily_prices_with_ohl(self, conn: sqlite3.Connection) -> None:
+        """conn에 Open/High/Low 포함 일봉 stock_prices를 만들고 두 종목×두 날짜를 넣는다."""
+        conn.execute(self._DAILY_DDL_WITH_OHL)
+        for s in self._DAILY_STOCKS:
+            for date, (o, h, l, c) in (("2026-02-27", s["old"]), ("2026-02-28", s["latest"])):
+                conn.execute(
+                    """INSERT INTO stock_prices
+                       (Name, Date, Open, High, Low, Close, Change, EMA10, EMA20,
+                        SMA5, SMA50, SMA100, SMA200, High52W, SMA150, LOW_52W, SMA200_20D_AGO)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (s["name"], date, o, h, l, c, 1.5,
+                     69000.0, 68000.0, 66000.0, 65000.0, 64000.0, 63000.0,
+                     75000.0, 62000.0, 50000.0, 62500.0),
+                )
+        conn.commit()
+
+    def test_rebuild_creates_ohl_columns_filled_from_latest_daily_row(
+        self, monkeypatch, tmp_path
+    ):
+        """새 DB: rebuild 후 open/high/low 열이 존재하고 최신 일봉 행(02-28) 값으로 채워진다."""
+        weekly_path = str(tmp_path / "weekly.db")
+        _create_weekly_db(weekly_path, self._WEEKLY_STOCKS)
+
+        conn = self._make_daily_conn_with_ohl(monkeypatch)
+        try:
+            _rebuild(conn, weekly_path)
+
+            meta_cols = [r[1] for r in conn.execute("PRAGMA table_info(stock_meta)").fetchall()]
+            assert meta_cols[-3:] == ["open", "high", "low"], f"맨 끝 3열이어야 한다: {meta_cols}"
+
+            for s in self._DAILY_STOCKS:
+                row = conn.execute(
+                    "SELECT open, high, low, close FROM stock_meta WHERE code = ?",
+                    (s["code"],),
+                ).fetchone()
+                assert row is not None
+                o, h, l, c = s["latest"]
+                assert row[0] == pytest.approx(o), f"{s['name']} open: {row[0]!r} != {o}"
+                assert row[1] == pytest.approx(h), f"{s['name']} high: {row[1]!r} != {h}"
+                assert row[2] == pytest.approx(l), f"{s['name']} low: {row[2]!r} != {l}"
+                assert row[3] == pytest.approx(c), f"{s['name']} close: {row[3]!r} != {c}"
+        finally:
+            conn.close()
+
+    def test_legacy_stock_meta_without_ohl_gets_columns_added_and_filled(
+        self, monkeypatch, tmp_path
+    ):
+        """이전 경로: 29열(t55 이전) stock_meta에 rebuild를 돌리면 멱등 ALTER로
+        open/high/low가 생기고 메타 생성 뒤 값이 채워진다."""
+        weekly_path = str(tmp_path / "weekly.db")
+        _create_weekly_db(weekly_path, self._WEEKLY_STOCKS)
+
+        db_path = tmp_path / "legacy29.db"
+        conn = sqlite3.connect(str(db_path))
+        conn.execute(_LEGACY_29_COL_DDL)
+        # rebuild가 읽을 일봉 stock_prices도 같은 파일 DB에 시딩한다
+        self._seed_daily_prices_with_ohl(conn)
+        before = [r[1] for r in conn.execute("PRAGMA table_info(stock_meta)").fetchall()]
+        assert "open" not in before, "테스트 전제: 이전 스키마는 open 열이 없어야 함"
+
+        import backend.services.meta_service as svc
+        monkeypatch.setattr(svc, "get_sector_registry", lambda: _mock_sector_df())
+        monkeypatch.setattr(svc, "REFERENCE_STOCK", "삼성전자")
+
+        try:
+            # 단계 1: 열 추가 이전 경로 단독 적용 — 열이 생긴다 (멱등)
+            svc._ensure_meta_minervini_columns(conn)
+            mid = [r[1] for r in conn.execute("PRAGMA table_info(stock_meta)").fetchall()]
+            assert mid[-3:] == ["open", "high", "low"], f"ALTER 뒤 맨 끝 3열: {mid}"
+            svc._ensure_meta_minervini_columns(conn)  # 멱등: 재호출 무오류
+            conn.commit()
+
+            # 단계 2: 메타 생성 — 값이 채워진다 (ALTER 경로와 INSERT 경로 동시 검증)
+            _rebuild(conn, weekly_path)
+
+            after = [r[1] for r in conn.execute("PRAGMA table_info(stock_meta)").fetchall()]
+            assert after[:29] == before, "기존 29열 순서는 바뀌면 안 된다"
+            assert after[-3:] == ["open", "high", "low"]
+
+            for s in self._DAILY_STOCKS:
+                row = conn.execute(
+                    "SELECT open, high, low FROM stock_meta WHERE code = ?",
+                    (s["code"],),
+                ).fetchone()
+                assert row is not None
+                o, h, l, _ = s["latest"]
+                assert row == pytest.approx((o, h, l)), f"{s['name']}: {row!r} != {(o, h, l)}"
+        finally:
+            conn.close()
+
+    def test_legacy_stock_prices_without_ohl_leave_meta_ohl_null(self, monkeypatch, tmp_path):
+        """방어 경로: 일봉 stock_prices에 Open/High/Low 열이 없으면(레거시 일봉 DB)
+        rebuild가 오르지 않고 stock_meta.open/high/low는 NULL로 남는다."""
+        weekly_path = str(tmp_path / "weekly.db")
+        _create_weekly_db(weekly_path, self._WEEKLY_STOCKS)
+
+        conn2 = sqlite3.connect(":memory:", check_same_thread=False)
+        conn2.execute(
+            """CREATE TABLE stock_prices (
+                Name TEXT NOT NULL, Date TEXT NOT NULL,
+                Close REAL, Change REAL, EMA10 REAL, EMA20 REAL,
+                SMA50 REAL, SMA100 REAL, SMA200 REAL, High52W REAL,
+                PRIMARY KEY (Name, Date)
+            )"""
+        )
+        conn2.execute(
+            """INSERT INTO stock_prices
+               (Name, Date, Close, Change, EMA10, EMA20, SMA50, SMA100, SMA200, High52W)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            ("삼성전자", "2026-02-28", 70000.0, 1.5, 69000.0, 68000.0,
+             65000.0, 64000.0, 63000.0, 75000.0),
+        )
+        conn2.commit()
+
+        import backend.services.meta_service as svc
+        monkeypatch.setattr(svc, "get_sector_registry", lambda: _mock_sector_df())
+        monkeypatch.setattr(svc, "REFERENCE_STOCK", "삼성전자")
+
+        _rebuild(conn2, weekly_path)
+
+        meta_cols = [r[1] for r in conn2.execute("PRAGMA table_info(stock_meta)").fetchall()]
+        assert meta_cols[-3:] == ["open", "high", "low"]
+        row = conn2.execute(
+            "SELECT open, high, low FROM stock_meta WHERE code = '005930'"
+        ).fetchone()
+        assert row == (None, None, None), (
+            f"일봉에 OHL 열이 없으면 stock_meta OHL은 NULL이어야 한다: {row!r}"
+        )
+        conn2.close()

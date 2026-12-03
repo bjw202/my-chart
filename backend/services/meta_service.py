@@ -50,7 +50,10 @@ CREATE TABLE IF NOT EXISTS stock_meta (
     sma200_20d_ago REAL,
     sma5 REAL,
     rs_1m REAL,
-    chg_1w_t5 REAL
+    chg_1w_t5 REAL,
+    open REAL,
+    high REAL,
+    low REAL
 )
 """
 
@@ -70,6 +73,14 @@ _RS_META_COLS = ("rs_1m",)
 # (일봉 t−5 세션, D1=A). 스크린 필터 chg_1w_min 이 이 열로 거른다. 기존 chg_1w 는
 # 주봉 정규 대표 바 값으로 남지만 어떤 화면·필터도 읽지 않는다(REQ-DFR-013).
 _T5_META_COLS = ("chg_1w_t5",)
+
+# t55 (2026-12-03): open·high·low — 스크린 패턴 조건(Close > Open, Close < High 등)이
+# 실제 일봉 값을 쓰도록 최신 일봉 행(_rebuild가 close를 채우는 바로 그 행)의
+# Open·High·Low를 복사한다. 기존에는 _INDICATOR_COLUMN이 Open/High/Low를 close에
+# 매핑해 "Close > Open"이 항상 거짓(음봉/양봉 판별 불가)이었다. 반드시 _T5_META_COLS
+# 뒤, 테이블 맨 끝 append다 — 순서가 곧 물리 컬럼 순서이므로 위치 INSERT 튜플의
+# 30~32번째 값과 짝을 이룬다.
+_OHL_META_COLS = ("open", "high", "low")
 
 _INDEX_DDLS = [
     "CREATE INDEX IF NOT EXISTS idx_meta_sector ON stock_meta(sector_major)",
@@ -128,12 +139,15 @@ def _ensure_meta_minervini_columns(conn: sqlite3.Connection) -> None:
     """REQ-MIN-008: stock_meta에 Minervini 신규 컬럼이 없으면 멱등 ALTER로 추가한다.
 
     SPEC-RS-REBALANCE-001 REQ-RSR-011: rs_1m도 같은 루프에서 테이블 끝에 추가한다.
+    SPEC-DATA-FRESHNESS-001: chg_1w_t5도 같은 루프.
+    t55 (2026-12-03): open·high·low도 같은 루프에서 테이블 맨 끝에 추가한다 —
+    레거시(t55 이전 29열) DB를 지우지 않고 다음 DB 업데이트를 돌리면 자동 이전된다.
 
     Defense path: 레거시 DB에 신규 컬럼이 없을 때만 ALTER 실행.
     Primary path(새 DB): CREATE TABLE에 이미 포함되므로 ALTER가 실행되지 않는다.
     """
     existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(stock_meta)").fetchall()}
-    for col in _MINERVINI_META_COLS + _RS_META_COLS + _T5_META_COLS:
+    for col in _MINERVINI_META_COLS + _RS_META_COLS + _T5_META_COLS + _OHL_META_COLS:
         if col not in existing_cols:
             try:
                 conn.execute(f"ALTER TABLE stock_meta ADD COLUMN {col} REAL")
@@ -187,15 +201,21 @@ def _rebuild(
 
     # @MX:WARN: [AUTO] stock_prices SELECT ↔ stock_meta INSERT 위치 정합성 (SPEC-SMA5-FILTER-001 §1-B).
     #           sma5는 daily.py와 달리 SELECT/DDL/INSERT 모두 "맨 끝"에 둔다.
+    #           t55의 Open/High/Low도 sma5 다음, SELECT/DDL/INSERT 모두 "맨 끝"에 append한다.
     # @MX:REASON: Minervini 가드가 d[8]/d[9]/d[10]을 위치로 읽으므로(아래 INSERT 튜플 참조),
     #             sma5를 SELECT 중간에 끼우면 인덱스가 시프트되어 무음 오염이 발생한다.
     #             끝에 append하면 기존 인덱스(d[8..10])가 보존된다. SMA5는 daily_by_name index 11.
+    #             Open/High/Low는 sma5 다음 맨 끝 3값(d[-3:])으로 읽으므로 분기와 무관하다.
     has_sma5_price_col = "SMA5" in daily_price_cols
+    # t55: 패턴 조건용 Open/High/Low — SELECT 맨 끝 append(기존 인덱스 보존).
+    # 레거시 일봉 DB에 열이 없으면 None으로 채워 NULL 유지(INSERT는 계속 성공).
+    has_ohl_price_cols = all(c in daily_price_cols for c in ("Open", "High", "Low"))
+    ohl_select = ", Open, High, Low" if has_ohl_price_cols else ""
     if has_minervini_price_cols:
         sma5_select = ", SMA5" if has_sma5_price_col else ""
         daily_rows = conn.execute(
             f"""SELECT Name, Close, Change, EMA10, EMA20, SMA50, SMA100, SMA200, High52W,
-                      SMA150, LOW_52W, SMA200_20D_AGO{sma5_select}
+                      SMA150, LOW_52W, SMA200_20D_AGO{sma5_select}{ohl_select}
                FROM stock_prices
                WHERE Date = ?""",
             (latest_daily_date,),
@@ -204,14 +224,15 @@ def _rebuild(
         # 레거시 경로: 신규 컬럼 없이 기존 컬럼만 조회
         sma5_select = ", SMA5" if has_sma5_price_col else ""
         daily_rows = conn.execute(
-            f"""SELECT Name, Close, Change, EMA10, EMA20, SMA50, SMA100, SMA200, High52W{sma5_select}
+            f"""SELECT Name, Close, Change, EMA10, EMA20, SMA50, SMA100, SMA200, High52W{sma5_select}{ohl_select}
                FROM stock_prices
                WHERE Date = ?""",
             (latest_daily_date,),
         ).fetchall()
     # daily_by_name: Name -> (Close, Change, EMA10, EMA20, SMA50, SMA100, SMA200, High52W
     #                         [, SMA150, LOW_52W, SMA200_20D_AGO] — Minervini 컬럼 있으면 포함
-    #                         [, SMA5] — SMA5 컬럼 있으면 항상 맨 끝)
+    #                         [, SMA5] — SMA5 컬럼 있으면 항상 그 분기에서 맨 끝
+    #                         [, Open, High, Low] — OHL 컬럼 있으면 항상 전체 맨 끝 3값)
     daily_by_name: dict[str, tuple] = {r[0]: r[1:] for r in daily_rows}
 
     # --- Attach weekly DB and load weekly snapshot ---
@@ -323,6 +344,7 @@ def _rebuild(
         # d 인덱스: (Close[0], Change[1], EMA10[2], EMA20[3], SMA50[4], SMA100[5],
         #            SMA200[6], High52W[7], SMA150[8], LOW_52W[9], SMA200_20D_AGO[10], SMA5[11])
         #           (Minervini 컬럼 없는 레거시 분기에서는 High52W[7] 다음이 SMA5[8])
+        #           Open/High/Low(t55)는 어느 분기든 항상 맨 뒤 3값 — d[-3:]로 읽는다.
         d = daily_by_name[name]
         w = weekly_by_name.get(name)  # (CHG_1W, CHG_1M, CHG_3M, SMA10, SMA20, SMA40) or None
         code = sector_info["code"]
@@ -332,6 +354,11 @@ def _rebuild(
         low52w = d[9] if has_minervini_price_cols and len(d) > 9 else None
         sma200_20d_ago = d[10] if has_minervini_price_cols and len(d) > 10 else None
         sma5 = d[sma5_idx] if sma5_idx is not None and len(d) > sma5_idx else None
+        # Open/High/Low는 SELECT 맨 끝 append이므로 분기와 무관하게 맨 뒤 3값이다 (t55).
+        # 일봉 DB에 열이 없으면(레거시) None — stock_meta에도 NULL로 저장된다.
+        open_px, high_px, low_px = (
+            (d[-3], d[-2], d[-1]) if has_ohl_price_cols else (None, None, None)
+        )
 
         rows_to_insert.append((
             code,
@@ -365,13 +392,21 @@ def _rebuild(
             # chg_1w_t5 (SPEC-DATA-FRESHNESS-001 D3b=(i)) — 29번째, 맨 끝 append.
             # trading_days_5 값(일봉 t−5 세션). t−5 행이 없는 종목은 NULL(결측)이다.
             (t5_returns or {}).get(name),
+            # open/high/low (t55) — 30~32번째, 맨 끝 append. 최신 일봉 행의 Open·High·Low.
+            open_px,
+            high_px,
+            low_px,
         ))
 
     conn.execute("DELETE FROM stock_meta")
-    conn.executemany(
-        """INSERT OR REPLACE INTO stock_meta
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-        rows_to_insert,
-    )
+    # t55: 자리표시자 개수를 INSERT 튜플 길이에서 유도한다 — 열 추가 때마다 문자열 손수
+    # 수정하던 29·32 리터럴 카운트는 틀리기 쉽고(본 카드에서 실제로 틀림), 틀리면
+    # sqlite3.OperationalError로 전건 실패한다. 물리 컬럼 순서와의 1:1 정합은 그대로 유지.
+    if rows_to_insert:
+        placeholders = ",".join("?" * len(rows_to_insert[0]))
+        conn.executemany(
+            f"INSERT OR REPLACE INTO stock_meta VALUES ({placeholders})",
+            rows_to_insert,
+        )
     conn.commit()
     logger.info("stock_meta rebuilt: %d stocks inserted", len(rows_to_insert))
