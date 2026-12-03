@@ -2,7 +2,7 @@
 id: SPEC-SECTOR-SMALL-GROUPS-001
 title: "구성 종목 5개 미만 중분류에 거래대금 그룹 지표를 내려보낸다"
 version: "0.2.0"
-status: draft
+status: in-progress
 created: 2026-12-03
 updated: 2026-12-04
 author: jw

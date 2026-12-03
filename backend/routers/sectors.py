@@ -81,6 +81,19 @@ async def sector_ranking(
         parent_map = get_group_parent_map("minor")
         for item in [*payload.get("data", []), *payload.get("sectors", [])]:
             item["parent_major"] = parent_map.get(item.get("name"))
+        # SPEC-SECTOR-SMALL-GROUPS-001 (REQ-SSG-001) — 서비스가 exclude=True 보조
+        # 필드에 담은 거래대금 그룹 지표를 minor 응답의 excluded 항목에만 주입한다.
+        # exclude=True 필드는 jsonable_encoder 직렬화에서 빠지므로 모델에서 다시 읽는다.
+        # 주입 범위는 model_fields_set — 서비스(_apply_group_metrics)가 실제로 대입한
+        # 필드만 있다. 사유 한정(REQ-SSG-012)·스냅숏 부재(REQ-SSG-006)·계산 예외로
+        # 서비스가 대입하지 않은 항목에는 키가 주입되지 않는다(REQ-SSG-004). 기본
+        # 응답 경로(위 return)는 건드리지 않는다(REQ-SSG-002).
+        from backend.schemas.envelope import TV_EXCLUDED_EXTRA_KEYS
+
+        extra_keys = set(TV_EXCLUDED_EXTRA_KEYS)
+        for ex_model, item in zip(response.excluded, payload.get("excluded", [])):
+            for key in ex_model.model_fields_set & extra_keys:
+                item[key] = jsonable_encoder(getattr(ex_model, key))
         return JSONResponse(content=payload)
     except Exception as exc:
         raise HTTPException(

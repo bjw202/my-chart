@@ -143,6 +143,29 @@ class ExcludedSectorModel(BaseModel):
     sector: str
     reason: str
     count: int
+    # SPEC-SECTOR-SMALL-GROUPS-001 (REQ-SSG-001) — minor 응답 전용 보조 필드.
+    # AG-5(insufficient_members)로 빠진 작은 그룹에 거래대금 그룹 지표를 서비스가
+    # 담아 두고, 라우터가 group_by=minor 일 때만 JSON 에 주입한다(REQ-SSG-004).
+    # exclude=True — model_dump·jsonable_encoder 직렬화에서 빠지므로 기본 응답 키
+    # 집합은 불변이다(REQ-SSG-002, 골든 excluded_item_keys). 각 값의 의미와 이름은
+    # data[] 항목의 같은 이름 필드와 같다.
+    tv_leader_name: MetricValueStrModel | None = Field(default=None, exclude=True)
+    tv_top1_share: MetricValueModel | None = Field(default=None, exclude=True)
+    tv_concentrated: bool | None = Field(default=None, exclude=True)
+    tv_single_member: bool | None = Field(default=None, exclude=True)
+    tv_breadth_5d: MetricValueModel | None = Field(default=None, exclude=True)
+    tv_multiple_5d_60d: MetricValueModel | None = Field(default=None, exclude=True)
+    group_action: bool | None = Field(default=None, exclude=True)
+    tv_share_change_1w: MetricValueModel | None = Field(default=None, exclude=True)
+
+
+#: SPEC-SECTOR-SMALL-GROUPS-001 (REQ-SSG-004) — minor excluded[] 항목에 주입되는
+#: 선택 키 8개의 허용 목록. 라우터 주입과 시험이 같은 목록을 읽어 키 집합이
+#: 한정된다(순위·수익률·composite·등가중 키는 싣지 않는다).
+TV_EXCLUDED_EXTRA_KEYS = (
+    "tv_leader_name", "tv_top1_share", "tv_concentrated", "tv_single_member",
+    "tv_breadth_5d", "tv_multiple_5d_60d", "group_action", "tv_share_change_1w",
+)
 
 
 def _default_return_window_days() -> dict[str, int | None]:

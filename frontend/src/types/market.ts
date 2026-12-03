@@ -160,10 +160,22 @@ export interface SectorRankItem {
 }
 
 // 순위 대상 제외 섹터 (② 봉투 ExcludedSectorModel: sector/reason/count).
+// SPEC-SECTOR-SMALL-GROUPS-001 (REQ-SSG-001) — minor 응답 전용 선택 필드. 라우터가
+// group_by=minor 일 때 사유 insufficient_members 항목에만 JSON에 얹는다(기본 응답에는
+// 키 자체가 없다 — optional). 각 {value, reason} 필드의 의미는 data[] 항목과 같다.
+// 표본 크기는 count 로 읽는다(REQ-SSG-005 — 새 표본 키는 없다).
 export interface ExcludedSector {
   sector: string
   reason: string
   count: number
+  tv_leader_name?: { value: string | null; reason: string | null }
+  tv_top1_share?: { value: number | null; reason: string | null }
+  tv_concentrated?: boolean | null
+  tv_single_member?: boolean | null
+  tv_breadth_5d?: { value: number | null; reason: string | null }
+  tv_multiple_5d_60d?: { value: number | null; reason: string | null }
+  group_action?: boolean | null
+  tv_share_change_1w?: { value: number | null; reason: string | null }
 }
 
 export interface SectorRankingResponse {
