@@ -109,13 +109,13 @@ describe('SectorRankingTable — RS 1M 방향 열 (AC-WBL-014)', () => {
     const i = labels.indexOf('RS Avg')
     expect(labels[i + 1]).toBe('RS Med')
     expect(labels[i + 2]).toBe('RS 80+ 비중')
-    expect(labels[i + 3]).toBe('RS 1M 방향')
+    expect(labels[i + 3]).toBe('RS등급 변화(직전 주 대비)')
 
     const cellOf = (name: string): HTMLElement | null => {
       const cells = Array.from(rowByName(name).querySelectorAll('td'))
       const header = Array.from(
         screen.getByTestId('sector-ranking-table').querySelectorAll('thead th'))
-      const idx = header.findIndex(th => th.textContent === 'RS 1M 방향')
+      const idx = header.findIndex(th => th.textContent === 'RS등급 변화(직전 주 대비)')
       return (cells[idx] as HTMLElement) ?? null
     }
     expect(cellOf('상승섹터')?.textContent).toContain('61.5')
@@ -142,7 +142,7 @@ describe('SectorRankingTable — RS 1M 방향 열 (AC-WBL-014)', () => {
     await waitFor(() => expect(screen.getByText('상승섹터')).toBeInTheDocument())
     const th = Array.from(
       screen.getByTestId('sector-ranking-table').querySelectorAll('thead th'))
-      .find(t => t.textContent === 'RS 1M 방향')
+      .find(t => t.textContent === 'RS등급 변화(직전 주 대비)')
     expect(th?.getAttribute('onclick')).toBeNull()
     // Rank 열(정렬 대상)과 대조 — 정렬 인디케이터가 붙는 열의 th 텍스트에는 표기가 생긴다.
     expect(th).not.toBeNull()

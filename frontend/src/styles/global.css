@@ -3118,3 +3118,15 @@ html, body, #root {
 /* I18 — 비교 표 머리글 클릭 정렬. 클릭 대상임을 알리고 정렬 글자(▲/▼)가 따라 붙는다. */
 .sector-explore-compare-sort-th { cursor: pointer; user-select: none; }
 .sector-explore-compare-sort-th:hover { color: var(--accent); }
+/* ── aside 리뷰 카드 t44 (F22·F23·I20) ─────────────────────────── */
+/* 공유 파일 규칙 — 파일 끝에 추가만 하고 t43 블록을 포함한 기존 규칙은 고치지 않는다. */
+/* F22 — Breadth 상단(범례) 숫자의 기준일 표기. */
+.breadth-basis-date { font-size: 11px; font-weight: 400; color: var(--text-muted); margin-left: 6px; }
+/* F23 — 시장 판단 카드: 지수 이름 제목과 줄 나눈 항목. 기존 .market-phase-card-item
+   (:2009)은 간격 규칙이 없어 두 값이 붙어 보였다. 새 클래스만 더한다. */
+.regime-title { font-size: 11px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
+.regime-line { display: block; font-size: 11px; color: var(--text-secondary); margin-bottom: 2px; }
+.phase-basis-note { font-size: 10px; color: var(--text-muted); margin-left: 4px; }
+/* I20 — 테마 수집 시각의 장중 여부 배지와 데이터 기준일 경고. */
+.theme-session-badge { color: var(--text-muted); }
+.theme-data-date-warning { color: var(--negative); }

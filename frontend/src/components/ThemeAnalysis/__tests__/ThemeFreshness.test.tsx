@@ -184,7 +184,7 @@ describe('AC-DFR-008 수집 시각 지역 표기·출처', () => {
     }))
     const capture: Record<string, unknown> = {}
     await renderThemeTab(capture)
-    expect(screen.getByText('11:39')).toBeTruthy()          // 수집 시각(지역)
+    expect(screen.getByText('12-02 11:39')).toBeTruthy()   // 수집 시각(한국 시간, I20)
     expect(screen.getByText(/저장 11:40/)).toBeTruthy()      // 저장 시각(지역)
     expect(screen.getByTestId('theme-cache-indicator')).toBeTruthy()
     expect(screen.queryByText(/2026-12-02T02:39:30\+00:00/)).toBeNull()  // 원문 없음
@@ -194,7 +194,7 @@ describe('AC-DFR-008 수집 시각 지역 표기·출처', () => {
     mockFetchThemesSnapshot.mockResolvedValue(THEME_DATA('2026-12-02T03:00:00+00:00'))
     const capture: Record<string, unknown> = {}
     await renderThemeTab(capture)
-    expect(screen.getByText('12:00')).toBeTruthy()  // KST 12:00
+    expect(screen.getByText('12-02 12:00')).toBeTruthy()  // KST 12-02 12:00 (I20)
     expect(screen.queryByTestId('theme-cache-indicator')).toBeNull()
     expect(screen.queryByText(/저장 /)).toBeNull()
     expect(screen.queryByText(/2026-12-02T03:00:00\+00:00/)).toBeNull()
