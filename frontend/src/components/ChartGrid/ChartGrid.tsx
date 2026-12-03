@@ -113,7 +113,8 @@ function ChartGridInner({
   const { selectedIndex } = useNavigation()
   const listRef = useRef<VariableSizeList | null>(null)
   const [timeframe, setTimeframe] = useState<'daily' | 'weekly'>('daily')
-  const [stageMap, setStageMap] = useState<Map<string, number>>(new Map())
+  // SPEC-NEW-LISTING-STAGE-001 (REQ-NLS-013) — 값은 number | null 이다(신규 상장주).
+  const [stageMap, setStageMap] = useState<Map<string, number | null>>(new Map())
   // SPEC-PRICE-BADGES-001 — 차트 셀 머리글 배지(code → 묶음)와 임계값 메타.
   const [badgeMap, setBadgeMap] = useState<Map<string, NonNullable<StockItem['price_badge']>>>(new Map())
   const [pbgThresholds, setPbgThresholds] = useState<Record<string, number> | null>(null)
@@ -145,7 +146,9 @@ function ChartGridInner({
     // 호출한다(기존 URL 불변 — AC-SMG-014).
     fetchStageOverview(groupBy === 'minor' ? groupBy : undefined)
       .then((data) => {
-        const map = new Map<string, number>()
+        // SPEC-NEW-LISTING-STAGE-001 (REQ-NLS-013) — stage 가 null(신규 상장주)인
+        // 행도 받는다. Map 값은 null 허용이고 읽는 곳은 `?? null` 경로로 통과한다.
+        const map = new Map<string, number | null>()
         const badges = new Map<string, NonNullable<StockItem['price_badge']>>()
         // SPEC-SECTOR-EXPLORE-001 — 같은 응답에서 비교 표 map을 함께 만든다
         // (REQ-SEX-014: 새 요청 없음). 구 백엔드면 dd_52w_pct·거래대금·과열 키가
@@ -153,7 +156,7 @@ function ChartGridInner({
         // 바꿔 동명 종목이 뒤섞이지 않게 하고, 새 열 3값({value, reason} 그대로)을 더한다.
         const compare = new Map<string, Omit<SectorCompareRow, 'name' | 'code'>>()
         for (const stock of data.all_stocks) {
-          map.set(stock.code, stock.stage)
+          map.set(stock.code, stock.stage ?? null)
           compare.set(stock.code, {
             stage: stock.stage ?? null,
             chg1w: stock.chg_1w ?? null,

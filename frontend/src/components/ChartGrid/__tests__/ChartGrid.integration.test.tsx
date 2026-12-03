@@ -12,6 +12,7 @@ import { render, screen, act, cleanup, waitFor } from '@testing-library/react'
 import { Profiler } from 'react'
 import type { StockItem } from '../../../types/stock'
 import type { StockMasterItem } from '../../../api/stocks'
+import type { StageOverviewResponse } from '../../../types/stage'
 
 // ────────────────────────────────────────────────────────────
 // 무거운 의존성 모킹 (ChartGrid 내부 소비)
@@ -809,5 +810,59 @@ describe('M3 — ChartGrid focusStock consumer (AC-SUX-014)', () => {
     await waitFor(() => {
       expect(container.querySelector('[data-focus-target]')).toBeNull()
     })
+  })
+})
+
+// ────────────────────────────────────────────────────────────
+// SPEC-NEW-LISTING-STAGE-001 (AC-NLS-010) — all_stocks 의 stage: null 행(신규
+// 상장주)을 ChartGrid 컨테이너가 예외 없이 받는다(REQ-NLS-013).
+// ────────────────────────────────────────────────────────────
+
+describe('AC-NLS-010: ChartGrid tolerates stage null rows', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setupMocks()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('all_stocks에 stage: null 행이 있어도 stageMap이 예외 없이 채워진다', async () => {
+    const { fetchStageOverview } = await import('../../../api/stage')
+    const withNullStage: StageOverviewResponse = {
+      distribution: { stage1: 0, stage2: 1, stage3: 0, stage4: 0, total: 2 },
+      by_sector: [],
+      stage2_candidates: [],
+      all_stocks: [
+        {
+          code: '000001', name: 'Stock 000001', market: 'KOSPI',
+          sector_major: '', sector_minor: '',
+          stage: null, stage_detail: null,
+          stage_missing_reason: 'insufficient_history',
+          rs_12m: 0, chg_1m: null, volume_ratio: 1, close: 100, sma50: null, sma200: null,
+        },
+        {
+          code: '000002', name: 'Stock 000002', market: 'KOSPI',
+          sector_major: '', sector_minor: '',
+          stage: 2, stage_detail: 'Stage 2',
+          rs_12m: 80, chg_1m: 2, volume_ratio: 1, close: 100, sma50: 90, sma200: 80,
+        },
+      ],
+    }
+    vi.mocked(fetchStageOverview).mockResolvedValue(withNullStage)
+
+    render(<ChartGrid filterResults={[stockA, stockB]} injectedStock={null} onSelectStock={vi.fn()} />)
+
+    // stageMap이 채워지면 stageMap.get('000002') = 2 가 enriched 행으로 전달된다
+    // (stage ?? null 경로 — REQ-NLS-013). null 행은 null 그대로 통과한다.
+    await waitFor(() => {
+      const last = mockUseChartGrid.mock.calls.at(-1)?.[0] as StockItem[] | undefined
+      expect(last?.find((s) => s.code === '000002')?.stage).toBe(2)
+    })
+    const last = mockUseChartGrid.mock.calls.at(-1)![0] as StockItem[]
+    expect(last.find((s) => s.code === '000001')?.stage).toBeNull()
+    // 예외 없이 렌더(위 render가 throw하지 않으면 통과)
+    expect(screen.getByTestId('chart-cell-000001')).toBeInTheDocument()
   })
 })
