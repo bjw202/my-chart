@@ -1,6 +1,7 @@
 # t58 — 40주 Stage 판정: 기울기 빈 종목을 분류 불가로 (progress)
 
 - 워크트리: /Users/byunjungwon/orca/workspaces/my_chart/t58 (브랜치 WT-null-slope-unclassified, main 70481f4 기점)
+- 커밋: 5a01457 (pre-commit 가드 통과, main 70481f4 직후 단일 커밋)
 - 결정 D1: 기울기(SMA40_Trend_4M)가 NULL이면 분류 불가(30주와 같은 규칙). 짧은 기간 기울기로 대체하지 않고 0으로 접지 않는다.
 - 결정 D2: 종목 판정 + 섹터 쪽(sector_metrics·sector_advanced) 함께. 섹터는 SMA10·SMA40 결측의 기존 다룸과 똑같이 — sector_metrics는 stage2=None(Stage 2 % 분모 제외, t54 맞춤 유지), sector_advanced는 stage=None.
 - 결정 D3: SPEC 없이 카드 지시로 구현.
