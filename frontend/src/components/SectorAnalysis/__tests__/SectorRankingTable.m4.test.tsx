@@ -170,8 +170,12 @@ describe('AC-SUX-019 — 순위 대상 제외 영역 (Table)', () => {
     expect(within(area).getByText(/순위 대상 제외 \(2\)/)).toBeInTheDocument()
     expect(within(area).getByText('디스플레이')).toBeInTheDocument()
     expect(within(area).getByText('스마트폰')).toBeInTheDocument()
-    // 사유·종목수는 각 항목마다 1회씩 (2개 항목 → 2회)
-    expect(within(area).getAllByText(/insufficient_members/).length).toBe(2)
+    // 사유·종목수는 각 항목마다 1회씩 (2개 항목 → 2회). t60 — 사유는 한글 이름으로
+    // 보이고 원문 코드는 meta span 의 title 에 남는다 (리더 허용 msg_0e3937d7ad43).
+    expect(within(area).getAllByText(/구성 종목 부족/).length).toBe(2)
+    const reasonTitles = Array.from(area.querySelectorAll<HTMLElement>('.excluded-sector-meta'))
+      .map(el => el.getAttribute('title'))
+    expect(reasonTitles.filter(t => t === 'insufficient_members').length).toBe(2)
     expect(within(area).getAllByText(/n=4/).length).toBe(2)
   })
 
