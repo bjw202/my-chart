@@ -281,6 +281,9 @@ Stock Explorer 표도 이 전역 시장 값으로 걸러진다. Stock Explorer�
 | `tv_multiple_5d_60d` | 그룹 5일 평균 대금 합 ÷ 60일 평균 대금 합 |
 | `group_action` | `tv_breadth_5d ≥ 50` 그리고 `tv_multiple_5d_60d ≥ 1.3` |
 | `tv_share_change_1w` | 섹터 대금 비중의 최근 5일 대 직전 5일 변화(%p) |
+| `tv_single_member` | 5일 평균 거래대금이 있는 종목이 1개면 참(구성 수 `count`와 다를 수 있다) |
+
+**minor 응답의 작은 그룹 제외 항목에도 같은 거래대금 그룹 지표가 온다(SPEC-SECTOR-SMALL-GROUPS-001)**: `group_by=minor` 응답의 `excluded[]` 중 `insufficient_members`(구성 5종목 미만, AG-5) 항목에는 위 표의 8개 키(`tv_leader_name`·`tv_top1_share`·`tv_concentrated`·`tv_single_member`·`tv_breadth_5d`·`tv_multiple_5d_60d`·`group_action`·`tv_share_change_1w`)가 선택 키로 더 붙는다. 값의 이름·의미는 `data[]` 항목과 같고, 숫자·문자열 필드는 `{value, reason}` 객체이며 값이 없으면 `value=null`과 사유가 온다. 표본 크기는 `count`로 읽는다. 사유가 `excess_return_missing`·`no_members`인 항목과 기본(대분류) 응답의 `excluded[]`는 `sector·reason·count` 3키 그대로다. **작은 표본 해석 주의**: 구성 2~4종목 그룹의 동반 상승·액션은 0/50/100 같은 계단 값이라 한 종목이 판정을 뒤집고, 1종목 그룹(`tv_single_member=true`)은 대장이 자기 자신이라 대장·비중·쏠림은 정보가 없다. 이 값들은 순위 근거가 아니라 참고 신호로, 반드시 `count`와 함께 본다. 순위·수익률·초과수익률·composite·시총가중·등가중 지표는 계속 제공하지 않는다.
 
 ### 4.4 Stage 판정
 

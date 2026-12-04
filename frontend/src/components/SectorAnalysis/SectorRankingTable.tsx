@@ -123,6 +123,81 @@ function groupActionTitle(sector: SectorRankItem): string | undefined {
   return parts.join(' ')
 }
 
+// ---------------------------------------------------------------------------
+// SPEC-SECTOR-SMALL-GROUPS-001 (REQ-SSG-008): 제외 항목 거래대금 칩.
+// tv 키가 있는 항목(minor 응답의 insufficient_members 항목)에만 칩 영역을 그린다.
+// 키가 없는 항목(기본 응답·그 외 사유)은 지금과 똑같이 그린다(REQ-SSG-009 — 메타
+// 텍스트는 칩 유무와 무관하게 유지). 정보는 칩 텍스트로 보인다 — title 속성은
+// 부가 설명일 뿐이다(hover 전용 요소 금지, M7.perf-mobile 준수).
+// ---------------------------------------------------------------------------
+
+function excludedTvLeaderText(item: ExcludedSector): string {
+  const leader = item.tv_leader_name
+  if (leader?.value) return leader.value
+  if (leader?.reason) return TV_REASON_TITLE[leader.reason] ?? leader.reason
+  return '—'
+}
+
+function renderExcludedTvChips(item: ExcludedSector): ReactElement | null {
+  // 키 존재 가드 — minor insufficient 항목에만 8키가 얹힌다(REQ-SSG-004).
+  if (item.tv_multiple_5d_60d === undefined) return null
+  const multiple = item.tv_multiple_5d_60d.value
+  const breadth = item.tv_breadth_5d?.value
+  return (
+    <span
+      className="excluded-sector-tv-chips"
+      data-testid="excluded-sector-tv-chips"
+    >
+      <span
+        className="excluded-tv-chip excluded-tv-multiple"
+        data-testid="excluded-tv-multiple"
+        title={tvReasonTitle(item.tv_multiple_5d_60d, '5일÷60일 거래대금 배수')}
+      >
+        {multiple != null ? `${multiple.toFixed(2)}배` : '—'}
+      </span>
+      <span
+        className="excluded-tv-chip excluded-tv-leader"
+        data-testid="excluded-tv-leader"
+        title={tvReasonTitle(item.tv_leader_name, '거래대금 1위 종목')}
+      >
+        {excludedTvLeaderText(item)}
+      </span>
+      <span
+        className="excluded-tv-chip excluded-tv-breadth"
+        data-testid="excluded-tv-breadth"
+        title={tvReasonTitle(item.tv_breadth_5d, '동반 상승 (5일 +5% 이상)')}
+      >
+        {breadth != null ? `동반 ${Math.round(breadth)}%` : '—'}
+      </span>
+      {item.group_action && (
+        <span
+          className="excluded-tv-chip excluded-tv-action"
+          data-testid="excluded-tv-action"
+          title="동반 상승 50% 이상·배수 1.3 이상"
+        >
+          액션
+        </span>
+      )}
+      <span
+        className="excluded-tv-chip excluded-tv-sample"
+        data-testid="excluded-tv-sample"
+        title="표본 크기 — 작은 표본은 참고 신호로만 읽는다"
+      >
+        n={item.count}
+      </span>
+      {item.tv_single_member && (
+        <span
+          className="excluded-tv-chip excluded-tv-single"
+          data-testid="excluded-tv-single"
+          title="단일 종목 그룹 — 대장·비중·쏠림은 정보가 없다"
+        >
+          단일
+        </span>
+      )}
+    </span>
+  )
+}
+
 // AC-VLD-016 (10): 쏠림 칸 — 대장 이름 + 1위 비중 %, θc(80%) 이상 ⚠, 단일 종목 표지.
 function concentrationTitle(sector: SectorRankItem): string | undefined {
   if (sector.tv_top1_share?.reason) {
@@ -467,6 +542,7 @@ export function SectorRankingTable({
                 <span className="excluded-sector-meta">
                   {' '}— {item.reason} (n={item.count})
                 </span>
+                {renderExcludedTvChips(item)}
               </li>
             ))}
           </ul>

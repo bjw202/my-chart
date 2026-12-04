@@ -85,6 +85,18 @@ def _apply_tv_fields(response, *, weekly_db_path: str, daily_db_path: str | None
             g = snapshot.group_metrics.get(model.name)
             if g is not None:
                 _apply_group_metrics(model, g)
+        # SPEC-SECTOR-SMALL-GROUPS-001 (REQ-SSG-001) — AG-5(insufficient_members)로
+        # 빠진 작은 그룹에도 같은 스냅숏의 그룹 지표를 싣는다. 값 규칙은 data[] 항목과
+        # 같은 _apply_group_metrics 이고 스냅숏을 다시 계산하지 않는다(AC-SSG-003).
+        # 응답 모델의 exclude=True 보조 필드에만 담아 두고, JSON 주입은 라우터(minor
+        # 응답 전용) 소관이다 — 기본 응답 키 집합은 불변(REQ-SSG-002).
+        for ex_item in response.excluded:
+            if ex_item.reason != "insufficient_members":
+                continue  # REQ-SSG-012 — 새 키의 의미는 "AG-5 작은 그룹"에 한정한다
+            g = snapshot.group_metrics.get(ex_item.sector)
+            if g is None:
+                continue  # REQ-SSG-006 — 스냅숏에 없는 그룹(no_members 등)은 그대로 둔다
+            _apply_group_metrics(ex_item, g)
         response.tv_thresholds, response.tv_windows = tvm.tv_response_meta(snapshot)
     except Exception as exc:
         logger.warning(

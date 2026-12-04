@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (구성 5종목 미만 중분류에도 거래대금 그룹 지표를 내려보낸다 — SPEC-SECTOR-SMALL-GROUPS-001, 카드 t57, 2026-12-04)
+
+- **`group_by=minor` 응답의 `excluded[]` 작은 그룹에 거래대금 지표 8키가 추가된다(추가형 계약)** — AG-5로 제외된 중분류(사유 `insufficient_members`) 항목에 `tv_leader_name`·`tv_top1_share`·`tv_concentrated`·`tv_single_member`·`tv_breadth_5d`·`tv_multiple_5d_60d`·`group_action`·`tv_share_change_1w`가 `data[]` 항목과 같은 이름·같은 값 의미로 실린다(REQ-SSG-001). 계산은 이미 있던 `compute_tv_snapshot` 스냅숏을 재사용해 재계산이 없다(AC-SSG-003 — 스냅숏 호출 횟수 1 불변), 주입은 라우터가 `group_by=minor`일 때만 한다. **기본(대분류) 응답과 `data[]`·`sectors[]`는 바이트 동일**하다 — 골 golden 키 집합 + 운영 DB 읽기 전용 전후 비교로 증명(REQ-SSG-002·003). 사유가 `excess_return_missing`·`no_members`인 항목에는 키를 싣지 않는다(REQ-SSG-012), 스냅숏 부재·일봉 경로 결측·계산 예외에서는 응답이 200을 유지하고 기존 키만 내려간다(REQ-SSG-006)
+- **표본 크기는 기존 `count`를 재사용하고 최소 표본 제한이 없다(확정 D2·D3)** — 1종목 그룹도 지표가 실리고 `tv_single_member`가 참으로 온다. 소표본 판별은 `count`와 `tv_single_member`로 한다(REQ-SSG-005)
+- **제외 블록에 칩이 생긴다(확정 D4)** — `SectorRankingTable` 제외 항목의 칩 영역(`excluded-sector-tv-chips`)에 배수("1.45배")·대장(이름 또는 사유 문구)·동반 상승("동반 100%")·액션(참일 때만)·표본("n=3")·단일(참일 때만) 칩을 본문 텍스트로 그린다(title 전용 요소 없음). 기존 메타 텍스트 `— {reason} (n={count})`와 tv 키가 없는 항목의 렌더는 그대로다(REQ-SSG-008·009). 부모 `SectorAnalysis` 배선을 컨테이너 렌더 시험이 감시한다(REQ-SSG-010)
+- **운영 DB 실측(읽기 전용, 기준일 2026-12-03)** — minor 응답 제외 12개 그룹 전원에 tv 키 8개 실림. 생명보험(한화생명·미래에셋생명·삼성생명): 배수 1.454(→ "1.45배")·대장 삼성생명(비중 70.63%)·동반 상승 100%·액션 참·비중 변화 +0.20%p — plan 측정과 일치. 사유 상태 대장(below_liquidity_floor) 그룹 4개(농기계·프랜차이즈·식자재_유통·방사성의약품)의 대장 칸이 `{value: null, reason: below_liquidity_floor}`로 온다. 1종목 그룹(디스플레이_패널) `tv_single_member=true`. major·기본 응답과 minor `data[]`·`sectors[]`는 병합 전 main(68e01b4)과 동일
+- **검증**: 기준선(병합 main 68e01b4 — backend/tests 실패 4·오류 52, tests 1,383 통과, vitest 1,164 통과·수집 실패 1건 기존, tsc 두 설정 0건) 대비 새 실패 0. 신규 시험 파이썬 12건·프런트 8건 통과, 프런트 전체 1,172 passed(+8), tsc 두 설정 0건. 되돌림 RED 11건(라우터 주입 삭제·exclude 없는 필드·스냅숏 재호출·rank 추가·single 고정·leader 값만 복사·가드 삭제 ①②·칩 JSX·단일 분기·키 가드·배선 끊김) 전 건 관측 뒤 복원(diff 0) — 배선 끊김 RED에서 기존 SectorAnalysis.minor 시험도 같이 깨지는 것을 관측
+- **알려진 한계**: 라이브 화면 확인은 병합 뒤 리더가 dev 서버 재시작 후 한다(이 카드는 서버를 띄우지 않았다). 작은 표본(2~4종목)의 동반 상승·액션은 계단 값이라 한 종목이 판정을 뒤집는다 — 소비자는 `count`와 함께 참고 신호로 읽어야 한다(README-AI에 해석 주의 기록). aside가 새 키를 읽는 것은 소비자 몫이다(추가형이라 안 읽어도 깨지지 않는다)
+
 ### Added (Stage 분류 기준을 40주선과 30주선 중에서 고를 수 있다 — SPEC-STAGE-MA-001, 카드 t50, 2026-12-03)
 
 - **`/api/stage/overview`에 `stage_ma=30|40` 선택 쿼리가 생긴다** — 기본은 40주선이고 기본 응답은 이 SPEC 이전과 같다(응답 루트 `stage_ma` echo 1키만 새로 생긴다 — t48 골든 키 집합 갱신은 이 키 1행). `30`을 주면 30주선(SMA30)으로 모든 종목을 분류해 `distribution`·`by_sector`·`all_stocks`·`stage2_candidates`를 한 응답 한 기준으로 돌려주고, `30`·`40` 외 값은 422로 거절한다. `group_by=minor`와 함께 줄 수 있고 두 echo는 독립으로 공존한다(REQ-S30-001~008)
