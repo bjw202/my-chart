@@ -2,8 +2,8 @@
 
 이 문서는 브라우저나 로컬 API로 MyChart를 쓰는 AI 에이전트를 위한 것이다. 화면이 어디에 무엇을 보여 주는지, 값이 무엇을 뜻하는지, 숫자를 어디서 정확히 읽는지를 적는다. 사람용 소개는 `README.md`에 있다.
 
-- 기준 코드: `main` 25828dd (2026-12-03)
-- 기준 데이터: 일봉·주봉 DB 최신 기준일 2026-12-02
+- 기준 코드: `main` 6f42329 (2026-12-04, 웨이브 8 반영)
+- 기준 데이터: 일봉·주봉 DB 최신 기준일 2026-12-03 (본문의 2026-12-02 수치는 그날 기준으로 잰 값이다)
 - 코드가 바뀌면 이 문서가 낡을 수 있다. 응답 최상위의 `*_thresholds`, `w1_*`, `return_window_days`, `stage_ma`처럼 응답이 스스로 밝히는 정의를 이 문서보다 먼저 믿는다.
 
 ## 0. 먼저 지킬 것
@@ -76,7 +76,7 @@ Stock Explorer 표도 이 전역 시장 값으로 걸러진다. Stock Explorer�
 
 - 기간 `1W` `1M` `3M`: RRG 보기에서는 꺼진다(RRG는 자체 주 단위 lookback을 쓴다).
 - 시장 `All` `KOSPI` `KOSDAQ`.
-- 그룹 `대분류` `중분류`: 중분류로 바꾸면 순위 응답을 다시 받는다. 응답이 올 때까지 몇 초 동안 이전 대분류 표가 그대로 보일 수 있다. 표 행 수(대분류 29개, 중분류는 약 149개)로 전환이 끝났는지 확인한다.
+- 그룹 `대분류` `중분류`: 중분류로 바꾸면 순위 응답을 다시 받는다. 응답이 올 때까지(첫 조회는 10초 가까이 걸릴 수 있다) 표 자리에 `단위 전환 중 — 섹터 데이터 로딩 중...`이 보이고 이전 단위의 표는 보이지 않는다. 반대 방향도 같다. 이 문구가 사라지면 전환이 끝난 것이다(대분류 29행, 중분류 약 149행).
 - 시장이나 기간을 바꾸면 정렬이 순위순으로 돌아간다.
 
 **보기 탭** `Table` / `Bubble` / `RRG` / `Bump`:
@@ -106,7 +106,7 @@ Stock Explorer 표도 이 전역 시장 값으로 걸러진다. Stock Explorer�
 | `대금비중Δ` | 섹터 거래대금 비중의 5거래일 변화(%p) |
 
 - 범례: ⓦ는 시총가중(상한 10%), ⓔ는 등가중이다.
-- 표 아래 `순위 대상 제외 (N)`: 구성 종목이 5개 미만인 그룹 등이 나온다.
+- 표 아래 `순위 대상 제외 (N)`: 순위에서 빠진 그룹이 `이름 — 사유 (n=종목 수)`로 나온다. 사유는 한글로 보인다(`구성 종목 부족` = `insufficient_members`, `구성 종목 없음` = `no_members`, `초과수익률 없음` = `excess_return_missing`; 원문 코드는 마우스를 올리면 보인다). 중분류 모드에서 `구성 종목 부족` 그룹에는 거래대금 칩이 붙는다: 배수(`1.45배`), 대장 종목 이름(또는 `1위 종목이 유동성 하한 미달`), `동반 n%`, `액션`(그룹액션 참일 때만), `n=종목 수`, `단일`(1종목 그룹). 2026-12-03 기준 12개 그룹이다. 값의 뜻은 4.3절, 작은 표본 해석 주의도 4.3절에 있다.
 - 행을 누르면 섹터 상세 패널이 열린다. 패널에는 `이 섹터 종목 보기 →`(Stock Explorer로 이동), 지표 카드, `Sub-sector` 표, `Top 5 by RS` 표가 있다.
 
 **Bubble / RRG / Bump 보기**:
@@ -295,16 +295,17 @@ Stock Explorer 표도 이 전역 시장 값으로 걸러진다. Stock Explorer�
 | 2 | Stage 2 | 종가 > SMA10, 종가 > SMA40, SMA10 > SMA40, 기울기 > +0.5%. RS 12M > 60이면 `Stage 2 Strong`, 아니면 `Stage 2 Weak` |
 | 3 | Stage 3 | 종가가 SMA40 ±7% 안, 기울기 절댓값 ≤ 2%, SMA10 < SMA40 |
 | 4 | Stage 1 | 기울기 절댓값 < 0.5%, 종가가 SMA40 ±5% 안 |
-| 5 | 나머지 | 종가 > SMA40이면 `Stage 2 Early`, 아니면 `Stage 4 Late` |
+| 5 | 나머지 | 종가 > SMA40이면 `Stage 2 Early`. 단 기울기가 −10%보다 가파르게 내려가면(−10% 미만) `stage: 4`, `Stage 4 Rebound`(하락 추세 속 반등)이다. 경계(−10%)는 Early다. 종가 ≤ SMA40이면 `Stage 4 Late` |
 
 - **분류 불가**: SMA10, SMA40, 기울기 중 하나라도 없으면 `stage: null`, `stage_detail: null`, `stage_missing_reason: "insufficient_history"`가 된다. 이런 종목도 `all_stocks`에 포함되고(2026-12-02 기준 22종목), `distribution.unclassified_count`로 따로 센다. Stage 2 비율의 분모에서는 빠진다.
 - **30주 기준**(`stage_ma=30`, 화면의 `30주`):
   - SMA40 자리에 SMA30을 넣고, 기울기는 주간 격자 16칸 전 SMA30 대비로 구한다. 임계값은 40주와 같다.
   - 30주 기울기를 구할 수 없으면 0으로 바꾸지 않고 분류 불가로 둔다(2026-12-02 기준 25종목).
-  - 2026-12-02 기준 Stage 2가 341개에서 491개로 늘고, 2,537종목 중 228종목의 Stage가 바뀐다.
+  - 2026-12-03 기준 Stage 2는 40주 316개, 30주 307개다(분류 불가 40주 22, 30주 25).
+- **`Stage 4 Rebound`**(SPEC-STAGE-EARLY-SLOPE-001, 2026-12-04): 5번 규칙의 −10% 문턱은 30주·40주 모두에 적용된다. 과거 데이터(2021-07~2026-08)에서 기울기 −10%보다 가파른 Early는 13주 뒤 성과가 시장 중앙값보다 3~9%p 낮았고, −5%보다 완만한 Early는 정식 Stage 2와 성과가 비슷했다. 2026-12-03 기준 30주 264종목, 40주 77종목이 Rebound다(예: 레인보우로보틱스는 30주선 기울기 −21%라 30주에서는 Rebound, 40주에서는 Stage 2). 화면에서는 일반 S4 배지로 그려진다. 문턱 값은 응답에 없다. 기울기는 `stage_basis.sma40_slope_pct`로 읽는다.
   - 이 옵션은 종목 Stage 응답(`/api/stage/overview` 계열)에만 적용된다. 섹터 순위·버블·트리맵·섹터 상세의 Stage는 늘 40주다.
 - **근거값**: `stage_basis`(`close`, `sma10`, `sma40`, `sma40_slope_pct`, `dist_from_sma10_pct`, `dist_from_sma40_pct`, `ma_weeks`)에 있다. 필드 이름은 30주 기준에서도 `sma40`이므로 `ma_weeks`로 어느 기준인지 읽는다.
-- **Stage 2 진입 후보**(`stage2_candidates`): Stage 2이면서 종가 > SMA10 > SMA40(30주 기준이면 SMA30), `volume_ratio` ≥ 1.5, RS 12M ≥ 70, 1개월 수익률 > 0인 종목.
+- **Stage 2 진입 후보**(`stage2_candidates`): Stage 2이면서 종가 > SMA10 > SMA40(30주 기준이면 SMA30), `volume_ratio` ≥ 1.5(값이 없으면 후보가 아니다), RS 12M ≥ 70, 1개월 수익률 > 0인 종목. 2026-12-03 기준 40주 20개, 30주 16개다.
 
 ### 4.5 종목 지표
 
@@ -314,7 +315,7 @@ Stock Explorer 표도 이 전역 시장 값으로 걸러진다. Stock Explorer�
 | `ud_tv_ratio` | 최근 50일 상승일 거래대금 합 ÷ 하락일 합. 하락일이 없으면 `no_down_days` | 배 |
 | `dd_52w_pct` | 주봉 종가 ÷ 52주 최고 **종가** − 1. 장중 고가 기준보다 낙폭이 작게 나온다 | %(≤0) |
 | `near_52w_high` | 52주 고가 2% 안 | bool |
-| `volume_ratio` (`Vol배`) | 이번 주 거래량 ÷ 10주 평균 거래량. 상장 10주 미만이면 분모가 1이 돼 수십만~수백만 배가 나온다 | 배 |
+| `volume_ratio` (`Vol배`) | 이번 주 거래량 ÷ 10주 평균 거래량. 10주 평균이 없는 신규 상장주는 `null`이고 `volume_ratio_missing_reason: "insufficient_history"`가 붙는다(화면 `–`, 정렬 맨 뒤, 2026-12-03 기준 6종목). 10주 평균이 0이고 이번 주 거래량도 0인 종목(거래정지 등, 77종목)은 `0.0`이다. 10주 평균이 0인데 이번 주 거래가 있으면(거래 재개 직후) `null`과 같은 사유다 | 배 |
 | `weight_in_sector` | 섹터 안 시총 비중(상한 0.10) | 소수 |
 | `trading_value` | 1W 기준 구간 거래대금 | 억 |
 | `sma50`, `sma200` | 이름과 달리 주봉 10주선, 40주선(30주 기준이면 30주선). 분류 불가 종목은 `null`일 수 있다 | 원 |
@@ -406,7 +407,7 @@ Stock Explorer 표도 이 전역 시장 값으로 걸러진다. Stock Explorer�
   - 임계값: `pbg_thresholds`, `weak_base_thresholds`, `tv_thresholds`, `tv_windows`.
   - `group_by: "minor"`는 중분류를 요청했을 때만 붙는다.
 - **종목(`all_stocks[]`)**:
-  - 평문 값: `code`, `name`, `market`, `sector_major`, `sector_minor`, `stage`, `stage_detail`, `stage_missing_reason`, `rs_12m`, `rs_1m`, `rs_missing_reason`, `chg_1w/1m/3m`, `close`, `sma50`, `sma200`, `volume_ratio`, `weight_in_sector`, `trading_value`, `near_52w_high`, `dd_52w_pct`, `is_tv_leader`, `tv_rank_in_group`.
+  - 평문 값: `code`, `name`, `market`, `sector_major`, `sector_minor`, `stage`, `stage_detail`, `stage_missing_reason`, `rs_12m`, `rs_1m`, `rs_missing_reason`, `chg_1w/1m/3m`, `close`, `sma50`, `sma200`, `volume_ratio`, `volume_ratio_missing_reason`, `weight_in_sector`, `trading_value`, `near_52w_high`, `dd_52w_pct`, `is_tv_leader`, `tv_rank_in_group`.
   - 래퍼: `avg_tv_5d`, `avg_tv_60d`, `tv_share_in_group`, `ud_tv_ratio`.
   - 묶음: `stage_basis`, `weekly30`, `overheat`, `weak_base`(4.4~4.6절).
 - **`group_by=minor`**: 종목의 그룹 값(`tv_share_in_group`, `tv_rank_in_group`, `is_tv_leader`)만 중분류 기준으로 바뀐다. `by_sector`와 `sector_major`는 그대로다.
@@ -472,19 +473,23 @@ AI 보고서는 `backend/reports/<종목명>/`에 저장된다. 빠른 분석은
 
 1. **Breadth 이력의 과거 주는 지금 상장된 종목으로 센다.** 시장 구분을 현재 `stock_meta.market`에서 읽기 때문에, 그 사이 상장폐지된 종목은 과거 주의 분모에서도 빠진다(52주 전 주 기준 약 1%).
 2. **섹터 `Stage 2 %`는 종목 Stage와 거의 같지만 완전히 같지는 않다.** 같은 기울기 입력을 쓰도록 고쳤고(2026-12-03 기준 섹터 29개 평균 차이 0.03%p, 최대 0.28%p), 남는 차이는 분류 불가 종목 처리 방식 차이다. 섹터 `Stage 2 %`는 Stage 기준(30주) 선택과 상관없이 늘 40주다.
-3. **`volume_ratio`가 비정상적으로 큰 신규 상장주가 있다.** 10주 평균이 없으면 분모가 1이 된다(예: 2026-12-02 기준 128만 배). `Vol배`로 정렬하면 맨 위로 온다.
+3. **`volume_ratio`는 `null`일 수 있다.** 신규 상장주처럼 10주 평균 거래량이 없으면 `null`이다(2026-12-04 이전에는 분모가 1이 돼 수백만 배가 나왔다). 숫자로 가정한 계산·정렬에는 `null` 처리가 필요하다. 반대로 `0.0`은 거래정지처럼 최근 거래가 없는 종목이다.
 4. **`rs_12m` 0.0은 "RS 최하위"가 아닐 수 있다.** 등급이 없으면 0.0이 되니 `rs_missing_reason`을 함께 본다.
 5. **`sma50`·`sma200`은 주봉 10주선·40주선이다.** 일봉 50일선·200일선은 `/screen` 응답과 `stock_meta`에 있다.
 6. **단위가 섞여 있다.**
    - 거래대금: 억(`avg_tv_*`, `VolumeWon`, 섹터 `trading_value`)과 원(종목 버블 `trading_value`)이 섞여 있다.
    - 시총: `market_cap`은 원이고 검색 입력은 억이다.
    - 수익률: 응답은 대부분 %다. `stock_meta`의 `chg_*`, 주봉 `CHG_*`, 섹터 상세 `top_stocks.chg_1m`, 시장 `correction.drawdown`은 소수다.
-7. **중분류로 바꾼 직후에는 이전 대분류 표가 잠시 보인다.** 행 수가 바뀔 때까지 기다린다.
+7. **Stage 2 Early가 늘 "상승 초입"은 아니다.** 장기선이 −10%까지 내려가는 중이어도 종가가 선 위면 Early다. 성과가 정식 Stage 2와 비슷한 구간은 기울기 −5%보다 완만할 때다. `stage_basis.sma40_slope_pct`를 함께 본다.
 
-## 9. 최근 바뀐 계약 (2026-12-03)
+## 9. 최근 바뀐 계약 (2026-12-03 ~ 12-04)
 
 | 변경 | 내용 |
 |---|---|
+| Stage 4 Rebound (12-04) | 종가가 장기선 위여도 16주 기울기가 −10% 미만이면 `stage: 4`, `stage_detail: "Stage 4 Rebound"`다. 30주·40주 모두 적용. 12-03 기준 40주 Stage 2 393 → 316, 30주 571 → 307. 섹터 `Stage 2 %`도 같은 규칙으로 내려간다(예: 운송 30.2 → 25.6). 진입 후보 40주 21 → 20, 30주 29 → 16. 응답 키는 그대로다. 예전 판정으로 읽으려면 `Stage 4 Rebound`를 `Stage 2 Early`로 바꿔 읽는다 |
+| `volume_ratio` null (12-04) | 10주 평균 거래량이 없으면 `null` + `volume_ratio_missing_reason: "insufficient_history"`(12-03 기준 신규 상장 6종목). 거래정지처럼 평균·이번 주 거래량이 모두 0이면 `0.0`. 진입 후보에는 늘 숫자가 있다 |
+| 작은 중분류 거래대금 지표 (12-04) | `group_by=minor` 순위 응답의 `excluded[]` 중 `insufficient_members` 항목에 거래대금 그룹 지표 8키가 선택 키로 붙는다(4.3절). 대분류 응답과 `data[]`는 그대로다 |
+| 화면만 (12-04) | Sector Analysis 단위 전환 중 로딩 표시, 제외 영역 사유 한글 표시와 칩. 응답 변화 없음 |
 | 중분류 그룹 단위 | `group_by=minor`를 `/stage/overview`, `/sectors/ranking`, `/sectors/{이름}/detail`에서 받는다. `/screen`에는 `sector_minors`가 생겼다. 붙이지 않은 기본 응답은 그대로다. 순위 응답은 중분류 모드에서 `group_by` 에코와 `parent_major`를 더한다 |
 | 신규 상장주 포함 | `all_stocks`가 2,515종목에서 2,537종목이 됐다. 분류할 수 없는 종목은 `stage: null`과 `stage_missing_reason`으로 온다. 이 종목들의 `sma50`·`sma200`·`chg_1m`은 `null`일 수 있다. 분포와 섹터별 집계 값은 그대로다 |
 | 30주 Stage 선택 | `/stage/overview?stage_ma=30\|40`(기본 40). 기본 응답의 값은 그대로이고, 최상위 `stage_ma`와 종목별 `stage_basis.ma_weeks` 두 키만 늘었다 |
