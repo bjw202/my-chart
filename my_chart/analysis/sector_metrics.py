@@ -27,7 +27,7 @@ from my_chart.analysis.aggregate_types import (
     missing,
     present,
 )
-from my_chart.analysis.stage_classifier import classify_stage
+from my_chart.analysis.stage_classifier import classify_stage_or_none
 from my_chart.analysis.universe import ETC_SECTOR, compute_universe
 from my_chart.analysis.weekly_grid import anchor, compute_weekly_grid
 from my_chart.analysis.weighting import (
@@ -98,9 +98,12 @@ def _load_weekly_snapshot(
         # SMA40_Trend_4M 은 저장 시점부터 "40주선 16주 변화율" 비율이다(t54).
         # 예전에는 이 값을 16주 전 40주선 가격으로 착각해 _compute_slope(sma40, 비율)을
         # 계산했고, 결과는 비율의 부호만 남은 거대값이라 기울기 기준이 부호 판정으로
-        # 퇴화했다. 종목 Stage 로더와 같이 저장 비율을 그대로 기울기 입력으로 쓴다
-        # (NULL → 0.0 접기는 종목 40주 로더와 같은 기존 동작 — 유지).
-        sma40_trend_ratio = float(r[4] or 0.0)
+        # 퇴화했다. 종목 Stage 로더와 같이 저장 비율을 그대로 기울기 입력으로 쓴다.
+        # t58 — NULL 을 0.0 으로 접지 않고 그대로 None 을 담는다(종목 40주 로더와
+        # 같은 규칙, 사용자 결정 2026-12-04 D1/D2). None 기울기 종목은
+        # _build_member 가 stage2=None 으로 두어 Stage 2 % 분모에서 제외된다 —
+        # SMA10/SMA40 결측의 기존 다룸과 똑같다(AC-SAG-026, t54 맞춤 유지).
+        sma40_trend_ratio = r[4]
         result[name] = {
             "Close": r[1],
             "SMA10": r[2],
@@ -337,9 +340,11 @@ def _build_member(
     if close is not None and max52 is not None and float(max52) > 0:
         nh = float(close) >= float(max52) * (1 - _NH_THRESHOLD)
 
-    stage2: bool | None = None
-    if row.get("SMA10") is not None and row.get("SMA40") is not None:
-        stage2 = classify_stage({**row, "Name": name}).stage == 2
+    # t58 — classify_stage_or_none 위임: SMA10·SMA40 결측(기존 규칙)뿐 아니라
+    # 기울기 NULL(신규 상장)도 (None, None) 분류 불가로 stage2=None 이 되어
+    # Stage 2 % 분모에서 제외된다 — 종목 판정과 같은 규칙(t54 맞춤 유지).
+    stage, _stage_detail = classify_stage_or_none({**row, "Name": name})
+    stage2: bool | None = None if stage is None else stage == 2
 
     rs = row.get("RS_12M_Rating")
     return _Member(

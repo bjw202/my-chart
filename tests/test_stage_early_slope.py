@@ -189,13 +189,14 @@ class TestNullSlopeFoldAsymmetryUnchanged:
     def test_40w_loader_folds_null_slope_and_30w_keeps_none(
         self, tmp_path: Path,
     ) -> None:
-        """AC-ESL-012: 40주 로더는 NULL 기울기를 0.0 으로 접고(행 관측), 30주 로더는
-        None 을 유지해 classify_stage_or_none 이 (None, None) 이다. 이 SPEC 의
-        변경이 이 비대칭을 건드리지 않음을 로더 행 수준에서 못 박는다.
+        """AC-ESL-012(t58 수정): 40주·30주 로더 모두 NULL 기울기를 그대로 유지해
+        classify_stage_or_none 이 (None, None) 이다. t58 이전에는 40주만 0.0 으로
+        접는 비대칭이 있었다 — 사용자 결정(2026-12-04 D1)으로 30주와 같은 규칙으로
+        통일됐고, 두 로더가 같은 None 을 넘긴다.
         """
         dates = _grid_dates_20()
         ref = dates[-1]
-        # SMA40_Trend_4M NULL + 16칸 전 SMA30 NULL → 40주 0.0 접힘 / 30주 None.
+        # SMA40_Trend_4M NULL + 16칸 전 SMA30 NULL → 40주·30주 모두 None 유지.
         spec = dict(close=108.0, sma10=115.0, sma40=110.0, trend4m=None,
                     sma30=102.0, prev_sma30=None)
         db_path = _make_db(tmp_path, dates, {"G": spec})
@@ -210,8 +211,10 @@ class TestNullSlopeFoldAsymmetryUnchanged:
             conn.close()
 
         row40 = next(s for s in stocks40 if s["Name"] == "G")
-        assert row40["SMA40_slope"] == 0.0  # 40주 NULL 접힘(불변)
+        assert row40["SMA40_slope"] is None  # 40주 NULL 유지(t58 — 0 접기 폐기)
 
         row30 = next(s for s in stocks30 if s["Name"] == "G")
         assert row30["SMA40_slope"] is None  # 30주 접지 않음(불변)
         assert classify_stage_or_none(row30) == (None, None)
+        # t58 — 40주도 같은 규칙: NULL 기울기는 분류 불가다.
+        assert classify_stage_or_none(row40) == (None, None)

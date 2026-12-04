@@ -10,8 +10,10 @@
 판정이 됐다.
 
 이 시험은 비율 0.02(상승)·−0.003(평탄)·−0.03(하락) 픽스처로, ``_get_price_on_date``
-경로의 Stage 판정이 종목 Stage(classify_stage — 저장 비율을 기울기로 쓰는)와 같은지
-검증한다. SMA40_Trend_4M NULL 접기(→ 0.0)는 기존 동작 유지(이 카드에서 바꾸지 않음).
+경로의 Stage 판정이 종목 판정(classify_stage_or_none — 저장 비율을 기울기로 쓰는)
+과 같은지 검증한다. SMA40_Trend_4M NULL 유지(t58 — 2026-12-04 사용자 결정 D1/D2):
+신규 상장의 NULL 기울기는 0.0 으로 접지 않고 분류 불가(None)로 둔다 — 버블·트리맵은
+classify_stage_or_none 위임으로 stage=None 이 된다.
 """
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ import sqlite3
 import pytest
 
 from my_chart.analysis.sector_advanced import _get_price_on_date
-from my_chart.analysis.stage_classifier import classify_stage
+from my_chart.analysis.stage_classifier import classify_stage_or_none
 
 SNAPSHOT_DATE = "2026-11-27"
 
@@ -75,7 +77,7 @@ _RATIO_BY_NAME = {
     "상승종목": 0.02,
     "평탄종목": -0.003,
     "하락종목": -0.03,
-    "신규상장": 0.0,  # NULL → 0.0 접기(기존 동작 유지)
+    "신규상장": None,  # t58 — NULL 유지 → classify_stage_or_none (None, None)
 }
 
 # compute_stock_bubble(772-782행)과 같은 종목 Stage 분류 입력 구성 — RS 만 픽스처 값.
@@ -101,42 +103,52 @@ def _stock_row(price_row: dict, name: str) -> dict:
     }
 
 
-def _truth_stage(name: str, price_row: dict) -> tuple[int, str]:
-    """종목 Stage 기준 판정 — 저장 비율을 기울기에 그대로 넣어 classify_stage."""
+def _truth_stage(name: str, price_row: dict) -> tuple[int | None, str | None]:
+    """종목 판정 기준 — 저장 비율을 기울기에 그대로 넣어 classify_stage_or_none."""
     row = _stock_row(price_row, name)
     row["SMA40_slope"] = _RATIO_BY_NAME[name]
-    result = classify_stage(row)
-    return result.stage, result.detail
+    return classify_stage_or_none(row)
 
 
 def test_price_row_slope_is_stored_ratio(price_data) -> None:
-    """스냅숏 SMA40_slope 는 저장 비율(SMA40_Trend_4M) 그대로여야 한다."""
+    """스냅숏 SMA40_slope 는 저장 비율(SMA40_Trend_4M) 그대로여야 한다(NULL 유지)."""
     for name, ratio in _RATIO_BY_NAME.items():
-        assert price_data[name]["SMA40_slope"] == pytest.approx(ratio), (
-            f"{name}: SMA40_slope 가 저장 비율({ratio})이 아니다 — "
-            f"got {price_data[name]['SMA40_slope']}"
-        )
+        if ratio is None:
+            assert price_data[name]["SMA40_slope"] is None, (
+                f"{name}: 기울기 NULL 이 유지되지 않았다 — "
+                f"got {price_data[name]['SMA40_slope']!r} (t58)")
+        else:
+            assert price_data[name]["SMA40_slope"] == pytest.approx(ratio), (
+                f"{name}: SMA40_slope 가 저장 비율({ratio})이 아니다 — "
+                f"got {price_data[name]['SMA40_slope']}"
+            )
 
 
 def test_stage_judgment_matches_stock_stage(price_data) -> None:
-    """_get_price_on_date 경로의 Stage 판정이 종목 Stage 판정과 같아야 한다.
+    """_get_price_on_date 경로의 Stage 판정이 종목 판정과 같아야 한다.
 
     compute_stock_bubble·compute_treemap_data 와 같은 입력 구성으로 분류한다.
+    t58 — 두 경로 모두 classify_stage_or_none 위임이므로 신규상장(기울기 NULL)은
+    (None, None) 분류 불가로 일치한다.
     """
     for name in _RATIO_BY_NAME:
         price_row = price_data[name]
         truth_stage, truth_detail = _truth_stage(name, price_row)
-        sector_result = classify_stage(_stock_row(price_row, name))
-        assert (sector_result.stage, sector_result.detail) == (truth_stage, truth_detail), (
-            f"{name}: 섹터 경로 판정({sector_result.stage}/{sector_result.detail}) != "
-            f"종목 Stage 판정({truth_stage}/{truth_detail})"
+        sector_stage, sector_detail = classify_stage_or_none(
+            _stock_row(price_row, name))
+        assert (sector_stage, sector_detail) == (truth_stage, truth_detail), (
+            f"{name}: 섹터 경로 판정({sector_stage}/{sector_detail}) != "
+            f"종목 판정({truth_stage}/{truth_detail})"
         )
+    # t58 — 신규상장은 분류 불가다.
+    assert classify_stage_or_none(
+        _stock_row(price_data["신규상장"], "신규상장")) == (None, None)
 
 
 def test_flat_ratio_stock_is_not_stage4(price_data) -> None:
     """평탄 종목(비율 −0.003)은 Stage 4 가 아니라 Stage 1 이다(부호 판정 배제)."""
-    result = classify_stage(_stock_row(price_data["평탄종목"], "평탄종목"))
-    assert result.stage == 1, (
-        f"평탄종목(비율 −0.003)이 Stage {result.stage} 로 판정됐다 — "
+    stage, _detail = classify_stage_or_none(_stock_row(price_data["평탄종목"], "평탄종목"))
+    assert stage == 1, (
+        f"평탄종목(비율 −0.003)이 Stage {stage} 로 판정됐다 — "
         "부호만으로 판정한 결함의 재현"
     )

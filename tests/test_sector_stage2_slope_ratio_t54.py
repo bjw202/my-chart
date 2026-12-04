@@ -16,8 +16,9 @@
 평탄 종목(−0.003)은 결함이 있으면 부호만으로 Stage 4 로 판정되지만(진짜 판정은
 Stage 1), 고친 뒤에는 두 경로가 같은 판정에 도달한다.
 
-SMA40_Trend_4M NULL 접기(→ 0.0)는 종목 40주 로더와 같은 기존 동작이며 이 카드에서
-유지한다(신규상장 픽스처로 고정).
+SMA40_Trend_4M NULL 유지(t58 — 2026-12-04 사용자 결정 D1/D2): 신규 상장의 NULL
+기울기는 0.0 으로 접지 않고 분류 불가(None)로 둔다 — 종목 40주 로더와 같은 규칙이며
+섹터 Stage 2 % 분모에서도 SMA10/SMA40 결측과 똑같이 제외된다.
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ import sqlite3
 import pytest
 
 from my_chart.analysis.sector_metrics import _build_member, _load_weekly_snapshot
-from my_chart.analysis.stage_classifier import classify_stage
+from my_chart.analysis.stage_classifier import classify_stage, classify_stage_or_none
 
 SNAPSHOT_DATE = "2026-11-27"
 
@@ -83,59 +84,74 @@ def snapshot(tmp_path) -> dict[str, dict]:
 
 
 # 픽스처 원본 저장 비율(이름 → 비율). 스냅숏 dict 에는 SMA40_Trend_4M 열이 없으므로
-# 종목 Stage 기준 판정(진실)에 쓴다.
+# 종목 Stage 기준 판정(진실)에 쓴다. 신규상장은 t58 로 NULL 유지다(0 접기 폐기).
 _RATIO_BY_NAME = {
     "상승종목": 0.02,
     "평탄종목": -0.003,
     "하락종목": -0.03,
-    "신규상장": 0.0,  # NULL → 0.0 접기(기존 동작 유지)
+    "신규상장": None,  # t58 — NULL 유지 → classify_stage_or_none (None, None)
 }
 
 
-def _stock_truth_stage(name: str, row: dict) -> tuple[int, str]:
-    """종목 Stage 기준 판정 — 저장 비율을 기울기에 그대로 넣어 classify_stage.
+def _stock_truth_stage(name: str, row: dict) -> tuple[int | None, str | None]:
+    """종목 Stage 기준 판정 — 저장 비율을 기울기에 그대로 넣어 classify_stage_or_none.
 
-    40주 로더(``_load_stocks_for_classification``)의 NULL 접기와 동일하게
-    NULL 비율은 0.0 으로 접는다. 스냅숏 dict에는 원본 열과 Name 이 없어
-    (호출부 ``_build_member`` 가 ``{**row, "Name": name}`` 으로 보완한다)
-    둘 다 여기서 채운다.
+    40주 로더와 같은 규칙(t58): NULL 비율은 분류 불가 (None, None) 다.
+    스냅숏 dict에는 원본 열과 Name 이 없어 (호출부 ``_build_member`` 가
+    ``{**row, "Name": name}`` 으로 보완한다) 둘 다 여기서 채운다.
     """
     truth_row = {**row, "Name": name}
     truth_row["SMA40_slope"] = _RATIO_BY_NAME[name]
-    result = classify_stage(truth_row)
-    return result.stage, result.detail
+    return classify_stage_or_none(truth_row)
 
 
 def test_snapshot_slope_is_stored_ratio(snapshot) -> None:
-    """스냅숏 SMA40_slope 는 저장 비율(SMA40_Trend_4M) 그대로여야 한다."""
+    """스냅숏 SMA40_slope 는 저장 비율(SMA40_Trend_4M) 그대로여야 한다(NULL 유지)."""
     for name, ratio in _RATIO_BY_NAME.items():
-        assert snapshot[name]["SMA40_slope"] == pytest.approx(ratio), (
-            f"{name}: SMA40_slope 가 저장 비율({ratio})이 아니다 — "
-            f"got {snapshot[name]['SMA40_slope']}"
-        )
+        if ratio is None:
+            assert snapshot[name]["SMA40_slope"] is None, (
+                f"{name}: 기울기 NULL 이 유지되지 않았다 — "
+                f"got {snapshot[name]['SMA40_slope']!r} (t58)")
+        else:
+            assert snapshot[name]["SMA40_slope"] == pytest.approx(ratio), (
+                f"{name}: SMA40_slope 가 저장 비율({ratio})이 아니다 — "
+                f"got {snapshot[name]['SMA40_slope']}"
+            )
 
 
 def test_sector_stage_judgment_matches_stock_stage(snapshot) -> None:
-    """섹터 경로의 Stage 판정이 종목 Stage(classify_stage) 판정과 같아야 한다."""
+    """섹터 경로의 Stage 판정이 종목 판정(classify_stage_or_none)과 같아야 한다."""
     for name in _RATIO_BY_NAME:
         row = snapshot[name]
         truth_stage, truth_detail = _stock_truth_stage(name, row)
-        sector_result = classify_stage({**row, "Name": name})
-        assert (sector_result.stage, sector_result.detail) == (truth_stage, truth_detail), (
-            f"{name}: 섹터 경로 판정({sector_result.stage}/{sector_result.detail}) != "
-            f"종목 Stage 판정({truth_stage}/{truth_detail})"
+        sector_stage, sector_detail = classify_stage_or_none({**row, "Name": name})
+        assert (sector_stage, sector_detail) == (truth_stage, truth_detail), (
+            f"{name}: 섹터 경로 판정({sector_stage}/{sector_detail}) != "
+            f"종목 판정({truth_stage}/{truth_detail})"
         )
+    # t58 — 신규상장은 분류 불가다.
+    assert classify_stage_or_none(
+        {**snapshot["신규상장"], "Name": "신규상장"}) == (None, None)
 
 
 def test_member_stage2_flag_matches_stock_stage(snapshot) -> None:
-    """집계 멤버의 stage2 플래그(Stage 2 % 분자)도 종목 Stage 판정과 같아야 한다."""
+    """집계 멤버의 stage2 플래그(Stage 2 % 분자·분모)도 종목 판정과 같아야 한다.
+
+    t58 — 신규상장(기울기 NULL)은 truth도 분류 불가이므로 member.stage2는
+    None(분모 제외)이어야 한다.
+    """
     for name in _RATIO_BY_NAME:
         row = snapshot[name]
         truth_stage, _detail = _stock_truth_stage(name, row)
         member = _build_member(name, row, caps={}, high52_map={})
-        assert member.stage2 == (truth_stage == 2), (
-            f"{name}: 집계 stage2={member.stage2} != 종목 Stage {truth_stage}"
-        )
+        if truth_stage is None:
+            assert member.stage2 is None, (
+                f"{name}: 분류 불가 종목의 stage2가 None 이 아니다 — "
+                f"got {member.stage2!r} (t58: 분모 제외)")
+        else:
+            assert member.stage2 == (truth_stage == 2), (
+                f"{name}: 집계 stage2={member.stage2} != 종목 Stage {truth_stage}"
+            )
 
 
 def test_flat_ratio_stock_is_not_stage4(snapshot) -> None:
