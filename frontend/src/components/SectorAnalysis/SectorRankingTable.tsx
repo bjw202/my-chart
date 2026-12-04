@@ -109,6 +109,15 @@ function tvReasonTitle(
   return prefix
 }
 
+// t60 — 제외 사유 코드의 화면 표시용 한글 이름. 서버(my_chart/analysis/sector_metrics.py
+// 624·932·937행)가 내는 제외 사유는 이 3종뿐이다(2026-12-04 grep 전수 확인). 모르는
+// 코드는 원문 그대로 보이고, 원문 코드는 meta span 의 title 에 남긴다(응답 값 불변).
+const EXCLUDED_REASON_LABEL: Record<string, string> = {
+  insufficient_members: '구성 종목 부족',
+  no_members: '구성 종목 없음',
+  excess_return_missing: '초과수익률 없음',
+}
+
 // AC-VLD-016 (9): 그룹액션 칸의 title 에 동반 상승 비율(%)과 배수(×)가 모두 있다.
 function groupActionTitle(sector: SectorRankItem): string | undefined {
   if (sector.group_action == null) {
@@ -151,21 +160,21 @@ function renderExcludedTvChips(item: ExcludedSector): ReactElement | null {
       <span
         className="excluded-tv-chip excluded-tv-multiple"
         data-testid="excluded-tv-multiple"
-        title={tvReasonTitle(item.tv_multiple_5d_60d, '5일÷60일 거래대금 배수')}
+        title={tvReasonTitle(item.tv_multiple_5d_60d, '5일 평균 거래대금 ÷ 60일 평균 (배)')}
       >
         {multiple != null ? `${multiple.toFixed(2)}배` : '—'}
       </span>
       <span
         className="excluded-tv-chip excluded-tv-leader"
         data-testid="excluded-tv-leader"
-        title={tvReasonTitle(item.tv_leader_name, '거래대금 1위 종목')}
+        title={tvReasonTitle(item.tv_leader_name, '거래대금 1위 종목 (1위 5일 평균 50억 미만이면 사유 표시)')}
       >
         {excludedTvLeaderText(item)}
       </span>
       <span
         className="excluded-tv-chip excluded-tv-breadth"
         data-testid="excluded-tv-breadth"
-        title={tvReasonTitle(item.tv_breadth_5d, '동반 상승 (5일 +5% 이상)')}
+        title={tvReasonTitle(item.tv_breadth_5d, '최근 5일 수익률 +5% 이상 구성 종목 비율 (%)')}
       >
         {breadth != null ? `동반 ${Math.round(breadth)}%` : '—'}
       </span>
@@ -173,7 +182,7 @@ function renderExcludedTvChips(item: ExcludedSector): ReactElement | null {
         <span
           className="excluded-tv-chip excluded-tv-action"
           data-testid="excluded-tv-action"
-          title="동반 상승 50% 이상·배수 1.3 이상"
+          title="그룹액션 — 동반 상승 50% 이상·배수 1.3 이상"
         >
           액션
         </span>
@@ -181,7 +190,7 @@ function renderExcludedTvChips(item: ExcludedSector): ReactElement | null {
       <span
         className="excluded-tv-chip excluded-tv-sample"
         data-testid="excluded-tv-sample"
-        title="표본 크기 — 작은 표본은 참고 신호로만 읽는다"
+        title="표본 크기 (구성 종목 수) — 작은 표본은 참고 신호로만 읽는다"
       >
         n={item.count}
       </span>
@@ -189,7 +198,7 @@ function renderExcludedTvChips(item: ExcludedSector): ReactElement | null {
         <span
           className="excluded-tv-chip excluded-tv-single"
           data-testid="excluded-tv-single"
-          title="단일 종목 그룹 — 대장·비중·쏠림은 정보가 없다"
+          title="단일 종목 그룹 (5일 평균 거래대금이 있는 종목 1개) — 대장·비중·쏠림은 정보가 없다"
         >
           단일
         </span>
@@ -539,8 +548,9 @@ export function SectorRankingTable({
             {excluded.map(item => (
               <li key={item.sector} className="excluded-sector-item">
                 <span className="excluded-sector-name">{item.sector}</span>
-                <span className="excluded-sector-meta">
-                  {' '}— {item.reason} (n={item.count})
+                {/* t60 — 사유는 한글 이름으로 보이고 원문 코드는 title 에 남긴다(응답 값 불변). */}
+                <span className="excluded-sector-meta" title={item.reason}>
+                  {' '}— {EXCLUDED_REASON_LABEL[item.reason] ?? item.reason} (n={item.count})
                 </span>
                 {renderExcludedTvChips(item)}
               </li>

@@ -135,16 +135,16 @@ describe('AC-SSG-010·011 — tv 키 없는 항목은 지금과 똑같다', () =
     expect(screen.queryByTestId('excluded-tv-multiple')).toBeNull()
   })
 
-  it('기존 메타 텍스트 "— {reason} (n={count})" 이 그대로 유지된다', () => {
+  it('기존 메타 텍스트 "— {사유} (n={count})" 형식이 유지된다 (사유는 한글 이름, t60)', () => {
     const plain: ExcludedSector = { sector: '패션', reason: 'excess_return_missing', count: 5 }
     render(<SectorRankingTable {...baseProps} sectors={[]} excluded={[plain]} />)
     const meta = document.querySelector('.excluded-sector-meta')!
-    expect(meta.textContent).toContain('— excess_return_missing (n=5)')
+    expect(meta.textContent).toContain('— 초과수익률 없음 (n=5)')
   })
 
-  it('칩이 있는 항목에도 기존 메타 텍스트가 유지된다', () => {
+  it('칩이 있는 항목에도 기존 메타 텍스트가 유지된다 (사유는 한글 이름, t60)', () => {
     render(<SectorRankingTable {...baseProps} sectors={[]} excluded={[lifeInsurance()]} />)
     const meta = document.querySelector('.excluded-sector-meta')!
-    expect(meta.textContent).toContain('— insufficient_members (n=3)')
+    expect(meta.textContent).toContain('— 구성 종목 부족 (n=3)')
   })
 })
