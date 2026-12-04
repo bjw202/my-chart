@@ -15,7 +15,7 @@ from typing import Any
 
 from my_chart.analysis.aggregate_types import WEIGHT_CAP
 from my_chart.analysis.period_returns import compute_trading_days_5
-from my_chart.analysis.stage_classifier import classify_stage
+from my_chart.analysis.stage_classifier import classify_stage_or_none
 from my_chart.analysis.weekly_grid import compute_weekly_grid
 from my_chart.analysis.weighting import capped_weights_detail
 from my_chart.config import DEFAULT_DB_DAILY
@@ -234,10 +234,13 @@ def _get_price_on_date(
         # SMA40_Trend_4M 은 저장 시점부터 "40주선 16주 변화율" 비율이다(t54).
         # 예전에는 이 값을 16주 전 40주선 가격으로 착각해 _compute_slope(sma40, 비율)을
         # 계산했고, 결과는 비율의 부호만 남은 거대값이라 기울기 기준이 부호 판정으로
-        # 퇴화했다. 종목 Stage 로더와 같이 저장 비율을 그대로 기울기 입력으로 쓴다
-        # (NULL → 0.0 접기는 기존 동작 — 유지). 아래 "SMA40_Trend_4M" 키는 2026-12-03
-        # grep 기준 읽는 소비자가 없어 원본 값 유지용으로만 남아 있다.
-        sma40_trend_ratio = float(r[5] or 0.0)
+        # 퇴화했다. 종목 Stage 로더와 같이 저장 비율을 그대로 기울기 입력으로 쓴다.
+        # t58 — NULL 을 0.0 으로 접지 않고 그대로 None 을 담는다(종목 40주 로더와
+        # 같은 규칙, 사용자 결정 2026-12-04 D1/D2). None 기울기 종목은 버블·트리맵의
+        # classify_stage_or_none 위임에서 stage=None(분류 불가)으로 내려간다.
+        # 아래 "SMA40_Trend_4M" 키는 2026-12-03 grep 기준 읽는 소비자가 없어
+        # 원본 값 유지용으로만 남아 있다.
+        sma40_trend_ratio = r[5]
         result[str(name)] = {
             "Close": float(r[1] or 0.0),
             "Volume": float(r[2] or 0.0),
@@ -786,15 +789,18 @@ def compute_stock_bubble(
             "Volume": volume,
             "VolumeSMA10": stage_volume_sma10,
         }
-        stage_result = classify_stage(stock_row)
+        # t58 — classify_stage_or_none 위임: 기울기 NULL(신규 상장) 종목은
+        # (None, None) 분류 불가로 stage=None·stage_detail=None 이 된다.
+        # SMA10·SMA40 결측의 30주 규칙(classify_stage_or_none)과 같은 규칙이다.
+        stage_val, stage_detail_val = classify_stage_or_none(stock_row)
 
         results.append(StockBubble(
             name=name,
             price_change=price_change,
             rs_12m=round(rs, 2),
             trading_value=round(trading_value, 0),
-            stage=stage_result.stage,
-            stage_detail=stage_result.detail,
+            stage=stage_val,
+            stage_detail=stage_detail_val,
             market_cap=round(cap, 0),
             volume_ratio=round(volume_ratio, 4) if volume_ratio is not None else None,
             sector_minor=meta.get("sector_minor"),  # SPEC-SECTOR-MINOR-COLOR-001
@@ -884,7 +890,9 @@ def compute_treemap_data(
                 "Volume": volume,
                 "VolumeSMA10": max(price_row["SMA10"], 1.0),
             }
-            stage_result = classify_stage(stock_row)
+            # t58 — classify_stage_or_none 위임: 기울기 NULL(신규 상장) 종목은
+            # (None, None) 분류 불가로 stage=None 이 된다(종목 버블과 같은 규칙).
+            stage_val, _stage_detail = classify_stage_or_none(stock_row)
 
             stock_nodes.append(TreemapNode(
                 name=name,
@@ -894,7 +902,7 @@ def compute_treemap_data(
                 # (2026-12-03 리더 재검증 A-1, 재현 시험 tests/test_period_returns.py).
                 price_change=price_change,
                 rs_12m=round(rs, 2),
-                stage=stage_result.stage,
+                stage=stage_val,
                 children=[],
             ))
 

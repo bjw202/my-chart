@@ -256,8 +256,13 @@ def _load_stocks_for_classification(
         name = r[0]
         if name in _INDEX_NAMES:
             continue
-        # SMA40_Trend_4M은 SMA40의 4개월 추세 slope 값 (이미 비율로 계산됨)
-        slope = float(r[4] or 0.0)
+        # SMA40_Trend_4M은 SMA40의 4개월 추세 slope 값 (이미 비율로 계산됨).
+        # t58 — NULL(40주선 생긴 지 16주 미만 신규 상장)은 0.0 으로 접지 않고 그대로
+        # None 을 넘긴다. classify_stage_or_none 이 (None, None) 분류 불가로 판정하고
+        # screen_stage2_entry 후보에서도 빠진다(30주 로더와 같은 규칙, 사용자 결정
+        # 2026-12-04 D1). classify_all 의 classify_stage 직접 경로(scripts/rs_eval)
+        # 는 classify_stage 내부 기본 접기(None → 0.0)를 그대로 쓴다 — 판정 규칙 불변.
+        slope = r[4]
 
         result.append({
             "Name": name,
